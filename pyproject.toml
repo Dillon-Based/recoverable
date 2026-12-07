@@ -1,0 +1,88 @@
+[project]
+name = "recoverable"
+version = "0.1.0"
+description = "Recovery plans, resilience evidence and controls-as-code for a sample payments estate."
+requires-python = ">=3.12,<3.13"
+# Runtime dependencies (pydantic, networkx, jinja2, boto3, ...) are added by
+# the epics that first need them; see architecture-recoverable.md § Stack.
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2,<10",
+  "pytest-xdist>=3.8",
+  "pytest-cov>=7.0",
+  "pytest-timeout>=2.4",
+  "import-linter>=2.17,<3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+# ---------------------------------------------------------------------------
+# pytest — markers and selection follow test-design-qa.md (Appendix A).
+# Plain `uv run pytest` never selects live tests; `make test-live` does.
+# Any later `-m` on the command line replaces the default below, so CI
+# always spells out `and not live`.
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--strict-config",
+  "--import-mode=importlib",
+  "-m", "not live",
+]
+xfail_strict = true
+timeout = 60
+markers = [
+  "p0: critical; blocks the tier, runs first and fails fast in PR CI",
+  "p1: high; >=95% pass, each failure triaged in writing",
+  "p2: medium; >=90% pass for Tiers 2-3",
+  "p3: low; best effort",
+  "live: needs the deployed estate and operator AWS credentials; never runs in CI",
+]
+
+[tool.coverage.run]
+source = ["recoverable"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+# Proposed gate (test-design-qa.md exit criteria): recoverable.core >= 80%.
+# Enforce with `fail_under` once core has code; not ratified in the sources yet.
+
+# ---------------------------------------------------------------------------
+# import-linter — AD-1: recoverable.core is pure.
+# ---------------------------------------------------------------------------
+[tool.importlinter]
+root_package = "recoverable"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core is pure: no adapters, cli, AWS, HTTP, subprocess or id generation (AD-1)"
+type = "forbidden"
+source_modules = ["recoverable.core"]
+forbidden_modules = [
+  "recoverable.adapters",
+  "recoverable.cli",
+  "boto3",
+  "botocore",
+  "httpx",
+  "ulid",
+  "subprocess",
+]
+
+[[tool.importlinter.contracts]]
+name = "cli wires adapters, adapters use core, never the reverse"
+type = "layers"
+layers = [
+  "recoverable.cli",
+  "recoverable.adapters",
+  "recoverable.core",
+]
