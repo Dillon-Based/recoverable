@@ -1,0 +1,95 @@
+# CI: the PR quality gate
+
+`.github/workflows/test.yml` runs on every pull request, every push to `main`,
+and on manual dispatch. It holds no AWS credentials and needs no secrets
+(epic-sample-estate R11; PRD §7 "testable without AWS"). Experiments never run
+in CI (PRD §5).
+
+## Jobs
+
+All three run in parallel; the PR is green only when all three pass.
+
+| Job | What it proves | Command |
+| --- | --- | --- |
+| `import contract (AD-1)` | `recoverable.core` imports no adapters, cli, boto3/botocore, httpx, ulid or subprocess; layers run cli → adapters → core | `uv run lint-imports` |
+| `pytest (non-live)` | P0 first, fail fast; then every non-live test in parallel with coverage; then executed count = discovered count | see below |
+| `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
+
+`pytest (non-live)` steps:
+
+```bash
+uv sync --locked
+uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
+uv run pytest -m "not live" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
+uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+```
+
+Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full
+`git log` history and fails on a shallow clone.
+
+## Quality gates
+
+| Gate | Where it is enforced |
+| --- | --- |
+| P0 = 100% | P0 step, `-x`; any failure fails the job |
+| P1 ≥ 95%, P2 ≥ 90% | Every test failure fails the job. CI holds the stricter line (100%); a P1 failure accepted in writing is marked `xfail(strict=True, reason=...)` with the triage link |
+| No silent shrinkage | `reconcile_test_counts.py` fails when executed ≠ discovered, or when zero tests ran |
+| Core stays pure | `lint-imports` |
+| No secrets | gitleaks |
+| Core coverage ≥ 80% | **Proposed, not enforced yet.** `coverage.xml` is uploaded; add `fail_under` in `pyproject.toml` once `recoverable.core` has code |
+
+No step that runs tests uses `continue-on-error`, and there are no automatic
+retries: the core is deterministic by design (AD-1), so a flaky test is a bug
+to fix, not to re-run.
+
+## Artifacts
+
+`test-results/` (JUnit for P0 and the full run, `coverage.xml`) uploads on
+every non-cancelled run, kept 30 days. These are the evidence files named in
+the test design's NFR table, so they upload on success too, not only on failure.
+
+## Deliberately not included
+
+| Pattern | Why not |
+| --- | --- |
+| Sharding matrix | The whole suite runs in about a second; `pytest -n auto` parallelises inside one job. Revisit if the job passes 10 minutes |
+| Burn-in loop | Backend-only suite with no browser or device surface. The dashboard's Playwright smoke test (Tier 2) is where burn-in would apply |
+| Changed-files selection | The test design runs every non-live test on every PR (target < 10 min) |
+| Live tests | Need the deployed estate and operator credentials; run `make test-live` after `make demo` |
+| Slack/email notifications | GitHub's own failed-run notifications cover a single-maintainer repo |
+
+## Supply chain
+
+Every action is pinned to a full commit SHA with the release in a comment.
+Checkout runs with `persist-credentials: false`. The workflow token is
+`contents: read`; only the gitleaks job adds `pull-requests: read` (to list a
+PR's commits). Bump pins deliberately, for example with Dependabot's
+`github-actions` ecosystem.
+
+## Running it locally
+
+```bash
+make ci-local      # same commands, same order; gitleaks runs if installed (brew install gitleaks)
+```
+
+## Coming later
+
+- **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
+- **Schema drift (P2-006)** and **`conftest verify` (P2-012)** become steps of this workflow when `schemas/` and `policies/` exist.
+- **`main`-branch workflows that reach AWS** (the check, the Experiment workflow, Pages) use the bootstrap OIDC roles and are separate files. This one never assumes a role.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `ShallowHistoryError` | Keep `fetch-depth: 0` on the checkout |
+| `uv sync --locked` fails | `uv.lock` is stale: run `uv lock` and commit it |
+| Reconcile fails | A test errored during collection, or a selector changed; compare the two counts it prints |
+| Coverage "No data to report" | Expected until `src/recoverable` has code that tests import |
+| gitleaks flags a fixture | Scrub it (`000000000000` for account ids); never allowlist a real value |
+
+## Badge
+
+```markdown
+![test](https://github.com/<owner>/recoverable/actions/workflows/test.yml/badge.svg)
+```
