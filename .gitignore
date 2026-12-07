@@ -1,0 +1,27 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Test output
+test-results/
+.coverage
+.coverage.*
+coverage.xml
+.pytest_cache/
+
+# Build outputs never committed (AD-10)
+site/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*

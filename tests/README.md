@@ -1,0 +1,119 @@
+# Tests
+
+pytest 9.2 on Python 3.12, managed by uv. Everything here runs without AWS
+except tests marked `live`. The test strategy, risk register and the P0–P3
+scenario list are in `_bmad-output/test-artifacts/test-design/`.
+
+## Setup
+
+```bash
+uv sync --locked          # creates .venv with Python 3.12 and the dev group
+```
+
+`cp .env.example .env` is needed only for live verifications.
+
+## Running
+
+| What | Command |
+| --- | --- |
+| Everything that runs on a PR (default excludes `live`) | `make test` or `uv run pytest -n auto` |
+| P0 only, stop at first failure | `make test-p0` |
+| One priority band | `uv run pytest -m "p1 and not live"` |
+| One file / one test | `uv run pytest tests/test_repo_guards.py -k shallow` |
+| Debug a failure | `uv run pytest -x --pdb -p no:xdist tests/...` |
+| Coverage | `uv run pytest --cov --cov-report=term-missing` |
+| Import contract (AD-1) | `make lint-imports` |
+| Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
+| Mirror PR CI locally | `make ci-local` |
+
+`addopts` in `pyproject.toml` adds `-m "not live"`. A later `-m` on the command
+line replaces it, so always write `and not live` when you select by priority.
+`conftest.py` skips `live` tests anyway unless `RECOVERABLE_LIVE=1`, so a
+mistaken selector can never reach AWS.
+
+## Markers
+
+Every test carries exactly one priority marker; `--strict-markers` rejects typos.
+
+| Marker | Meaning | Gate |
+| --- | --- | --- |
+| `p0` | Critical: guardrails, determinism, ledger integrity | 100% pass; runs first in PR CI with `-x` |
+| `p1` | High | ≥95% pass, each failure triaged in writing |
+| `p2` | Medium (Tiers 2–3) | ≥90% pass |
+| `p3` | Low | best effort |
+| `live` | Needs the deployed estate and operator credentials | never in CI |
+
+## Layout
+
+```text
+tests/
+  conftest.py         fixtures: repo_root, as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
+  builders.py         test-data builders with overrides (services.yaml / graph.json shapes)
+  support/            pure helpers the fixtures wrap: ids.py, repo_guards.py
+  fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
+  fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
+  core/ adapters/ cli/   add these as the matching src/recoverable/ packages gain code
+  test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
+  test_support.py     reference examples: fixtures, parametrize, builder overrides
+```
+
+Mirror the source tree: a test for `recoverable.core.graph` goes in
+`tests/core/test_graph.py`.
+
+## Patterns
+
+- **Pure function, then fixture.** Put logic in `tests/support/` or `builders.py`
+  as plain functions; `conftest.py` only wires them in. Helpers return data;
+  assertions stay in the test body.
+- **Builders with overrides.** `builders.business_service("view-balance", impact_tolerance_s=30.0)`
+  states what matters for this test and nothing else. Builders return dicts
+  today and switch to `recoverable.core.model` types when those land, with the
+  same signatures.
+- **Determinism.** No `datetime.now()`, `random` or real ULIDs in tests: use
+  `as_of` and `new_id`. The core takes both as arguments (AD-1, AD-5), so two
+  runs must be byte-identical.
+- **Isolation.** Write only under `tmp_path`. That is what makes `-n auto` safe.
+  Never write into the repo from a test.
+- **No hard waits.** Poll a condition with a deadline; never `time.sleep`
+  (enforced, see below).
+- **Name domain literals.** Use `builders.STARTING_IMPACT_TOLERANCE_S`, not a
+  bare `180`, so a decision change touches one line.
+
+## Write-time enforcement
+
+`.claude/hooks/tea-enforce.cjs` runs on every Claude Code write (`--pre`,
+`--post`, `--stop`, registered in `.claude/settings.json`). For Python test
+files matching `.tea/enforce-config.json` `testGlobs` it blocks, among others:
+
+- **H1** hard waits (`time.sleep`)
+- **H5** test files over 1000 lines
+- **C3** tautological assertions (`assert 1 == 1`)
+
+The rules and their severities are rows in the `bmad-tea-test-review` criteria
+registry; the hook only applies them. Do not edit the hook: its sha256 is
+pinned in `hookSha256`, and `--stop` warns on a mismatch. To turn a rule off
+for this project, add its id to `disabledRules` in `.tea/enforce-config.json`
+and state the reason in the commit message.
+
+## CI
+
+`.github/workflows/test.yml` runs on every pull request and push to `main`,
+with no AWS credentials: P0 fail-fast, then all non-live tests in parallel with
+coverage and JUnit, `lint-imports`, and gitleaks over full history. See
+`docs/ci.md`.
+
+## Troubleshooting
+
+- `PytestUnknownMarkWarning` / "not found in markers": add the marker to
+  `pyproject.toml` or fix the typo; strict markers are deliberate.
+- `ShallowHistoryError`: the ledger guard needs full history. Locally run
+  `git fetch --unshallow`; in CI keep `fetch-depth: 0`.
+- `ModuleNotFoundError: tests`: run pytest from the repo root (`pythonpath = ["."]`).
+- Coverage "No data was collected": expected until `src/recoverable` has code
+  that tests import.
+
+## Knowledge base
+
+TEA fragments applied: `fixture-architecture.md` (pure function → fixture),
+`data-factories.md` (overrides, named domain literals), `test-quality.md`
+(determinism, isolation, explicit assertions, length limits).

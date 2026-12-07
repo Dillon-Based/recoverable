@@ -1,0 +1,109 @@
+# PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
+# Runs every non-live test, the AD-1 import contract and gitleaks, with no AWS
+# credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
+#
+# Actions are pinned to commit SHAs; the comment names the release.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  lint-imports:
+    name: import contract (AD-1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: lint-imports
+        run: uv run lint-imports
+
+  test:
+    name: pytest (non-live)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the P0-002 ledger guard reads `git log` and refuses shallow clones.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: P0, fail fast
+        run: uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
+
+      - name: All non-live tests (parallel, coverage)
+        run: >-
+          uv run pytest -m "not live" -n auto
+          --cov --cov-report=xml:test-results/coverage.xml --cov-report=term
+          --junitxml=test-results/junit.xml
+
+      - name: Reconcile executed vs discovered
+        run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+
+      # Evidence, not just debugging: JUnit and coverage.xml are the NFR artifacts
+      # named in test-design-qa.md, so they upload on success too.
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+  gitleaks:
+    name: secret scan (AD-15)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Personal-account repo: no GITLEAKS_LICENSE needed. Read-only token, so no PR comments.
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  # Tier 2 (epic-dashboard) adds a job here: `npm ci`, `tsc --noEmit`,
+  # `npm test` (Vitest) and one Playwright smoke test against `vite preview`
+  # of the built site (P2-016). Deferred by decision on 2026-12-07.

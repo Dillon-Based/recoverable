@@ -1,0 +1,10 @@
+{
+  "testGlobs": ["tests/**/test_*.py", "**/*_test.py"],
+  "pactConfigGlobs": [],
+  "excludeGlobs": [],
+  "disabledRules": [],
+  "maxFileLines": 1000,
+  "stopScanWindowSeconds": 900,
+  "maxScannedFiles": 5000,
+  "hookSha256": "6d3aad7acbfb1c1cd37667e267d22e1509ae9296fb56191b5d3f67faece82fc5"
+}
