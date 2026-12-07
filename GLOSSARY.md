@@ -1,0 +1,149 @@
+# Recoverable
+
+Recoverable derives recovery Runbooks for important Business Services from real infrastructure state, proves them with Experiments, and records the outcomes as control-mapped evidence.
+
+## Services and the graph
+
+**Discovery**:
+Deriving Components, Dependencies and Unmanaged Resources from Terraform and the live environment.
+_Avoid_: Scan, crawl, inventory
+
+**Business Service**:
+An important business service declared in the service catalog (e.g. "Make a payment"), judged against its own Impact Tolerance.
+_Avoid_: Service (unqualified), important business service (in code), app
+
+**Component**:
+Any deployed thing a Business Service can depend on: an ECS service, a database, a cache, a stubbed third party.
+_Avoid_: Service (unqualified), resource (when the deployed thing is meant), node
+
+**Dependency**:
+A directed relationship from a Business Service to a Component it needs, reachable from the Business Service's entry point.
+_Avoid_: Edge (outside graph code), link
+
+**Declared Dependency**:
+A Dependency read from references in Terraform, so it is known before the Component is deployed.
+_Avoid_: Static edge
+
+**Observed Dependency**:
+A Dependency seen in OpenTelemetry traces of real or Probe traffic. One with no matching Declared Dependency is a hidden coupling.
+_Avoid_: Runtime edge
+
+**Third-Party Component**:
+A Component outside the firm's control, such as the card network.
+_Avoid_: Vendor, external service
+
+**Concentration Risk**:
+A Component that two or more Business Services critically depend on.
+_Avoid_: Single point of failure
+
+**Blast Radius**:
+The set of Business Services that depend on a Component, critically or not; it decides which Business Services an Experiment probes. A Blast Radius of two or more over Critical Dependencies is a Concentration Risk.
+_Avoid_: Impact scope
+
+**Critical Dependency**:
+A Dependency in scope for testing. Every Dependency is critical unless the catalog marks it non-critical with a stated reason.
+_Avoid_: Important dependency
+
+## Recovery and testing
+
+**Impact Tolerance**:
+The maximum Disruption Duration a Business Service can tolerate; the sole pass/fail threshold for Experiments.
+_Avoid_: RTO, SLA, recovery target
+
+**Runbook**:
+The recovery document for one Business Service, generated from the graph and evidence.
+_Avoid_: Plan, recovery plan (except in marketing copy), playbook
+
+**Probe**:
+A synthetic transaction against a Business Service's entry point, run repeatedly to tell whether the Business Service is working. Its traffic is tagged as synthetic.
+_Avoid_: Health check, ping
+
+**Experiment**:
+One fault injected against one target Component, during which every Business Service depending on that Component is probed.
+_Avoid_: Chaos test, drill, test
+
+**Result**:
+The outcome of an Experiment for one Business Service and Dependency: its Disruption Duration and whether it passed.
+_Avoid_: Outcome, score
+
+**Failed Result**:
+A Result whose Disruption Duration exceeded its Business Service's Impact Tolerance; it makes the Dependency Status Failing.
+_Avoid_: Failing Result
+
+**Disruption Duration**:
+Time from the first failed probe to the first of three consecutive successful probes; zero if the probe never fails.
+_Avoid_: Recovery time, downtime, RTO
+
+**Dependency Status**:
+A Critical Dependency's testing state: Untested, Passing, Failing, or Stale (latest Result older than 90 days).
+_Avoid_: Tested / not tested
+
+**Coverage**:
+The share of Critical Dependencies whose Dependency Status is Passing.
+_Avoid_: Test coverage (code-coverage sense)
+
+## Evidence
+
+**Evidence Ledger**:
+The append-only record of every Discovery Record and Experiment Record, each mapped to control IDs.
+_Avoid_: Audit log, evidence store
+
+**Discovery Record**:
+Evidence that the Component inventory and Dependencies were derived at a point in time.
+_Avoid_: Inventory snapshot
+
+**Experiment Record**:
+Evidence of one Experiment and all of its Results.
+_Avoid_: Test report, run log
+
+**Control**:
+One requirement within a Framework that evidence can satisfy, such as NIST CSF `RC.RP` or a DORA article.
+_Avoid_: Requirement, rule
+
+**Control Map**:
+The data linking each record type to the Controls it evidences, with a one-line rationale per link.
+_Avoid_: Compliance mapping, crosswalk
+
+**Framework**:
+A published source of Controls, such as NIST CSF 2.0, DORA, or UK PRA/FCA operational resilience rules.
+_Avoid_: Standard, regime
+
+**Control Status**:
+Whether a Control has current evidence: Evidenced (latest mapped record within 90 days), Lapsed (older), or No Evidence.
+_Avoid_: Stale (reserved for Dependency Status)
+
+## Change and drift
+
+**Unmanaged Resource**:
+Something running in the live environment that has no counterpart in Terraform state.
+_Avoid_: Drift, shadow resource
+
+**Drift**:
+A difference between Terraform-declared state and live state for a managed resource, in Terraform's own sense.
+_Avoid_: Using it for Unmanaged Resources, Runbook Diffs, or Untested Dependencies
+
+**Runbook Diff**:
+The change to a Runbook caused by a proposed infrastructure change.
+_Avoid_: Plan diff, drift
+
+**Untested Dependency**:
+A Critical Dependency whose Dependency Status is Untested.
+_Avoid_: New drift
+
+**Resilience Check**:
+The pull-request check that reports Runbook Diffs and Untested Dependencies for a proposed infrastructure change.
+_Avoid_: Drift check
+
+**Policy**:
+A named, versioned check, written as code, that a rules engine evaluates against the proposed graph and the service catalog; it declares a severity of advisory or gating.
+_Avoid_: Rule (unqualified), lint
+
+**Policy Finding**:
+One Policy's result for one proposed change; it inherits the Policy's severity.
+_Avoid_: Violation, warning
+
+## Recoverable's own reliability
+
+**Pipeline SLO**:
+A service-level objective on Recoverable's own pipeline, not the sample app, with an SLI, a target, a window and an error budget.
+_Avoid_: Impact Tolerance (a different concept), SLA

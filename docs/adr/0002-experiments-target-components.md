@@ -1,0 +1,3 @@
+# Experiments target Components; Results are per Business Service and Dependency
+
+An Experiment injects one fault into one Component, and during it every Business Service that depends on that Component is probed. Each of those Business Services gets its own Result. We rejected "one Experiment per Dependency" (as the original brief said) because real faults hit a Component, not a relationship: failing over Postgres disrupts every Business Service that uses it at once, and running it once per Dependency would repeat the same fault and miss the combined impact. Coverage is still counted per Dependency.
