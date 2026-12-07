@@ -103,15 +103,21 @@ def test_checked_in_fixtures_carry_no_account_id_or_secret(repo_root: Path) -> N
     assert fixture_leaks(repo_root / "tests" / "fixtures") == []
 
 
+# Secret-shaped samples are assembled at runtime so no literal in this file
+# trips the repository's own secret scan (gitleaks in CI).
+_FAKE_ACCESS_KEY_ID = "AKIA" + "Z" * 16
+_FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
+
+
 @pytest.mark.p1
 @pytest.mark.parametrize(
     "content, expected",
     [
         ('{"account": "000000000000"}', []),
         ('{"arn": "arn:aws:iam::123456789012:role/x"}', ["plan.json:1: account-id"]),
-        ('{"key": "AKIAIOSFODNN7EXAMPLE"}', ["plan.json:1: aws-access-key-id"]),
+        (f'{{"key": "{_FAKE_ACCESS_KEY_ID}"}}', ["plan.json:1: aws-access-key-id"]),
         ('{"start_ms": 1733572800000}', []),
-        ("-----BEGIN RSA PRIVATE KEY-----", ["plan.json:1: private-key"]),
+        (_FAKE_KEY_HEADER, ["plan.json:1: private-key"]),
     ],
     ids=["scrubbed-placeholder", "real-account-id", "access-key-id", "13-digit-timestamp", "private-key"],
 )
