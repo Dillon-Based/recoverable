@@ -22,10 +22,14 @@ lint-imports:
 ci-local:
 	./scripts/ci-local.sh
 
-.PHONY: demo-up demo-down
+.PHONY: demo-up demo-down teardown-check
 
 demo-up:
 	./scripts/demo.sh up
 
 demo-down:
 	./scripts/demo.sh down
+
+# Read-only; `demo-down` already ends with it.
+teardown-check:
+	uv run python scripts/teardown_check.py
