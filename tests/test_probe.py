@@ -119,3 +119,118 @@ def test_stamp_is_taken_before_the_request_runs():
         return False, "timed out"
 
     assert cli.stamped(slow, now=lambda: clock[0])("x") == (False, "2026-12-08T10:00:00.000000Z timed out")
+
+
+def test_catalog_requests_and_timelines():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from pathlib import Path
+    from threading import Thread
+    from recoverable.adapters.catalog import load_catalog
+    from recoverable.adapters.probes.http import run_catalog_probes
+
+    seen = []
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers.get("x-recoverable-synthetic"), None, None))
+            self.send_response(200)
+            self.end_headers()
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append((self.path, self.headers.get("x-recoverable-synthetic"), self.headers.get("Idempotency-Key"), body))
+            self.send_response(202)
+            self.end_headers()
+        def log_message(self, *args): pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        catalog = load_catalog(Path("services.yaml"))
+        result = run_catalog_probes(f"http://127.0.0.1:{server.server_port}/ignored", catalog, duration=1.3)
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+    assert set(result) == {"make-a-payment", "view-balance"}
+    assert all(len(rows) == 2 and all(row["ok"] and row["offset_s"] >= 0 for row in rows) for rows in result.values())
+    assert {row["status"] for row in result["make-a-payment"]} == {202}
+    assert all(row[1] == "true" for row in seen)
+    payments = [row for row in seen if row[0] == "/payments"]
+    assert len({row[2] for row in payments}) == 2
+    assert all(row[3] == {"from_account": "synthetic-payer", "to_account": "synthetic-payee", "amount_cents": 1} for row in payments)
+    assert len([row for row in seen if row[0] == "/balance"]) == 2
+
+
+def test_catalog_independence_and_worker_errors():
+    import time
+    from pathlib import Path
+    from recoverable.adapters.catalog import load_catalog
+    from recoverable.adapters.probes.http import run_catalog_probes
+    catalog = load_catalog(Path("services.yaml"))
+    def slow(target, spec):
+        if spec["method"] == "POST":
+            time.sleep(1.25)
+        return True, 200
+    result = run_catalog_probes("http://example.invalid", catalog, duration=2.2, probe=slow)
+    offsets = [row["offset_s"] for row in result["view-balance"]]
+    assert len(offsets) == 3 and 0.8 < offsets[1] - offsets[0] < 1.2
+    assert len(result["make-a-payment"]) == 2
+    def broken(target, spec):
+        raise RuntimeError("worker broke")
+    with pytest.raises(RuntimeError, match="worker broke"):
+        run_catalog_probes("http://example.invalid", catalog, probe=broken)
+
+
+def test_catalog_rejects_invalid_before_start():
+    from recoverable.adapters.probes.http import run_catalog_probes
+    with pytest.raises(ValueError, match="invalid catalog"):
+        run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
+
+
+def test_catalog_http_errors_and_total_header_deadline():
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    from recoverable.adapters.probes.http import catalog_probe_once
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/slow":
+                try:
+                    self.connection.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+                    for _ in range(40):
+                        time.sleep(0.05)
+                        self.connection.sendall(b"x")
+                except OSError:
+                    pass
+            else:
+                self.send_response(503)
+                self.end_headers()
+        def log_message(self, *args): pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        spec = {"method": "GET", "timeout_s": 0.3, "expect_status": [200]}
+        assert catalog_probe_once(origin + "/error", spec) == (False, 503)
+        spec["expect_status"] = [503]
+        assert catalog_probe_once(origin + "/error", spec) == (True, 503)
+        spec["timeout_s"] = 1.0
+        start = time.monotonic()
+        assert catalog_probe_once(origin + "/slow", spec) == (False, None)
+        assert 0.9 <= time.monotonic() - start < 1.5
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_catalog_connection_error_has_null_status():
+    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+    from recoverable.adapters.probes.http import catalog_probe_once
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    port = server.server_port
+    server.server_close()
+    spec = {"method": "GET", "timeout_s": 1.0, "expect_status": [200]}
+    assert catalog_probe_once(f"http://127.0.0.1:{port}/", spec) == (False, None)

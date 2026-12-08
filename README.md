@@ -244,3 +244,27 @@ estate for other live checks in the session, then run `make demo-down` once.
 ## Evidence Ledger guard and schemas
 
 Files under `evidence/ledger` and `slo/sli` are append-only. Before pushing a commit that adds one, run `uv run recoverable ledger-guard --base origin/main` (after fetch and rebase) and push only if it exits 0. `schemas/record.schema.json` describes a ledger file; regenerate it with `uv run recoverable schemas` after changing a record model. Details and exit codes are in [`docs/ci.md`](docs/ci.md).
+
+### Catalog probes
+
+Run both catalog-defined transactions against the estate origin with
+`uv run recoverable probe --catalog http://ALB-DNS-NAME`. Each output line is
+JSON with `service`, request-start `offset_s` on a shared monotonic clock,
+`ok`, and `status` (null for timeout or connection failure). Use
+`--catalog-path PATH` to select another catalog and `--duration 60` for a
+bounded run. The existing URL probe and `--payment` modes remain available.
+
+To check the deployed acceptance criterion, the operator can run the following
+from the checkout containing this branch. The live test measures an ordinary
+account balance before and after the actual 60-second catalog run and checks
+both timelines; keep the estate running for other checks in the session.
+
+```sh
+cd /Users/dillonheffernan/.codex/worktrees/e361/recoverable
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity   # confirm the role ARN before deployment
+make demo-up
+RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_catalog_probes_preserve_ordinary_balance
+make demo-down
+```

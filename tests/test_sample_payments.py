@@ -664,3 +664,22 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
                 worker.join(timeout=2)
             poller.stop_event.set()
             poll_thread.join(timeout=2)
+
+
+@pytest.mark.live
+@pytest.mark.timeout(90)
+def test_live_catalog_probes_preserve_ordinary_balance():
+    from recoverable.adapters.catalog import load_catalog
+    from recoverable.adapters.probes.http import run_catalog_probes
+
+    url = _deployed_api_url()
+    account = "live-catalog-" + str(uuid.uuid4())
+    before_status, before = call(url + "/balance?account=" + account)
+    assert before_status == 200
+    timelines = run_catalog_probes(url, load_catalog(REPO_ROOT / "services.yaml"), duration=60)
+    after_status, after = call(url + "/balance?account=" + account)
+    assert after_status == 200 and after == before
+    assert set(timelines) == {"make-a-payment", "view-balance"}
+    for rows in timelines.values():
+        assert len(rows) >= 59
+        assert all(row["ok"] for row in rows), rows
