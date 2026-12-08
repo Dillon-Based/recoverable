@@ -31,10 +31,17 @@ def test_postgres_concurrent_migration_preserves_legacy_rows():
             list(pool.map(lambda _: ledger.PostgresStore(scoped).create_table(), range(2)))
         store = ledger.PostgresStore(scoped)
         assert store.get_by_key("legacy")["synthetic"] is False
+        assert store.get_by_key("legacy")["status"] == "settled"
         with psycopg.connect(scoped) as conn:
             conn.execute("INSERT INTO payments (payment_id, idempotency_key, from_account, to_account, amount_cents, synthetic) VALUES (%s, %s, %s, %s, %s, true)",
                          (uuid.uuid4(), "synthetic", "synthetic-a", "b", 100))
         assert store.balance("b") == 9
+        pending = store.insert({"idempotency_key": "pending", "from_account": "a", "to_account": "b", "amount_cents": 7, "status": "pending_authorization"})
+        assert store.balance("b") == 9
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            rows = list(pool.map(lambda _: store.settle(pending["payment_id"]), range(4)))
+        assert all(row["status"] == "settled" for row in rows)
+        assert store.balance("b") == 16
     finally:
         with psycopg.connect(dsn, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

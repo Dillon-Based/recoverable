@@ -172,3 +172,7 @@ uv run pytest tests/test_bootstrap_terraform.py tests/test_repo_guards.py
 
 `tests/test_iam_live.py` asks the IAM simulator about the applied roles. It
 needs the bootstrap layer and operator credentials, not the estate.
+
+### Card network and pending settlement
+
+Run `UV_CACHE_DIR=/tmp/recoverable-uv-cache uv run pytest tests/test_sample_payments.py tests/test_ledger_database.py tests/test_estate_terraform.py tests/test_demo_script.py` for offline API, migration, wiring and deployment-script checks. The PostgreSQL test is skipped unless `RECOVERABLE_TEST_POSTGRES_DSN` names a disposable local database. The API test starts the actual background retry worker and verifies recovery without another payment request; it needs permission to bind localhost ports. For the operator-run live switch check, see the card-network section of the root README.
