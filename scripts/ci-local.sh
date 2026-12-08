@@ -15,6 +15,9 @@ uv run recoverable validate
 echo "==> lint-imports (AD-1)"
 uv run lint-imports
 
+echo "==> schema drift"
+uv run recoverable schemas --check
+
 echo "==> P0, fail fast"
 uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
 

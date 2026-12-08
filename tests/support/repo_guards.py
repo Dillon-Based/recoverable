@@ -1,7 +1,8 @@
-"""Pure-ish checks over the repository, shared by tests and (later) writers.
+"""Pure-ish checks over the repository.
 
-- `ledger_history_violations`: P0-002 / AD-6. Ledger and SLI files are append-only:
-  never modified, renamed or deleted anywhere in git history.
+The ledger append-only guard (P0-002) is product code:
+`recoverable.adapters.ledger_guard`.
+
 - `fixture_leaks`: P1-024 / R-025. Scrubbed fixtures carry no real AWS account id
   (the scrub placeholder is 000000000000) and no secret-shaped value.
 """
@@ -10,12 +11,9 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from pathlib import Path
 
 from recoverable.core.fixture_scrubber import REDACTED, sensitive_locations, sensitive_secrets
-
-APPEND_ONLY_PATHS = ("evidence/ledger", "slo/sli")
 
 SCRUBBED_ACCOUNT_ID = "000000000000"
 _ACCOUNT_ID = re.compile(r"(?<!\d)\d{12}(?!\d)")
@@ -25,41 +23,6 @@ _SECRET_PATTERNS = {
     "aws-session-token": re.compile(r"(?i)aws_session_token\W{0,3}[A-Za-z0-9/+=]{100,}"),
     "private-key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 }
-
-
-class ShallowHistoryError(RuntimeError):
-    """The history guard cannot prove anything on a shallow clone."""
-
-
-def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-
-
-def ledger_history_violations(repo: Path) -> list[str]:
-    """Return every commit/path that modified, renamed or deleted an append-only file.
-
-    Runs the exact oracle from the test design:
-    `git log --diff-filter=DMR -- evidence/ledger slo/sli` must be empty.
-    """
-    if _git(repo, "rev-parse", "--is-shallow-repository").strip() == "true":
-        raise ShallowHistoryError(
-            f"{repo} is a shallow clone; fetch full history (actions/checkout fetch-depth: 0)"
-        )
-    out = _git(
-        repo,
-        "log",
-        "--diff-filter=DMR",
-        "--name-status",
-        "--format=commit %H",
-        "--",
-        *APPEND_ONLY_PATHS,
-    )
-    return [line for line in out.splitlines() if line.strip()]
 
 
 def fixture_leaks(root: Path) -> list[str]:

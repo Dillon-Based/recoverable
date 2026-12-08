@@ -29,3 +29,10 @@ site/
 _bmad*
 *.tfvars
 *.tfvars.json
+.bmad-loop/runs/
+.bmad-loop/cache/
+.bmad-loop/policy.toml
+_bmad/render/
+.agents/
+.claude/skills/
+skills-lock.json

@@ -1,0 +1,58 @@
+"""AD-6: the import contracts show who builds records and who writes them."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.p1
+
+BUILDS = "only core.evidence builds records (AD-6)"
+WRITES = "only adapters.ledger_store writes records (AD-6)"
+
+
+def _lint(repo_root: Path, workspace: Path, planted: str | None) -> subprocess.CompletedProcess:
+    """Run lint-imports on a copy of the source, optionally with an extra adapter."""
+    shutil.copy(repo_root / "pyproject.toml", workspace)
+    shutil.copytree(
+        repo_root / "src", workspace / "src", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    if planted:
+        module = workspace / "src/recoverable/adapters/planted.py"
+        module.write_text(planted + "\n", encoding="utf-8")
+    # PYTHONPATH puts the copy ahead of the editable install of the real source.
+    return subprocess.run(
+        [str(Path(sys.executable).with_name("lint-imports")), "--no-cache"],
+        cwd=workspace,
+        # An empty FORCE_COLOR (CI sets "1") keeps ANSI codes out of the asserted text.
+        env=os.environ | {"PYTHONPATH": str(workspace / "src"), "FORCE_COLOR": ""},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
+    result = _lint(repo_root, tmp_path, None)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    ("planted", "broken"),
+    [
+        ("from recoverable.core.model.record import DiscoveryRecord", BUILDS),
+        ("from recoverable.core.model import record", BUILDS),
+        ("from recoverable.core.model import ledger_format", WRITES),
+    ],
+)
+def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken):
+    result = _lint(repo_root, tmp_path, planted)
+
+    assert result.returncode != 0
+    assert f"{broken} BROKEN" in result.stdout, result.stdout + result.stderr
+    assert "recoverable.adapters.planted" in result.stdout

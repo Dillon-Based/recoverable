@@ -62,9 +62,9 @@ def test_probe_timeline_expands_one_sample_per_step() -> None:
     timeline = builders.probe_timeline("SFS", step_s=1.0)
 
     assert timeline == [
-        {"t_s": 0.0, "ok": True},
-        {"t_s": 1.0, "ok": False},
-        {"t_s": 2.0, "ok": True},
+        {"offset_s": 0.0, "ok": True, "status": 200},
+        {"offset_s": 1.0, "ok": False, "status": None},
+        {"offset_s": 2.0, "ok": True, "status": 200},
     ]
 
 

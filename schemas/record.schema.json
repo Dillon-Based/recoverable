@@ -1,0 +1,323 @@
+{
+  "$defs": {
+    "DiscoveryBody": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "state",
+            "plan"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "component_count": {
+          "minimum": 0,
+          "title": "Component Count",
+          "type": "integer"
+        },
+        "graph_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Graph Sha256",
+          "type": "string"
+        },
+        "unmanaged_resource_count": {
+          "minimum": 0,
+          "title": "Unmanaged Resource Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "basis",
+        "as_of",
+        "graph_sha256",
+        "component_count",
+        "unmanaged_resource_count"
+      ],
+      "title": "DiscoveryBody",
+      "type": "object"
+    },
+    "DiscoveryRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/DiscoveryBody"
+        },
+        "control_map_version": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Control Map Version",
+          "type": "string"
+        },
+        "controls": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Controls",
+          "type": "array"
+        },
+        "kind": {
+          "const": "discovery",
+          "title": "Kind",
+          "type": "string"
+        },
+        "record_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "record_id",
+        "recorded_at",
+        "run_id",
+        "controls",
+        "control_map_version",
+        "kind",
+        "body"
+      ],
+      "title": "DiscoveryRecord",
+      "type": "object"
+    },
+    "ExperimentBody": {
+      "additionalProperties": false,
+      "properties": {
+        "aborted": {
+          "title": "Aborted",
+          "type": "boolean"
+        },
+        "ended_at": {
+          "format": "date-time",
+          "title": "Ended At",
+          "type": "string"
+        },
+        "fault_type": {
+          "minLength": 1,
+          "title": "Fault Type",
+          "type": "string"
+        },
+        "mechanism": {
+          "minLength": 1,
+          "title": "Mechanism",
+          "type": "string"
+        },
+        "probe_timelines": {
+          "patternProperties": {
+            "^[a-z0-9]+(?:-[a-z0-9]+)*$": {
+              "items": {
+                "$ref": "#/$defs/ProbeObservation"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "title": "Probe Timelines",
+          "type": "object"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/Result"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "target_component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Target Component",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target_component",
+        "fault_type",
+        "mechanism",
+        "started_at",
+        "ended_at",
+        "aborted",
+        "results",
+        "probe_timelines"
+      ],
+      "title": "ExperimentBody",
+      "type": "object"
+    },
+    "ExperimentRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/ExperimentBody"
+        },
+        "control_map_version": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Control Map Version",
+          "type": "string"
+        },
+        "controls": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Controls",
+          "type": "array"
+        },
+        "kind": {
+          "const": "experiment",
+          "title": "Kind",
+          "type": "string"
+        },
+        "record_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "record_id",
+        "recorded_at",
+        "run_id",
+        "controls",
+        "control_map_version",
+        "kind",
+        "body"
+      ],
+      "title": "ExperimentRecord",
+      "type": "object"
+    },
+    "ProbeObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "offset_s": {
+          "minimum": 0,
+          "title": "Offset S",
+          "type": "number"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status"
+        }
+      },
+      "required": [
+        "offset_s",
+        "ok",
+        "status"
+      ],
+      "title": "ProbeObservation",
+      "type": "object"
+    },
+    "Result": {
+      "additionalProperties": false,
+      "properties": {
+        "aborted": {
+          "title": "Aborted",
+          "type": "boolean"
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "disruption_duration_s": {
+          "minimum": 0,
+          "title": "Disruption Duration S",
+          "type": "number"
+        },
+        "impact_tolerance_s": {
+          "exclusiveMinimum": 0,
+          "title": "Impact Tolerance S",
+          "type": "number"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "disruption_duration_s",
+        "impact_tolerance_s",
+        "aborted",
+        "passed"
+      ],
+      "title": "Result",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "discovery": "#/$defs/DiscoveryRecord",
+      "experiment": "#/$defs/ExperimentRecord"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/DiscoveryRecord"
+    },
+    {
+      "$ref": "#/$defs/ExperimentRecord"
+    }
+  ]
+}
