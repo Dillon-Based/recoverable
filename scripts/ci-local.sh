@@ -9,6 +9,9 @@ mkdir -p test-results
 echo "==> install"
 uv sync --locked
 
+echo "==> service catalog validation"
+uv run recoverable validate
+
 echo "==> lint-imports (AD-1)"
 uv run lint-imports
 

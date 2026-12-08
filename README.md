@@ -175,3 +175,7 @@ make test-live
 # At the end of the shared working session:
 make demo-down
 ```
+
+## Service catalog validation
+
+Run `uv run recoverable validate` from the checkout root to validate `services.yaml`, or pass a catalog path as an argument. The command checks the catalog without AWS credentials and reports invalid fields with the service ID and file name. CI runs this check independently of the test job. The balance Probe describes an intended endpoint; validation does not check that endpoints are live.

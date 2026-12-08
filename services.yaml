@@ -1,0 +1,42 @@
+components:
+  - api
+  - payments-svc
+  - ledger-svc
+  - postgres
+  - redis
+  - card-network
+
+services:
+  make-a-payment:
+    name: Make a payment
+    entry_point: api
+    probe:
+      method: POST
+      path: /payments
+      timeout_s: 1.0
+      expect_status: [201, 202]
+    impact_tolerance:
+      seconds: 180
+      label: scaled for the demo
+    dependencies:
+      api: {}
+      payments-svc: {}
+      ledger-svc: {}
+      postgres: {}
+      redis: {}
+      card-network: {}
+  view-balance:
+    name: View balance
+    entry_point: api
+    probe:
+      method: GET
+      path: /balance
+      timeout_s: 1.0
+      expect_status: [200]
+    impact_tolerance:
+      seconds: 180
+      label: scaled for the demo
+    dependencies:
+      api: {}
+      ledger-svc: {}
+      postgres: {}
