@@ -127,3 +127,41 @@ def test_fixture_scan_flags_unscrubbed_values(
     (tmp_path / "plan.json").write_text(content, encoding="utf-8")
 
     assert fixture_leaks(tmp_path) == expected
+
+
+@pytest.mark.p1
+def test_fixture_scan_reports_terraform_locations_without_values(tmp_path: Path) -> None:
+    import json
+
+    fixture = tmp_path / "state.json"
+    document = {"resources": [{"type": "random_password", "instances": [{
+        "attributes": {"result": "generated-secret", "nested": {"token": "other-secret"}},
+        "sensitive_attributes": [["nested", "token"]],
+    }]}]}
+    fixture.write_text(json.dumps(document), encoding="utf-8")
+    findings = fixture_leaks(tmp_path)
+    assert findings == [
+        "state.json:/resources/0/instances/0/attributes/result: password-result",
+        "state.json:/resources/0/instances/0/attributes/nested/token: terraform-sensitive",
+    ]
+    assert "secret" not in " ".join(findings)
+    from recoverable.core.fixture_scrubber import scrub_terraform_json
+    fixture.write_text(json.dumps(scrub_terraform_json(document)), encoding="utf-8")
+    assert fixture_leaks(tmp_path) == []
+
+
+@pytest.mark.p1
+def test_fixture_scan_redacts_secrets_from_json_pointer(tmp_path: Path) -> None:
+    import json
+
+    fixture = tmp_path / "plan.json"
+    fixture.write_text(json.dumps({
+        "outputs": {"x": {"value": "secret/key~part", "sensitive": True}},
+        "secret/key~part": {"value": "another-secret", "sensitive": True},
+    }), encoding="utf-8")
+    findings = fixture_leaks(tmp_path)
+    assert findings == [
+        "plan.json:/outputs/x/value: terraform-sensitive",
+        "plan.json:/[REDACTED]/value: terraform-sensitive",
+    ]
+    assert "secret/key~part" not in str(findings)
