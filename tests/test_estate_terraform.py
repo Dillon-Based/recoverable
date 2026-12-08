@@ -71,3 +71,18 @@ def test_ledger_svc_does_reference_postgres_by_terraform(repo_root: Path) -> Non
 
     assert "aws_ssm_parameter.database_url" in reachable
     assert "aws_db_instance.postgres" in reachable
+
+
+@pytest.mark.p2
+def test_fis_spike_blackholes_only_redis_egress_on_demo_tagged_payments_tasks(repo_root: Path) -> None:
+    text = (repo_root / "infra" / "estate" / "fis_spike.tf").read_text()
+    template = _blocks(text)["aws_fis_experiment_template.redis_blackhole_spike"]
+
+    pair = r'\s*\{\s*key\s*=\s*"([^"]+)"\s*value\s*=\s*"([^"]+)"'
+    parameters = dict(re.findall("parameter" + pair, template))
+    tags = dict(re.findall("resource_tag" + pair, template))
+
+    assert tags == {"recoverable:demo": "true", "recoverable:component": "payments-svc"}
+    assert parameters["port"] == "6379"
+    assert parameters["trafficType"] == "egress"
+    assert re.findall(r'action_id\s*=\s*"([^"]+)"', template) == ["aws:ecs:task-network-blackhole-port"]
