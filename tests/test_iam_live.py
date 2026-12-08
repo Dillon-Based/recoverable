@@ -21,13 +21,33 @@ def test_live_simulator_denies_both_roles_and_allows_the_tagged_control() -> Non
     assert [f"{r['id']}: {r['decision']}" for r in rows if not r["passed"]] == []
 
 
-def _fake_runner(decision: str):
+def _fake_runner(decision: str, attached: Sequence[dict] = ()):
     def run(args: Sequence[str]) -> dict:
-        if args[0] == "sts":
-            return {"Account": ACCOUNT}
-        return {"EvaluationResults": [{"EvalDecision": decision}]}
+        responses = {
+            "get-caller-identity": {"Account": ACCOUNT},
+            "list-attached-role-policies": {"AttachedPolicies": list(attached)},
+            "get-role": {"Role": {}},
+            "list-role-policies": {"PolicyNames": ["inline"]},
+            "get-role-policy": {"PolicyDocument": {"Statement": []}},
+            "simulate-custom-policy": {"EvaluationResults": [{"EvalDecision": decision}]},
+        }
+        return responses[args[1]]
 
     return run
+
+
+@pytest.mark.p1
+def test_an_unrelated_deny_does_not_pass_a_denial_row() -> None:
+    rows = simulate(_fake_runner("explicitDeny"))
+
+    assert not any(row["passed"] for row in rows)
+
+
+@pytest.mark.p1
+def test_simulation_refuses_a_role_with_an_attached_policy(tmp_path: Path) -> None:
+    runner = _fake_runner("implicitDeny", attached=[{"PolicyName": "ReadOnlyAccess"}])
+
+    assert main([str(tmp_path / "iam.json")], runner) == 2
 
 
 @pytest.mark.p1
