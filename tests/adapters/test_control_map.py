@@ -84,6 +84,39 @@ def test_duplicate_framework_id_is_refused(directory):
         load_control_map(directory)
 
 
+EXPERIMENT = VALID.replace("record_kind: discovery", "record_kind: experiment")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        VALID + "    when: {third_party_target: true}\n",
+        EXPERIMENT + "    when:\n",
+        EXPERIMENT + "    when: {}\n",
+        EXPERIMENT + "    when: {third_party_target: true, region: eu}\n",
+        EXPERIMENT + "    when: {third_party_target: 'true'}\n",
+        EXPERIMENT + "    when: {third_party_target: 1}\n",
+        EXPERIMENT + "    when: {third_party_target: null}\n",
+    ],
+    ids=["discovery", "null", "empty", "unknown-key", "string", "integer", "null-value"],
+)
+def test_bad_condition_is_refused_naming_file_and_when(directory, content):
+    (directory / "bad.yaml").write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"bad\.yaml: [\s\S]*links\.0\.when"):
+        load_control_map(directory)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_condition_on_an_experiment_link_is_loaded(directory, value):
+    content = EXPERIMENT + f"    when: {{third_party_target: {str(value).lower()}}}\n"
+    (directory / "fw.yaml").write_text(content, encoding="utf-8")
+
+    (link,) = load_control_map(directory).frameworks[0].links
+
+    assert link.when.third_party_target is value
+
+
 @pytest.mark.parametrize("name", ["notes.md", "fw.yml", "nested"])
 def test_visible_entry_that_is_not_a_yaml_file_is_refused(directory, name):
     (directory / "fw.yaml").write_text(VALID, encoding="utf-8")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Literal
 
@@ -28,6 +29,22 @@ class _GraphSummary(BaseModel):
     unmanaged_resources: list[object]
 
 
+class _GraphComponent(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    id: str
+    third_party: bool
+
+
+class _GraphComponents(BaseModel):
+    """The parts of `graph.json` an Experiment Record needs; other fields are ignored."""
+
+    model_config = ConfigDict(strict=True)
+
+    schema_version: int = Field(ge=1, le=1)
+    components: list[_GraphComponent]
+
+
 def build_discovery_record(
     graph_json: bytes,
     *,
@@ -37,8 +54,7 @@ def build_discovery_record(
     control_map: ControlMap,
 ) -> _record.DiscoveryRecord:
     """Build a stamped Discovery Record; raise ValueError naming any bad field."""
-    if as_of.utcoffset() is None:
-        raise ValueError("as_of: must be timezone-aware")
+    _require_aware(as_of)
     try:
         graph = _GraphSummary.model_validate_json(graph_json)
     except ValueError as error:
@@ -62,12 +78,82 @@ def build_discovery_record(
     )
 
 
+def build_experiment_record(
+    graph_json: bytes,
+    *,
+    target_component: str,
+    fault_type: str,
+    mechanism: str,
+    started_at: datetime,
+    ended_at: datetime,
+    aborted: bool,
+    results: Sequence[Mapping[str, object]],
+    probe_timelines: Mapping[str, Sequence[Mapping[str, object]]],
+    record_id: str,
+    run_id: str,
+    as_of: datetime,
+    control_map: ControlMap,
+) -> _record.ExperimentRecord:
+    """Build a stamped Experiment Record; raise ValueError naming any bad field."""
+    _require_aware(as_of)
+    try:
+        graph = _GraphComponents.model_validate_json(graph_json)
+    except ValueError as error:
+        raise ValueError(f"graph.json: {error}") from error
+    # Read from the graph, not the caller, so third-party Controls cannot be left off.
+    targets = [c.third_party for c in graph.components if c.id == target_component]
+    if not targets:
+        raise ValueError(f"target_component: {target_component!r} is not in graph.json")
+
+    body = _record.ExperimentBody.model_validate(
+        {
+            "target_component": target_component,
+            "fault_type": fault_type,
+            "mechanism": mechanism,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "aborted": aborted,
+            "results": _plain(results),
+            "probe_timelines": _plain(probe_timelines),
+        }
+    )
+    # Sorted after validation, so a bad Result is reported rather than breaking the sort.
+    ordered = tuple(sorted(body.results, key=lambda r: (r.business_service, r.component)))
+
+    return _record.ExperimentRecord(
+        schema_version=1,
+        record_id=record_id,
+        kind="experiment",
+        recorded_at=as_of,
+        run_id=run_id,
+        controls=_controls_for("experiment", control_map, third_party_target=any(targets)),
+        control_map_version=control_map.version,
+        body=body.model_copy(update={"results": ordered}),
+    )
+
+
 def parse_record(data: bytes) -> _record.Record:
     """Parse one ledger file's bytes; raise ValueError if they are not a record."""
     return _RECORD_ADAPTER.validate_json(data)
 
 
-def _controls_for(kind: str, control_map: ControlMap) -> tuple[str, ...]:
+def _require_aware(as_of: datetime) -> None:
+    if as_of.utcoffset() is None:
+        raise ValueError("as_of: must be timezone-aware")
+
+
+def _plain(value: object) -> object:
+    """Strict models take dicts and tuples, not other mappings or sequences."""
+    if isinstance(value, Mapping):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, Sequence) and not isinstance(value, str | bytes):
+        return tuple(_plain(item) for item in value)
+    return value
+
+
+def _controls_for(
+    kind: str, control_map: ControlMap, *, third_party_target: bool | None = None
+) -> tuple[str, ...]:
     return tuple(
         sorted(
             {
@@ -75,6 +161,7 @@ def _controls_for(kind: str, control_map: ControlMap) -> tuple[str, ...]:
                 for framework in control_map.frameworks
                 for link in framework.links
                 if link.record_kind == kind
+                and (link.when is None or link.when.third_party_target == third_party_target)
             }
         )
     )
