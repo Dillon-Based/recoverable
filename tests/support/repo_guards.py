@@ -8,9 +8,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
+
+from recoverable.core.fixture_scrubber import REDACTED, sensitive_locations, sensitive_secrets
 
 APPEND_ONLY_PATHS = ("evidence/ledger", "slo/sli")
 
@@ -75,4 +78,22 @@ def fixture_leaks(root: Path) -> list[str]:
             for kind, pattern in _SECRET_PATTERNS.items():
                 if pattern.search(line):
                     findings.append(f"{rel}:{lineno}: {kind}")
+        if path.suffix.lower() == ".json":
+            try:
+                document = json.loads(text)
+            except (ValueError, RecursionError):
+                continue
+            locations = sensitive_locations(document)
+            secrets = sorted(sensitive_secrets(locations), key=lambda secret: (-len(secret), secret))
+            for location, value, kind in locations:
+                if value is None or value == REDACTED:
+                    continue
+                parts = []
+                for part in location:
+                    segment = str(part)
+                    for secret in secrets:
+                        segment = segment.replace(secret, REDACTED)
+                    parts.append(segment.replace("~", "~0").replace("/", "~1"))
+                pointer = "".join("/" + part for part in parts)
+                findings.append(f"{rel}:{pointer or '/'}: {kind}")
     return findings

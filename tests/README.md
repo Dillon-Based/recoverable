@@ -117,3 +117,15 @@ coverage and JUnit, `lint-imports`, and gitleaks over full history. See
 TEA fragments applied: `fixture-architecture.md` (pure function → fixture),
 `data-factories.md` (overrides, named domain literals), `test-quality.md`
 (determinism, isolation, explicit assertions, length limits).
+
+## Terraform fixture scrubbing
+
+Use `recoverable.core.fixture_scrubber.scrub_terraform_json` on parsed Terraform
+plan/show or state JSON before writing a fixture. It returns a new structure,
+replaces sensitive values and known copies with `[REDACTED]`, and replaces
+12-digit account IDs in keys and values with `000000000000`. Key collisions are
+retained with numbered suffixes. The fixture guard recognizes Terraform parallel
+sensitivity masks, state `sensitive_attributes` paths, and `random_password`
+results, and reports JSON pointers without secret values. It also checks the
+existing credential patterns and account IDs in text. Arbitrary unmarked secrets
+cannot be reliably identified; fixture producers must inspect their inputs.
