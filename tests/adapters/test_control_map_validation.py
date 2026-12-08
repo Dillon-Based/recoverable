@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -105,6 +105,41 @@ def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_root
         for link in framework.links:
             assert link.control in framework.allowlist
             assert link.rationale.strip() and link.citation.strip()
+
+
+def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_root):
+    control_map = load_control_map(repo_root / "controls")
+
+    links = [link for framework in control_map.frameworks for link in framework.links]
+    assert len(links) == 11
+    for link in links:
+        assert link.verified_against.source.strip()
+        assert isinstance(link.verified_against.date, date)
+
+
+@pytest.mark.parametrize("file", ["dora.yaml", "nist-csf-2.0.yaml", "pra-fca.yaml"])
+def test_link_without_verified_against_is_refused(directory, file):
+    _rewrite(directory / file, r"^    verified_against:\n(      .*\n)+", "")
+
+    _assert_refused(directory, file, "links.0.verified_against")
+
+
+@pytest.mark.parametrize(
+    ("field", "replacement"),
+    [
+        ("source", ""),
+        ("source", "      source: ' '\n"),
+        ("date", ""),
+        ("date", "      date:\n"),
+        ("date", "      date: last week\n"),
+        ("date", "      date: 20261208\n"),
+    ],
+    ids=["no-source", "blank-source", "no-date", "empty-date", "words", "number"],
+)
+def test_link_with_an_incomplete_verified_against_is_refused(directory, field, replacement):
+    _rewrite(directory / "dora.yaml", rf"^      {field}: .*\n", replacement)
+
+    _assert_refused(directory, "dora.yaml", f"links.0.verified_against.{field}")
 
 
 def test_records_built_from_the_repo_map_carry_its_controls(repo_root, build):

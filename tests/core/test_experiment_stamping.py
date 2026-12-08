@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from types import MappingProxyType
 
@@ -104,6 +104,7 @@ def test_condition_selects_links_by_the_target(build, target, control):
             control=name,
             rationale="why",
             citation="where",
+            verified_against={"source": "where", "date": date(2026, 12, 8)},
             when={"third_party_target": value},
         )
         for name, value in (("fw:T", True), ("fw:F", False))

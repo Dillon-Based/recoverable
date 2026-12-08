@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,13 @@ CASES = (
 
 def _map(*controls: str) -> ControlMap:
     links = tuple(
-        ControlLink(record_kind="discovery", control=control, rationale="why", citation="where")
+        ControlLink(
+            record_kind="discovery",
+            control=control,
+            rationale="why",
+            citation="where",
+            verified_against={"source": "where", "date": date(2026, 12, 8)},
+        )
         for control in controls
     )
     framework = Framework(framework_id="fw", allowlist=controls, links=links)

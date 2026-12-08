@@ -10,24 +10,42 @@ links:
   - record_kind: discovery
     control: pra-fca:PRA-OR-2.1
     rationale: A Discovery Record fixes, by hash, the graph of the declared Business Services; it does not show why each was judged important.
-    citation: PRA Rulebook, Operational Resilience Part, 2.1
+    citation: PRA Rulebook, Operational Resilience Part, 2.1; SS1/21 paragraph 2.2
+    verified_against:
+      source: PRA Rulebook, Operational Resilience Part, https://www.prarulebook.co.uk/pra-rules/operational-resilience; PRA SS1/21 (March 2022), https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-impact-tolerances-for-important-business-services-ss
+      date: 2026-12-08
   - record_kind: discovery
     control: pra-fca:PRA-OR-4.1
     rationale: A Discovery Record fixes, by hash, a graph mapping the declared Business Services to technology Components only, not to people, processes, facilities or information.
-    citation: PRA Rulebook, Operational Resilience Part, 4.1 (Mapping)
+    citation: PRA Rulebook, Operational Resilience Part, 4.1 (Mapping); SS1/21 paragraph 5.1
+    verified_against:
+      source: PRA Rulebook, Operational Resilience Part, https://www.prarulebook.co.uk/pra-rules/operational-resilience; PRA SS1/21 (March 2022), https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-impact-tolerances-for-important-business-services-ss
+      date: 2026-12-08
   - record_kind: experiment
     control: pra-fca:PRA-OR-5.1
     rationale: An Experiment Record shows one fault scenario, with each Result's Impact Tolerance and whether it passed (an aborted Result never passes); it does not show a testing plan or that the range of scenarios is severe but plausible.
-    citation: PRA Rulebook, Operational Resilience Part, 5.1 (Scenario Testing)
+    citation: PRA Rulebook, Operational Resilience Part, 5.1 (Scenario Testing); SS1/21 paragraph 6.1
+    verified_against:
+      source: PRA Rulebook, Operational Resilience Part, https://www.prarulebook.co.uk/pra-rules/operational-resilience; PRA SS1/21 (March 2022), https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-impact-tolerances-for-important-business-services-ss
+      date: 2026-12-08
   - record_kind: discovery
     control: pra-fca:SYSC-15A.2.1
     rationale: A Discovery Record fixes, by hash, the graph of the declared Business Services; it does not show why each was judged important.
     citation: FCA Handbook, SYSC 15A.2.1R
+    verified_against:
+      source: FCA Handbook, SYSC 15A, https://handbook.fca.org.uk/handbook/sysc15a
+      date: 2026-12-08
   - record_kind: discovery
     control: pra-fca:SYSC-15A.4.1
     rationale: A Discovery Record fixes, by hash, a graph mapping the declared Business Services to technology Components only, not to people, processes, facilities or information.
     citation: FCA Handbook, SYSC 15A.4.1R (Mapping)
+    verified_against:
+      source: FCA Handbook, SYSC 15A, https://handbook.fca.org.uk/handbook/sysc15a
+      date: 2026-12-08
   - record_kind: experiment
     control: pra-fca:SYSC-15A.5.3
     rationale: An Experiment Record shows one fault scenario, with each Result's Impact Tolerance and whether it passed (an aborted Result never passes); it does not show a testing plan or that the range of scenarios is severe but plausible.
     citation: FCA Handbook, SYSC 15A.5.3R (Scenario testing)
+    verified_against:
+      source: FCA Handbook, SYSC 15A, https://handbook.fca.org.uk/handbook/sysc15a
+      date: 2026-12-08

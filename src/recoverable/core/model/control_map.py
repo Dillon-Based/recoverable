@@ -1,10 +1,12 @@
 """The Control Map: which record kinds evidence which Controls, and why."""
 
+import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Strict,
     StrictBool,
     StringConstraints,
     ValidationInfo,
@@ -25,12 +27,21 @@ class LinkCondition(_Frozen):
     third_party_target: StrictBool
 
 
+class Verification(_Frozen):
+    """The primary source a link was checked against, and when it was signed off."""
+
+    source: Text
+    # Strict, so a number cannot pass for a date as a timestamp.
+    date: Annotated[datetime.date, Strict()]
+
+
 class ControlLink(_Frozen):
     # A closed set: a misspelt kind would match nothing and leave records unstamped.
     record_kind: Literal["discovery", "experiment"]
     control: Text
     rationale: Text
     citation: Text
+    verified_against: Verification
     when: LinkCondition | None = None  # None: the link always applies
 
     # Runs only when `when` is written, so a bare `when:` is refused, not ignored.

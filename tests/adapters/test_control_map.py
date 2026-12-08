@@ -22,6 +22,7 @@ links:
     control: fw:A
     rationale: why
     citation: where
+    verified_against: {source: where, date: 2026-12-08}
 """
 
 

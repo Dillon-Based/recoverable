@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -21,7 +21,13 @@ def graph_json(repo_root: Path) -> bytes:
 
 
 def _link(control: str, record_kind: str = "discovery") -> ControlLink:
-    return ControlLink(record_kind=record_kind, control=control, rationale="why", citation="where")
+    return ControlLink(
+        record_kind=record_kind,
+        control=control,
+        rationale="why",
+        citation="where",
+        verified_against={"source": "where", "date": date(2026, 12, 8)},
+    )
 
 
 @pytest.fixture

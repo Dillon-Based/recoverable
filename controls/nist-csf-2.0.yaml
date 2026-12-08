@@ -7,7 +7,13 @@ links:
     control: nist-csf-2.0:ID.AM
     rationale: A Discovery Record shows the Component inventory and Dependencies were derived at a point in time.
     citation: NIST CSWP 29, The NIST Cybersecurity Framework (CSF) 2.0, Appendix A, Asset Management (ID.AM)
+    verified_against:
+      source: NIST CSWP 29 (2024-02-26), https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
+      date: 2026-12-08
   - record_kind: experiment
     control: nist-csf-2.0:RC.RP
     rationale: An Experiment Record shows how long Probes saw each Business Service disrupted by an injected fault, which is evidence about its recovery under test.
     citation: NIST CSWP 29, The NIST Cybersecurity Framework (CSF) 2.0, Appendix A, Incident Recovery Plan Execution (RC.RP)
+    verified_against:
+      source: NIST CSWP 29 (2024-02-26), https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
+      date: 2026-12-08
