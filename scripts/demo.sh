@@ -47,7 +47,16 @@ case "${1:-}" in
     echo
     ;;
   down)
-    terraform -chdir=infra/estate destroy -input=false -auto-approve
+    destroy_status=0
+    terraform -chdir=infra/estate destroy -input=false -auto-approve || destroy_status=$?
+    # Runs whatever destroy returned: a failed destroy is when leftovers are likely.
+    check_status=0
+    uv run python scripts/teardown_check.py || check_status=$?
+    if ((destroy_status)); then
+      echo "terraform destroy failed (exit $destroy_status)." >&2
+      exit "$destroy_status"
+    fi
+    exit "$check_status"
     ;;
   *) echo "Usage: $0 up|down" >&2; exit 2 ;;
 esac

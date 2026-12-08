@@ -28,7 +28,24 @@ uv run recoverable probe http://ALB-DNS-NAME/health
 make demo-down
 ```
 
-`demo-up` prints the health URL after the ECS services reach steady state. It initializes the S3 backend, creates the three ECR repositories, builds an AMD64 image per service from `sample-app/Dockerfile` (`--build-arg SERVICE=api|payments-svc|ledger-svc`) and pushes it, applies the remaining resources, then force-redeploys all three services. The first run takes roughly 15-20 minutes, mostly the Multi-AZ RDS instance. Repeat it to deploy new images. `demo-down` destroys only the estate, including RDS (no final snapshot), ElastiCache, the SSM parameter and all ECR images; the bootstrap bucket and its state remain. Both commands require `RECOVERABLE_STATE_BUCKET` and AWS credentials. Verify removal in AWS after teardown. Do not run multiple operators against the same state concurrently.
+`demo-up` prints the health URL after the ECS services reach steady state. It initializes the S3 backend, creates the three ECR repositories, builds an AMD64 image per service from `sample-app/Dockerfile` (`--build-arg SERVICE=api|payments-svc|ledger-svc`) and pushes it, applies the remaining resources, then force-redeploys all three services. The first run takes roughly 15-20 minutes, mostly the Multi-AZ RDS instance. Repeat it to deploy new images. `demo-down` destroys only the estate, including RDS (no final snapshot), ElastiCache, the SSM parameter and all ECR images; the bootstrap bucket and its state remain. Both commands require `RECOVERABLE_STATE_BUCKET` and AWS credentials. Do not run multiple operators against the same state concurrently.
+
+### Teardown check
+
+`demo-down` ends with a read-only check of `us-east-1` (`scripts/teardown_check.py`), which also runs when `terraform destroy` fails. Run it on its own with `make teardown-check`; it needs AWS credentials only. It lists:
+
+- every resource tagged `recoverable:demo` that its owning service says still exists (the tag API also returns deleted resources, such as `INACTIVE` task definitions), and any tagged type it cannot verify;
+- every network interface, Elastic IP, NAT gateway, RDS DB and cluster snapshot, ElastiCache snapshot and load balancer in the region, tagged or not, so it also reports ones unrelated to this demo.
+
+Resources tagged `recoverable:layer = bootstrap` are ignored. The check deletes nothing, does not look in other regions and does not retry: if something is still deleting, run it again.
+
+| Exit | Meaning |
+|---|---|
+| 0 | Clean |
+| 1 | Something still exists; each one is listed |
+| 2 | An AWS call failed (named in the output), so nothing can be concluded |
+
+`make` reports any non-zero exit as a failed target and prints the code as `Error N`. `demo-down` returns Terraform's exit code if `destroy` failed, and the check's otherwise.
 
 ## The payment path
 

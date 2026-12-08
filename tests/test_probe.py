@@ -35,13 +35,13 @@ def test_probe_reports_failures_and_continues_on_one_second_schedule():
     def probe(target):
         starts.append(now[0])
         return next(results)
-    def sleep(seconds):
+    def fake_sleep(seconds):
         now[0] += seconds
         if now[0] == 3:
             raise KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
         run_probe("http://example.invalid", probe=probe, report=lines.append,
-                  clock=lambda: now[0], sleep=sleep)
+                  clock=lambda: now[0], sleep=fake_sleep)
     assert starts == [0, 1, 2]
     assert [line.split()[0] for line in lines] == ["SUCCESS", "FAILURE", "SUCCESS"]
 
