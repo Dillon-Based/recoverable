@@ -60,7 +60,24 @@ The `api`, `payments-svc` and `ledger-svc` task definitions carry the AWS FIS SS
 aws ssm describe-instance-information --region us-east-1 --filters Key=tag-key,Values=ECS_TASK_ARN
 ```
 
-FIS experiment templates are not part of the estate yet.
+## FIS spike
+
+`infra/estate/fis_spike.tf` holds the estate's one FIS experiment template: for 2 minutes it blackholes egress port 6379 on the demo-tagged `payments-svc` tasks, cutting `redis`. It runs as the role `recoverable-fis-experiment`. With exported AWS credentials and `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`):
+
+```sh
+make demo-up             # applies the template and role
+./scripts/fis_spike.sh   # about 5 minutes once the sidecar is Online
+make demo-down           # at the end of the session
+```
+
+The first FIS experiment in an account creates a service-linked role, so the operator needs `iam:CreateServiceLinkedRole`.
+
+The script waits for the task's SSM sidecar to be `Online`, posts payments once a second (`recoverable probe --payment`, 1 cent between `synthetic-` accounts) beside a control probe that reads one payment back without touching `redis`, waits for a steady baseline, runs the experiment and probes for 60 s more. Interrupting it stops the probes and the experiment. It prints the experiment id and a verdict:
+
+- **WORKS** (exit 0): the experiment `completed`, at least 10 payment probes in a row failed during the action, the control probe was at least 95% successful in that window, and the last 10 payment probes succeeded after it.
+- **NOT PROVEN** (non-zero): prints the failed conditions, the experiment's state and reasons and the SSM invocation output. Whether FIS or our setup is at fault is your call.
+
+Logs and AWS responses are saved under `test-results/fis-spike/<run>/` (gitignored). Judge a saved run again with `uv run python scripts/fis_spike_verdict.py test-results/fis-spike/<run>`.
 
 ## Local checks
 

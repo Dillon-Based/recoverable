@@ -178,3 +178,18 @@ def test_source_binding_rejects_mutation(repo_root: Path, tmp_path: Path) -> Non
     (estate / "main.tf").write_text((estate / "main.tf").read_text().replace("desired_count                     = 2", "desired_count                     = 1"))
     with pytest.raises(AssertionError):
         _assert_current_source(plan, estate)
+
+
+@pytest.mark.p2
+def test_fis_spike_blackholes_only_redis_egress_on_demo_tagged_payments_tasks(repo_root: Path) -> None:
+    text = (repo_root / "infra" / "estate" / "fis_spike.tf").read_text()
+    template = _blocks(text)["aws_fis_experiment_template.redis_blackhole_spike"]
+
+    pair = r'\s*\{\s*key\s*=\s*"([^"]+)"\s*value\s*=\s*"([^"]+)"'
+    parameters = dict(re.findall("parameter" + pair, template))
+    tags = dict(re.findall("resource_tag" + pair, template))
+
+    assert tags == {"recoverable:demo": "true", "recoverable:component": "payments-svc"}
+    assert parameters["port"] == "6379"
+    assert parameters["trafficType"] == "egress"
+    assert re.findall(r'action_id\s*=\s*"([^"]+)"', template) == ["aws:ecs:task-network-blackhole-port"]
