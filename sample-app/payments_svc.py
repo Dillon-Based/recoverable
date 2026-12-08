@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+import threading
 from urllib.parse import urlencode
 
 from common import DownstreamError, HttpClient, JsonHandler, payment_id_from_path, serve
@@ -48,11 +49,12 @@ def validate(key, body):
     return None
 
 
-def make_handler(cache, ledger_url, client, daily_total):
+def make_handler(cache, ledger_url, client, daily_total, card_url=None, card_client=None):
     """cache: claim(key) -> bool, get(key) -> str | None, store(key, value), release(key);
     each raises CacheError when `redis` is down.
     daily_total(account) -> int, raising LimitError when `postgres` is down."""
     ledger_url = ledger_url.rstrip("/")
+    card_client = card_client or client
 
     class Handler(JsonHandler):
         def do_GET(self):
@@ -97,7 +99,7 @@ def make_handler(cache, ledger_url, client, daily_total):
                 status, payload = self._legacy_replay(key, body) if marker is None else (400, {"error": "invalid synthetic payment"})
             else:
                 status, payload = self._record(key, body, synthetic)
-            if status == 201:
+            if status in (201, 202):
                 try:
                     cache.store(cache_key, json.dumps(payload))
                 except CacheError:
@@ -113,7 +115,16 @@ def make_handler(cache, ledger_url, client, daily_total):
             if stored is None or stored == PENDING:
                 self.send_json(409, {"error": "a request with this Idempotency-Key is in progress"})
             else:
-                self.send_json(201, json.loads(stored))
+                cached = json.loads(stored)
+                try:
+                    status, row = client.request("GET", f"{ledger_url}/payments/{cached['payment_id']}")
+                except DownstreamError:
+                    self.send_json(503, {"error": "ledger-svc unreachable"})
+                    return
+                if status != 200:
+                    self.send_json(503, {"error": "ledger-svc unavailable"})
+                    return
+                self.send_json(202 if row.get("status") == "pending_authorization" else 201, row)
 
         def _legacy_replay(self, key, body):
             try:
@@ -121,12 +132,20 @@ def make_handler(cache, ledger_url, client, daily_total):
             except DownstreamError:
                 return 503, {"error": "ledger-svc unreachable"}
             if status == 200 and all(row.get(f) == body[f] for f in ("from_account", "to_account", "amount_cents")):
-                return 201, row
+                return (202 if row.get("status") == "pending_authorization" else 201), row
             if status >= 500:
                 return 503, {"error": "ledger-svc unavailable"}
             return 400, {"error": "synthetic marker required"}
 
         def _record(self, key, body, synthetic=False):
+            try:
+                existing_status, existing = client.request("GET", f"{ledger_url}/payments-by-key?{urlencode({'key': key})}")
+            except DownstreamError:
+                return 503, {"error": "ledger-svc unreachable"}
+            if existing_status == 200:
+                return (202 if existing.get("status") == "pending_authorization" else 201), existing
+            if existing_status != 404:
+                return (503 if existing_status >= 500 and existing_status != 501 else 502), {"error": "ledger-svc unavailable"}
             try:
                 spent = daily_total(body["from_account"])
             except LimitError:
@@ -138,20 +157,56 @@ def make_handler(cache, ledger_url, client, daily_total):
                 "from_account": body["from_account"],
                 "to_account": body["to_account"],
                 "amount_cents": body["amount_cents"],
+                "status": "settled" if card_available(card_url, card_client) else "pending_authorization",
             }
             try:
-                route = "synthetic-payments" if synthetic else "payments"
+                route = "v2/synthetic-payments" if synthetic else "v2/payments"
                 headers = {"x-recoverable-synthetic": "true"} if synthetic else None
                 status, payload = client.request("POST", f"{ledger_url}/{route}", payment, headers)
             except DownstreamError:
                 return 503, {"error": "ledger-svc unreachable"}
             if status == 201:
-                return 201, payload
+                return (202 if payload.get("status") == "pending_authorization" else 201), payload
             if status == 503:
                 return 503, payload
             return 502, {"error": f"ledger-svc answered {status}"}
 
     return Handler
+
+
+def card_available(card_url, client):
+    if card_url is None:
+        return True
+    try:
+        status, _ = client.request("GET", f"{card_url.rstrip('/')}/authorize")
+        return status == 200
+    except DownstreamError:
+        return False
+
+
+def retry_pending(ledger_url, card_url, ledger_client, card_client):
+    if not card_available(card_url, card_client):
+        return
+    try:
+        status, payload = ledger_client.request("GET", f"{ledger_url.rstrip('/')}/v2/pending-payments")
+        if status == 200:
+            for payment in payload.get("payments", []):
+                if not card_available(card_url, card_client):
+                    break
+                ledger_client.request("POST", f"{ledger_url.rstrip('/')}/v2/settle/{payment['payment_id']}", {})
+    except DownstreamError:
+        pass
+
+
+def start_worker(ledger_url, card_url, ledger_client, card_client, stop_event=None, interval=0.5):
+    stop_event = stop_event or threading.Event()
+    def run():
+        while not stop_event.is_set():
+            retry_pending(ledger_url, card_url, ledger_client, card_client)
+            stop_event.wait(interval)
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return stop_event, thread
 
 
 class RedisCache:
@@ -213,10 +268,14 @@ def main():
         host=os.environ["REDIS_HOST"], port=int(os.environ.get("REDIS_PORT", "6379")),
         socket_timeout=2, socket_connect_timeout=2,
     )
+    ledger_client = HttpClient(timeout=5.0)
+    card_client = HttpClient(timeout=0.2)
+    ledger_url, card_url = os.environ["LEDGER_URL"], os.environ["CARD_NETWORK_URL"]
     handler = make_handler(
-        RedisCache(client), os.environ["LEDGER_URL"], HttpClient(timeout=5.0),
-        postgres_daily_total(fetch_dsn()),
+        RedisCache(client), ledger_url, ledger_client,
+        postgres_daily_total(fetch_dsn()), card_url, card_client,
     )
+    start_worker(ledger_url, card_url, ledger_client, card_client)
     serve(handler)
 
 

@@ -203,6 +203,7 @@ resource "aws_ecs_task_definition" "payments_svc" {
       portMappings = [{ containerPort = local.service_port, protocol = "tcp" }]
       environment = [
         { name = "LEDGER_URL", value = local.ledger_svc_url },
+        { name = "CARD_NETWORK_URL", value = "http://${aws_service_discovery_service.card_network.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
         { name = "REDIS_HOST", value = aws_elasticache_cluster.redis.cache_nodes[0].address },
         { name = "REDIS_PORT", value = tostring(aws_elasticache_cluster.redis.port) },
       ]
@@ -325,4 +326,150 @@ resource "aws_ecs_service" "ledger_svc" {
     aws_iam_role_policy.fis_managed_instance_cleanup,
   ]
   tags = { "recoverable:component" = "ledger-svc" }
+}
+
+# The card network is a separate third-party component. Only payments can call it.
+resource "aws_service_discovery_service" "card_network" {
+  name          = "card-network"
+  force_destroy = true
+  dns_config {
+    namespace_id   = aws_service_discovery_private_dns_namespace.demo.id
+    routing_policy = "MULTIVALUE"
+    dns_records {
+      ttl  = 5
+      type = "A"
+    }
+  }
+  health_check_custom_config {
+    failure_threshold = 1
+  }
+  tags = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
+}
+
+resource "aws_security_group" "card_network" {
+  name_prefix = "recoverable-card-network-"
+  vpc_id      = aws_vpc.demo.id
+  ingress {
+    from_port       = local.service_port
+    to_port         = local.service_port
+    protocol        = "tcp"
+    security_groups = [aws_security_group.payments_svc.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  tags = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
+}
+
+resource "aws_ssm_parameter" "card_network_mode" {
+  name  = "/recoverable/card-network/mode"
+  type  = "String"
+  value = "ok"
+  lifecycle {
+    ignore_changes = [value]
+  }
+  tags = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
+}
+
+resource "aws_ecr_repository" "card_network" {
+  name         = "recoverable-card-network"
+  force_delete = true
+  tags         = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
+}
+
+resource "aws_cloudwatch_log_group" "card_network" {
+  name              = "/recoverable/card-network"
+  retention_in_days = 7
+}
+
+resource "aws_iam_role" "card_network_task" {
+  name_prefix        = "recoverable-card-task-"
+  assume_role_policy = data.aws_iam_policy_document.task_assume.json
+}
+
+data "aws_iam_policy_document" "card_network_switch" {
+  statement {
+    actions   = ["ssm:GetParameter"]
+    resources = [aws_ssm_parameter.card_network_mode.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "card_network_switch" {
+  name   = "read-card-network-switch"
+  role   = aws_iam_role.card_network_task.id
+  policy = data.aws_iam_policy_document.card_network_switch.json
+}
+
+resource "aws_iam_role_policy_attachment" "card_network_fis_sidecar" {
+  role       = aws_iam_role.card_network_task.name
+  policy_arn = aws_iam_policy.fis_sidecar.arn
+}
+
+resource "aws_ecs_task_definition" "card_network" {
+  family                   = "recoverable-card-network"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = "256"
+  memory                   = "1024"
+  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.card_network_task.arn
+  enable_fault_injection   = true
+  pid_mode                 = "task"
+  container_definitions = jsonencode([
+    {
+      name         = "card-network"
+      image        = "${aws_ecr_repository.card_network.repository_url}:latest"
+      essential    = true
+      portMappings = [{ containerPort = local.service_port, protocol = "tcp" }]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.card_network.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "card-network"
+        }
+      }
+    },
+    merge(local.fis_sidecar, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.card_network.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "ssm-agent"
+        }
+      }
+    }),
+  ])
+  tags = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
+}
+
+resource "aws_ecs_service" "card_network" {
+  name                  = "recoverable-card-network"
+  cluster               = aws_ecs_cluster.demo.id
+  task_definition       = aws_ecs_task_definition.card_network.arn
+  desired_count         = 1
+  launch_type           = "FARGATE"
+  propagate_tags        = "SERVICE"
+  wait_for_steady_state = true
+  force_new_deployment  = true
+  network_configuration {
+    subnets          = aws_subnet.public[*].id
+    security_groups  = [aws_security_group.card_network.id]
+    assign_public_ip = true
+  }
+  service_registries {
+    registry_arn = aws_service_discovery_service.card_network.arn
+  }
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.card_network_switch,
+    aws_iam_role_policy_attachment.card_network_fis_sidecar,
+    aws_iam_role_policy_attachment.fis_managed_instance_core,
+    aws_iam_role_policy.fis_managed_instance_cleanup,
+  ]
+  tags = { "recoverable:component" = "card-network", "recoverable:third-party" = "true" }
 }
