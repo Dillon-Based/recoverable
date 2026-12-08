@@ -184,7 +184,10 @@ resource "aws_ecs_task_definition" "api" {
       image        = "${aws_ecr_repository.api.repository_url}:latest"
       essential    = true
       portMappings = [{ containerPort = 8080, protocol = "tcp" }]
-      environment  = [{ name = "PAYMENTS_URL", value = local.payments_svc_url }]
+      environment = [
+        { name = "PAYMENTS_URL", value = local.payments_svc_url },
+        { name = "LEDGER_URL", value = local.ledger_svc_url },
+      ]
       logConfiguration = {
         logDriver = "awslogs"
         options = {

@@ -149,3 +149,10 @@ uv run pytest tests/test_estate_terraform.py tests/test_repo_guards.py tests/tes
 ```
 
 Inspect the input and run the fixture guard before committing regenerated data.
+
+
+### Balance checks
+
+Run `uv run pytest tests/test_sample_payments.py` for the local HTTP and SQL balance checks. For the deployed estate, from the checkout under test, the operator runs `make demo-up`, then `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_balance_and_synthetic_isolation`. Run `make demo-down` at the end of the shared session.
+
+The PostgreSQL migration test runs when `RECOVERABLE_TEST_POSTGRES_DSN` points to a disposable local database and `psycopg` is installed. For example: `RECOVERABLE_TEST_POSTGRES_DSN=postgresql://postgres:test@127.0.0.1:55433/postgres uv run --with 'psycopg[binary]==3.3.9' pytest tests/test_ledger_database.py`. The test creates and drops its own schema.

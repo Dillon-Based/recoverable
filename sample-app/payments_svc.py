@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+from urllib.parse import urlencode
 
 from common import DownstreamError, HttpClient, JsonHandler, payment_id_from_path, serve
 
@@ -88,7 +89,14 @@ def make_handler(cache, ledger_url, client, daily_total):
             except CacheError:
                 self.send_json(503, {"error": "redis unavailable"})
                 return
-            status, payload = self._record(key, body)
+            marker = self.headers.get("x-recoverable-synthetic")
+            accounts = [body[f].startswith("synthetic-") for f in ("from_account", "to_account")]
+            synthetic = marker == "true" and all(accounts)
+            if marker is not None and not synthetic or any(accounts) and not synthetic:
+                # A cached retry was replayed above; recover historical ledger rows after cache expiry.
+                status, payload = self._legacy_replay(key, body) if marker is None else (400, {"error": "invalid synthetic payment"})
+            else:
+                status, payload = self._record(key, body, synthetic)
             if status == 201:
                 try:
                     cache.store(cache_key, json.dumps(payload))
@@ -107,7 +115,18 @@ def make_handler(cache, ledger_url, client, daily_total):
             else:
                 self.send_json(201, json.loads(stored))
 
-        def _record(self, key, body):
+        def _legacy_replay(self, key, body):
+            try:
+                status, row = client.request("GET", f"{ledger_url}/payments-by-key?{urlencode({'key': key})}")
+            except DownstreamError:
+                return 503, {"error": "ledger-svc unreachable"}
+            if status == 200 and all(row.get(f) == body[f] for f in ("from_account", "to_account", "amount_cents")):
+                return 201, row
+            if status >= 500:
+                return 503, {"error": "ledger-svc unavailable"}
+            return 400, {"error": "synthetic marker required"}
+
+        def _record(self, key, body, synthetic=False):
             try:
                 spent = daily_total(body["from_account"])
             except LimitError:
@@ -121,7 +140,9 @@ def make_handler(cache, ledger_url, client, daily_total):
                 "amount_cents": body["amount_cents"],
             }
             try:
-                status, payload = client.request("POST", f"{ledger_url}/payments", payment)
+                route = "synthetic-payments" if synthetic else "payments"
+                headers = {"x-recoverable-synthetic": "true"} if synthetic else None
+                status, payload = client.request("POST", f"{ledger_url}/{route}", payment, headers)
             except DownstreamError:
                 return 503, {"error": "ledger-svc unreachable"}
             if status == 201:
