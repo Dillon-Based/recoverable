@@ -123,7 +123,7 @@ done
 # --- Experiment -------------------------------------------------------------------
 
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-experiment_id=$(aws fis start-experiment--region "$REGION" --experiment-template-id "$template_id" \
+experiment_id=$(aws fis start-experiment --region "$REGION" --experiment-template-id "$template_id" \
   --query 'experiment.id' --output text)
 echo "Experiment $experiment_id started; logs in $log_dir"
 
