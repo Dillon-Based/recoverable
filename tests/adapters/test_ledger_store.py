@@ -11,8 +11,17 @@ import pytest
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records, mint_ulid, write_record
 from recoverable.core.evidence import build_discovery_record
+from recoverable.core.model.record import DiscoveryRecord, ExperimentRecord
 
 pytestmark = pytest.mark.p0
+
+EXPERIMENT_FILE = "2026/20261207T120000Z-experiment-01KBWJ3Q8ZJ7M4N2P6R9T5V0XA.jsonl"
+
+
+@pytest.fixture
+def experiment_ledger(repo_root: Path) -> Path:
+    """The checked-in ledger holding the fixture Experiment Record; read only."""
+    return repo_root / "tests/fixtures/experiment"
 
 
 @pytest.fixture
@@ -110,3 +119,61 @@ def test_minted_ids_are_ulids_the_record_accepts(build):
 
     assert record_id != run_id
     assert (record.record_id, record.run_id) == (record_id, run_id)
+
+
+def test_experiment_record_round_trips_to_the_same_path_and_bytes(experiment_ledger, ledger_root):
+    [record] = load_records(experiment_ledger)
+
+    path = write_record(ledger_root, record)
+
+    assert path.relative_to(ledger_root).as_posix() == EXPERIMENT_FILE
+    assert path.read_bytes() == (experiment_ledger / EXPERIMENT_FILE).read_bytes()
+
+
+def test_both_record_kinds_load_as_their_own_type_in_path_order(
+    build, experiment_ledger, ledger_root, as_of
+):
+    [experiment] = load_records(experiment_ledger)
+    later = build(as_of=as_of.replace(year=2027))
+    earlier = build(as_of=as_of.replace(year=2025))
+    for record in (later, experiment, earlier):
+        write_record(ledger_root, record)
+
+    records = load_records(ledger_root)
+
+    assert records == [earlier, experiment, later]
+    assert [type(record) for record in records] == [
+        DiscoveryRecord,
+        ExperimentRecord,
+        DiscoveryRecord,
+    ]
+
+
+def _pass_an_aborted_result(body: dict) -> None:
+    body["results"][0] |= {"aborted": True, "passed": True}
+
+
+def _drop_a_timeline(body: dict) -> None:
+    del body["probe_timelines"]["view-balance"]
+
+
+@pytest.mark.parametrize(
+    ("break_body", "named"),
+    [
+        (_pass_an_aborted_result, r"body\.results\.0\.passed"),
+        (_drop_a_timeline, r"body\.probe_timelines\n.*view-balance"),
+    ],
+)
+def test_invalid_experiment_record_fails_the_load_by_file_and_field(
+    experiment_ledger, ledger_root, break_body, named
+):
+    document = json.loads((experiment_ledger / EXPERIMENT_FILE).read_bytes())
+    break_body(document["body"])
+    path = ledger_root / EXPERIMENT_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(document))
+
+    with pytest.raises(ValueError, match=named) as refused:
+        load_records(ledger_root)
+
+    assert str(path) in str(refused.value)

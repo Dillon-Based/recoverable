@@ -6,12 +6,14 @@ import hashlib
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 # Private alias: a public name here would let other modules reach the record types
 # without an import that the contracts in pyproject.toml can see.
 from recoverable.core.model import record as _record
 from recoverable.core.model.control_map import ControlMap
+
+_RECORD_ADAPTER = TypeAdapter(_record.Record)
 
 
 class _GraphSummary(BaseModel):
@@ -60,9 +62,9 @@ def build_discovery_record(
     )
 
 
-def parse_record(data: bytes) -> _record.DiscoveryRecord:
+def parse_record(data: bytes) -> _record.Record:
     """Parse one ledger file's bytes; raise ValueError if they are not a record."""
-    return _record.DiscoveryRecord.model_validate_json(data)
+    return _RECORD_ADAPTER.validate_json(data)
 
 
 def _controls_for(kind: str, control_map: ControlMap) -> tuple[str, ...]:

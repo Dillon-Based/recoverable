@@ -1,4 +1,4 @@
-"""Building and parsing Discovery Records (AD-6)."""
+"""Building Discovery Records and parsing their envelope (AD-6)."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def test_naive_as_of_is_refused(build, as_of):
     [
         ("schema_version", 2),
         ("schema_version", True),
-        ("kind", "experiment"),
+        ("kind", "runbook"),
         ("controls", ["fw:B", "fw:A"]),
         ("controls", ["fw:A", "fw:A"]),
         ("extra", "x"),

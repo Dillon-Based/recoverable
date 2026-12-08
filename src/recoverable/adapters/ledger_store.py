@@ -13,7 +13,7 @@ from recoverable.core import evidence
 from recoverable.core.model import ledger_format as _ledger_format
 
 if TYPE_CHECKING:
-    from recoverable.core.model.record import DiscoveryRecord
+    from recoverable.core.model.record import Record
 
 
 def mint_ulid() -> str:
@@ -21,7 +21,7 @@ def mint_ulid() -> str:
     return str(ULID())
 
 
-def write_record(ledger_root: Path, record: DiscoveryRecord) -> Path:
+def write_record(ledger_root: Path, record: Record) -> Path:
     """Write the record to its own new file; raise FileExistsError if it is there."""
     path = ledger_root / _ledger_format.relative_path(record)
     data = _ledger_format.canonical_bytes(record)
@@ -31,7 +31,7 @@ def write_record(ledger_root: Path, record: DiscoveryRecord) -> Path:
     return path
 
 
-def load_records(ledger_root: Path) -> list[DiscoveryRecord]:
+def load_records(ledger_root: Path) -> list[Record]:
     """Every record below the root, ordered by relative path; [] if there is no ledger."""
     paths = sorted(
         ledger_root.rglob("*.jsonl"),

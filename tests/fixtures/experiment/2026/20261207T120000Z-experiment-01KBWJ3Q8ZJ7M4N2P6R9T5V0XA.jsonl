@@ -1,0 +1,96 @@
+{
+  "body": {
+    "aborted": false,
+    "ended_at": "2026-12-07T11:59:06Z",
+    "fault_type": "db-failover",
+    "mechanism": "aws:rds:reboot-db-instances",
+    "probe_timelines": {
+      "make-a-payment": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": 503
+        },
+        {
+          "offset_s": 2.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 3.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 4.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 5.0,
+          "ok": true,
+          "status": 201
+        }
+      ],
+      "view-balance": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 2.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 3.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 4.0,
+          "ok": true,
+          "status": 200
+        }
+      ]
+    },
+    "results": [
+      {
+        "aborted": false,
+        "business_service": "make-a-payment",
+        "component": "postgres",
+        "disruption_duration_s": 2.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      },
+      {
+        "aborted": false,
+        "business_service": "view-balance",
+        "component": "postgres",
+        "disruption_duration_s": 1.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      }
+    ],
+    "started_at": "2026-12-07T11:59:00Z",
+    "target_component": "postgres"
+  },
+  "control_map_version": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "controls": [],
+  "kind": "experiment",
+  "record_id": "01KBWJ3Q8ZJ7M4N2P6R9T5V0XA",
+  "recorded_at": "2026-12-07T12:00:00Z",
+  "run_id": "01KBWJ3Q8ZJ7M4N2P6R9T5V0XB",
+  "schema_version": 1
+}

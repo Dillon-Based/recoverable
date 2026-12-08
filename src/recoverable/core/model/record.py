@@ -12,6 +12,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationInfo,
     field_validator,
 )
 
@@ -35,6 +36,12 @@ UtcDatetime = Annotated[
 Count = Annotated[int, Field(ge=0)]
 # Not Literal[1], which also accepts `true`.
 VersionOne = Annotated[int, Field(ge=1, le=1)]
+# The id of a Component or a Business Service.
+KebabId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
+Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+PositiveSeconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+HttpStatus = Annotated[int, Field(ge=100, le=599)]
 
 
 class _Frozen(BaseModel):
@@ -49,15 +56,61 @@ class DiscoveryBody(_Frozen):
     unmanaged_resource_count: Count
 
 
-class DiscoveryRecord(_Frozen):
+class ProbeObservation(_Frozen):
+    offset_s: Seconds
+    ok: bool
+    status: HttpStatus | None  # None on a timeout or connection error; never omitted
+
+
+class Result(_Frozen):
+    business_service: KebabId
+    component: KebabId
+    disruption_duration_s: Seconds
+    impact_tolerance_s: PositiveSeconds
+    aborted: bool
+    passed: bool
+
+    # On `passed`, not the model, so the error location names the field.
+    @field_validator("passed")
+    @classmethod
+    def _aborted_never_passes(cls, passed: bool, info: ValidationInfo) -> bool:
+        if passed and info.data.get("aborted"):
+            raise ValueError("must be false when the Result is aborted")
+        return passed
+
+
+ProbeTimeline = Annotated[tuple[ProbeObservation, ...], Field(min_length=1)]
+
+
+class ExperimentBody(_Frozen):
+    target_component: KebabId
+    fault_type: NonEmptyStr
+    mechanism: NonEmptyStr
+    started_at: UtcDatetime
+    ended_at: UtcDatetime
+    aborted: bool
+    results: tuple[Result, ...]
+    probe_timelines: dict[KebabId, ProbeTimeline]  # keyed by Business Service id
+
+    @field_validator("probe_timelines")
+    @classmethod
+    def _every_result_has_a_timeline(
+        cls, timelines: dict[str, ProbeTimeline], info: ValidationInfo
+    ) -> dict[str, ProbeTimeline]:
+        # `results` is absent from `info.data` when it failed its own validation.
+        probed = {result.business_service for result in info.data.get("results", ())}
+        if missing := sorted(probed - timelines.keys()):
+            raise ValueError(f"no timeline for Business Service {', '.join(missing)}")
+        return timelines
+
+
+class _Envelope(_Frozen):
     schema_version: VersionOne
     record_id: Ulid
-    kind: Literal["discovery"]
     recorded_at: UtcDatetime
     run_id: Ulid
-    controls: tuple[Annotated[str, StringConstraints(min_length=1)], ...]
+    controls: tuple[NonEmptyStr, ...]
     control_map_version: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
-    body: DiscoveryBody
 
     @field_validator("controls")
     @classmethod
@@ -65,3 +118,16 @@ class DiscoveryRecord(_Frozen):
         if list(controls) != sorted(set(controls)):
             raise ValueError("must be sorted and unique")
         return controls
+
+
+class DiscoveryRecord(_Envelope):
+    kind: Literal["discovery"]
+    body: DiscoveryBody
+
+
+class ExperimentRecord(_Envelope):
+    kind: Literal["experiment"]
+    body: ExperimentBody
+
+
+Record = Annotated[DiscoveryRecord | ExperimentRecord, Field(discriminator="kind")]

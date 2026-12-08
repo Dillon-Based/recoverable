@@ -65,4 +65,7 @@ def probe_timeline(pattern: str, *, step_s: float = 1.0) -> list[dict[str, Any]]
     unknown = set(pattern) - {"S", "F"}
     if unknown:
         raise ValueError(f"timeline may contain only S and F, got {sorted(unknown)}")
-    return [{"t_s": i * step_s, "ok": ch == "S"} for i, ch in enumerate(pattern)]
+    return [
+        {"offset_s": i * step_s, "ok": ch == "S", "status": 200 if ch == "S" else None}
+        for i, ch in enumerate(pattern)
+    ]
