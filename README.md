@@ -216,3 +216,6 @@ After at least one second, submit a payment to the API with a unique
 submitting another payment, poll its GET endpoint and the recipient balance
 until the payment is `settled` and the balance has changed once. Keep the
 estate for other live checks in the session, then run `make demo-down` once.
+## Evidence Ledger guard and schemas
+
+Files under `evidence/ledger` and `slo/sli` are append-only. Before pushing a commit that adds one, run `uv run recoverable ledger-guard --base origin/main` (after fetch and rebase) and push only if it exits 0. `schemas/record.schema.json` describes a ledger file; regenerate it with `uv run recoverable schemas` after changing a record model. Details and exit codes are in [`docs/ci.md`](docs/ci.md).

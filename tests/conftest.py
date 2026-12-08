@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from recoverable.adapters.control_map import load_control_map
+from recoverable.core.model.control_map import ControlMap
 from tests.support.ids import ulid_sequence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +35,17 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 @pytest.fixture
 def repo_root() -> Path:
     return REPO_ROOT
+
+
+@pytest.fixture
+def graph_json() -> bytes:
+    return (REPO_ROOT / "tests/fixtures/graph/graph.json").read_bytes()
+
+
+@pytest.fixture
+def repo_map() -> ControlMap:
+    """The Control Map checked in under `controls/`."""
+    return load_control_map(REPO_ROOT / "controls")
 
 
 @pytest.fixture

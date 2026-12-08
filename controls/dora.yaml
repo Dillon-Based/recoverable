@@ -1,0 +1,29 @@
+framework_id: dora
+allowlist:
+  - dora:Art.24
+  - dora:Art.25
+  - dora:Art.28
+links:
+  - record_kind: experiment
+    control: dora:Art.24
+    rationale: An Experiment Record shows a resilience test of a Component that Business Services depend on, with a pass or fail Result for each one probed.
+    citation: Regulation (EU) 2022/2554, Article 24(6), General requirements for the performance of digital operational resilience testing
+    verified_against:
+      source: Regulation (EU) 2022/2554, OJ L 333, 27.12.2022, http://publications.europa.eu/resource/celex/32022R2554
+      date: 2026-12-08
+  - record_kind: experiment
+    control: dora:Art.25
+    rationale: An Experiment Record shows a scenario-based test, with the injected fault, the Probe timeline of each Business Service probed and its Disruption Duration.
+    citation: Regulation (EU) 2022/2554, Article 25(1), Testing of ICT tools and systems
+    verified_against:
+      source: Regulation (EU) 2022/2554, OJ L 333, 27.12.2022, http://publications.europa.eu/resource/celex/32022R2554
+      date: 2026-12-08
+  - record_kind: experiment
+    control: dora:Art.28
+    when:
+      third_party_target: true
+    rationale: An Experiment Record against a Third-Party Component shows how a fault in that provider affected the Business Services probed.
+    citation: Regulation (EU) 2022/2554, Article 28(8), General principles
+    verified_against:
+      source: Regulation (EU) 2022/2554, OJ L 333, 27.12.2022, http://publications.europa.eu/resource/celex/32022R2554
+      date: 2026-12-08

@@ -1,0 +1,105 @@
+{
+  "body": {
+    "aborted": false,
+    "ended_at": "2026-08-09T11:59:06Z",
+    "fault_type": "db-failover",
+    "mechanism": "aws:rds:reboot-db-instances",
+    "probe_timelines": {
+      "make-a-payment": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": 503
+        },
+        {
+          "offset_s": 2.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 3.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 4.0,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 5.0,
+          "ok": true,
+          "status": 201
+        }
+      ],
+      "view-balance": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": 503
+        },
+        {
+          "offset_s": 2.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 3.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 4.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 5.0,
+          "ok": true,
+          "status": 200
+        }
+      ]
+    },
+    "results": [
+      {
+        "aborted": false,
+        "business_service": "make-a-payment",
+        "component": "postgres",
+        "disruption_duration_s": 2.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      },
+      {
+        "aborted": false,
+        "business_service": "view-balance",
+        "component": "postgres",
+        "disruption_duration_s": 1.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      }
+    ],
+    "started_at": "2026-08-09T11:59:00Z",
+    "target_component": "postgres"
+  },
+  "control_map_version": "92eb451a5f6a38ebd9db9524cc5a6976bd38b3f1",
+  "controls": [
+    "dora:Art.24",
+    "dora:Art.25",
+    "nist-csf-2.0:RC.RP"
+  ],
+  "kind": "experiment",
+  "record_id": "01KZK69SG0F1XT0RE000000007",
+  "recorded_at": "2026-08-09T12:00:00Z",
+  "run_id": "01KZK69SG0F1XT0RE000000008",
+  "schema_version": 1
+}

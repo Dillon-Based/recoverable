@@ -1,0 +1,19 @@
+framework_id: fixture-framework
+allowlist:
+  - fixture-framework:DISCOVERY-1
+  - fixture-framework:EXPERIMENT-1
+links:
+  - record_kind: discovery
+    control: fixture-framework:DISCOVERY-1
+    rationale: A made-up link showing that a new Framework needs only data.
+    citation: Made-up Framework for tests, 1
+    verified_against:
+      source: Made-up Framework for tests
+      date: 2026-12-08
+  - record_kind: experiment
+    control: fixture-framework:EXPERIMENT-1
+    rationale: A made-up link showing that a new Framework needs only data.
+    citation: Made-up Framework for tests, 2
+    verified_against:
+      source: Made-up Framework for tests
+      date: 2026-12-08

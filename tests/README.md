@@ -25,6 +25,8 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | Import contract (AD-1) | `make lint-imports` |
 | Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
 | Mirror PR CI locally | `make ci-local` |
+| Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
+| Check a ledger change before pushing | `uv run recoverable ledger-guard --base origin/main` |
 
 `addopts` in `pyproject.toml` adds `-m "not live"`. A later `-m` on the command
 line replaces it, so always write `and not live` when you select by priority.
@@ -47,13 +49,18 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 
 ```text
 tests/
-  conftest.py         fixtures: repo_root, as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
-  builders.py         test-data builders with overrides (services.yaml / graph.json shapes)
-  support/            pure helpers the fixtures wrap: ids.py, repo_guards.py
+  conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
+  builders.py         test-data builders with overrides (services.yaml / graph.json shapes, Control links, Results) and shared domain values
+  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py
   fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
-  core/ adapters/ cli/   add these as the matching src/recoverable/ packages gain code
+    controls/         an extra Framework file, to show that adding one is data only
+    experiment/       a ledger holding one Experiment Record
+    graph/            the graph.json that record tests build from
+    ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
+  core/ adapters/ cli/   tests for the matching src/recoverable/ packages
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
+  test_ledger_envelope.py  every ledger file against schemas/record.schema.json and the model
   test_support.py     reference examples: fixtures, parametrize, builder overrides
 ```
 
@@ -66,9 +73,9 @@ Mirror the source tree: a test for `recoverable.core.graph` goes in
   as plain functions; `conftest.py` only wires them in. Helpers return data;
   assertions stay in the test body.
 - **Builders with overrides.** `builders.business_service("view-balance", impact_tolerance_s=30.0)`
-  states what matters for this test and nothing else. Builders return dicts
-  today and switch to `recoverable.core.model` types when those land, with the
-  same signatures.
+  states what matters for this test and nothing else. Builders return dicts; the
+  `services.yaml` / `graph.json` ones switch to `recoverable.core.model` types
+  when those land, with the same signatures.
 - **Determinism.** No `datetime.now()`, `random` or real ULIDs in tests: use
   `as_of` and `new_id`. The core takes both as arguments (AD-1, AD-5), so two
   runs must be byte-identical.
@@ -98,9 +105,9 @@ and state the reason in the commit message.
 ## CI
 
 `.github/workflows/test.yml` runs on every pull request and push to `main`,
-with no AWS credentials: P0 fail-fast, then all non-live tests in parallel with
-coverage and JUnit, `lint-imports`, and gitleaks over full history. See
-`docs/ci.md`.
+with no AWS credentials: the schema drift check, P0 fail-fast, then all non-live
+tests in parallel with coverage and JUnit; separate jobs run `lint-imports` and
+gitleaks over full history. See `docs/ci.md`.
 
 ## Troubleshooting
 
@@ -109,8 +116,6 @@ coverage and JUnit, `lint-imports`, and gitleaks over full history. See
 - `ShallowHistoryError`: the ledger guard needs full history. Locally run
   `git fetch --unshallow`; in CI keep `fetch-depth: 0`.
 - `ModuleNotFoundError: tests`: run pytest from the repo root (`pythonpath = ["."]`).
-- Coverage "No data was collected": expected until `src/recoverable` has code
-  that tests import.
 
 ## Knowledge base
 
