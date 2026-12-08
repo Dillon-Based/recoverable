@@ -149,3 +149,20 @@ uv run pytest tests/test_estate_terraform.py tests/test_repo_guards.py tests/tes
 ```
 
 Inspect the input and run the fixture guard before committing regenerated data.
+
+### Reproducing the bootstrap plan fixture
+
+`tests/fixtures/bootstrap/empty-plan.json` is made the same way and holds the
+full JSON of both CI role policies. Regenerate it after any change to
+`infra/bootstrap`; `-backend=false` and the mock provider keep this away from
+the real bootstrap state and from AWS.
+
+```sh
+terraform -chdir=infra/bootstrap init -backend=false
+terraform -chdir=infra/bootstrap test -json -verbose > /tmp/recoverable-bootstrap-test.json
+uv run python scripts/scrub-estate-plan.py /tmp/recoverable-bootstrap-test.json tests/fixtures/bootstrap/empty-plan.json bootstrap
+uv run pytest tests/test_bootstrap_terraform.py tests/test_repo_guards.py
+```
+
+`tests/test_iam_live.py` asks the IAM simulator about the applied roles. It
+needs the bootstrap layer and operator credentials, not the estate.

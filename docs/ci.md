@@ -5,6 +5,8 @@ and on manual dispatch. It holds no AWS credentials and needs no secrets
 (epic-sample-estate R11; PRD §7 "testable without AWS"). Experiments never run
 in CI (PRD §5).
 
+The one workflow that reaches AWS today is `aws-oidc.yml` (below).
+
 ## Jobs
 
 All three run in parallel; the PR is green only when all three pass.
@@ -66,6 +68,19 @@ Checkout runs with `persist-credentials: false`. The workflow token is
 PR's commits). Bump pins deliberately, for example with Dependabot's
 `github-actions` ecosystem.
 
+## `aws-oidc.yml`: the AWS identity check
+
+Manual (`workflow_dispatch`) only. It runs in the `experiments` environment,
+assumes `recoverable-experiment` through OIDC with the role ARN from the
+repository variable `AWS_EXPERIMENT_ROLE_ARN`, and prints the caller identity.
+It changes nothing. The account id is masked only from the role assumption on:
+the runner first logs the step's `with:` block, including the full role ARN, so
+the logs can show the account id. Setup is in `ci-secrets-checklist.md`.
+
+`tests/test_workflows.py` holds every workflow to this: no long-lived AWS key,
+every AWS step after an OIDC role assumption in its own job, actions pinned to
+commit SHAs, and no AWS access in `test.yml`.
+
 ## Running it locally
 
 ```bash
@@ -76,7 +91,7 @@ make ci-local      # same commands, same order; gitleaks runs if installed (brew
 
 - **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
 - **Schema drift (P2-006)** and **`conftest verify` (P2-012)** become steps of this workflow when `schemas/` and `policies/` exist.
-- **`main`-branch workflows that reach AWS** (the check, the Experiment workflow, Pages) use the bootstrap OIDC roles and are separate files. This one never assumes a role.
+- **More workflows that reach AWS** (the Resilience Check, the Experiment workflow) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
 
 ## Troubleshooting
 
