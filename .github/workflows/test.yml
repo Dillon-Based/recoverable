@@ -77,6 +77,9 @@ jobs:
       - name: Install
         run: uv sync --locked
 
+      - name: Schema drift
+        run: uv run recoverable schemas --check
+
       - name: P0, fail fast
         run: uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
 

@@ -14,13 +14,14 @@ All three run in parallel; the PR is green only when all three pass.
 | Job | What it proves | Command |
 | --- | --- | --- |
 | `import contract (AD-1)` | `recoverable.core` imports no adapters, cli, boto3/botocore, httpx, ulid or subprocess; layers run cli → adapters → core | `uv run lint-imports` |
-| `pytest (non-live)` | P0 first, fail fast; then every non-live test in parallel with coverage; then executed count = discovered count | see below |
+| `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
 
 `pytest (non-live)` steps:
 
 ```bash
 uv sync --locked
+uv run recoverable schemas --check
 uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
 uv run pytest -m "not live" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
 uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
@@ -28,6 +29,47 @@ uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
 
 Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full
 `git log` history and fails on a shallow clone.
+
+## Append-only ledger guard
+
+Files under `evidence/ledger` and `slo/sli` may only be added. Modifying,
+renaming, deleting or changing the mode or type of an existing one is a
+violation, including inside a merge commit.
+
+CI checks the whole history of `HEAD` after the fact, so a writer must check
+before pushing. Run it after the last commit, fetch and rebase, immediately
+before `git push`, and push only on exit 0 (the `&&` chain stops at a failure):
+
+```bash
+git fetch origin &&
+  git rebase origin/main &&
+  uv run recoverable ledger-guard --base origin/main &&
+  git push origin HEAD:main
+```
+
+`--base` is the remote tip the push goes on top of (`origin/main` as above). A
+later base skips the unpushed commits before it. The guard checks each commit in `base..HEAD`
+and any staged or unstaged change, so a file added and then edited before the
+push is also refused: squash the two into one commit that only adds.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Only additions |
+| 1 | An existing file changed; each git status and path is listed on stderr |
+| 2 | Could not check (unknown base, base not an ancestor of `HEAD`, shallow clone, not a repository, git failure); do not push |
+
+Neither check can see commits that a force push removed from `main`, so do not
+force push `main`.
+
+## Schemas and envelope validation
+
+`schemas/record.schema.json` is generated from the record models. After changing
+a model, run `uv run recoverable schemas` from the checkout root and commit the
+result; `uv run recoverable schemas --check` fails when a file is missing or
+differs. `tests/test_ledger_envelope.py` validates every `.jsonl` file under
+`evidence/ledger` against that schema, then against the model, which holds rules
+the schema leaves out, and checks that the file sits at the record's own path.
+It rejects symlinks and any other non-hidden file there.
 
 ## Quality gates
 
@@ -37,6 +79,9 @@ Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full
 | P1 ≥ 95%, P2 ≥ 90% | Every test failure fails the job. CI holds the stricter line (100%); a P1 failure accepted in writing is marked `xfail(strict=True, reason=...)` with the triage link |
 | No silent shrinkage | `reconcile_test_counts.py` fails when executed ≠ discovered, or when zero tests ran |
 | Core stays pure | `lint-imports` |
+| Ledger and SLI files are append-only | `tests/test_repo_guards.py` over full history |
+| Every ledger file is a valid record | `tests/test_ledger_envelope.py` |
+| Schemas match the models | `recoverable schemas --check` |
 | No secrets | gitleaks |
 | Core coverage ≥ 80% | **Proposed, not enforced yet.** `coverage.xml` is uploaded; add `fail_under` in `pyproject.toml` once `recoverable.core` has code |
 
@@ -90,7 +135,7 @@ make ci-local      # same commands, same order; gitleaks runs if installed (brew
 ## Coming later
 
 - **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
-- **Schema drift (P2-006)** and **`conftest verify` (P2-012)** become steps of this workflow when `schemas/` and `policies/` exist.
+- **`conftest verify` (P2-012)** becomes a step of this workflow when `policies/` exists.
 - **More workflows that reach AWS** (the Resilience Check, the Experiment workflow) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
 
 ## Troubleshooting
@@ -98,6 +143,8 @@ make ci-local      # same commands, same order; gitleaks runs if installed (brew
 | Symptom | Fix |
 | --- | --- |
 | `ShallowHistoryError` | Keep `fetch-depth: 0` on the checkout |
+| History guard fails on a PR branch | Rewrite the branch so no commit changes an existing ledger or SLI file; a revert commit does not clear it |
+| `Schema drift` step fails | Run `uv run recoverable schemas` and commit `schemas/` |
 | `uv sync --locked` fails | `uv.lock` is stale: run `uv lock` and commit it |
 | Reconcile fails | A test errored during collection, or a selector changed; compare the two counts it prints |
 | Coverage "No data to report" | Expected until `src/recoverable` has code that tests import |

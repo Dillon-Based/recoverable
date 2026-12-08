@@ -8,7 +8,10 @@ import sys
 import yaml
 
 from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
+from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.core.catalog import validate_catalog
+from recoverable.core.schemas import schema_files
 
 from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe
 
@@ -27,6 +30,38 @@ def stamped(
     return run
 
 
+def _ledger_guard(base: str) -> None:
+    """Exit 0: only additions. Exit 1: an existing file changed. Exit 2: could not check."""
+    try:
+        violations = violations_since(Path.cwd(), base)
+    except (LedgerGuardError, OSError) as exc:
+        print(f"ledger-guard: cannot check: {exc}", file=sys.stderr)
+        raise SystemExit(2) from None
+    if violations:
+        print("ledger-guard: ledger and SLI files are append-only; do not push:", file=sys.stderr)
+        for line in violations:
+            print(line, file=sys.stderr)
+        raise SystemExit(1)
+    print(f"ledger-guard: no existing ledger or SLI file changed since {base}")
+
+
+def _schemas(check: bool, directory: Path = Path("schemas")) -> None:
+    try:
+        if not check:
+            for path in write_schemas(directory, schema_files()):
+                print(f"{path}: written")
+            return
+        drift = schema_drift(directory, schema_files())
+    except OSError as exc:
+        print(f"{directory}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    if drift:
+        for line in drift:
+            print(f"{line}; run `recoverable schemas` and commit the result", file=sys.stderr)
+        raise SystemExit(1)
+    print(f"{directory}: schemas match the models")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="recoverable")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -39,7 +74,15 @@ def main() -> None:
     )
     validate = commands.add_parser("validate", help="validate a Business Service catalog")
     validate.add_argument("path", nargs="?", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    guard = commands.add_parser("ledger-guard", help="check before pushing that ledger and SLI files were only added")
+    guard.add_argument("--base", required=True, help="the commit the push goes on top of, for example origin/main")
+    schemas = commands.add_parser("schemas", help="generate the JSON Schemas into schemas/")
+    schemas.add_argument("--check", action="store_true", help="fail if a committed schema is missing or differs")
     args = parser.parse_args()
+    if args.command == "ledger-guard":
+        _ledger_guard(args.base)
+    if args.command == "schemas":
+        _schemas(args.check)
     if args.command == "validate":
         try:
             data = load_catalog(args.path)

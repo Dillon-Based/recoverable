@@ -25,6 +25,8 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | Import contract (AD-1) | `make lint-imports` |
 | Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
 | Mirror PR CI locally | `make ci-local` |
+| Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
+| Check a ledger change before pushing | `uv run recoverable ledger-guard --base origin/main` |
 
 `addopts` in `pyproject.toml` adds `-m "not live"`. A later `-m` on the command
 line replaces it, so always write `and not live` when you select by priority.
@@ -49,12 +51,13 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 tests/
   conftest.py         fixtures: repo_root, as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
   builders.py         test-data builders with overrides (services.yaml / graph.json shapes)
-  support/            pure helpers the fixtures wrap: ids.py, repo_guards.py
+  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py
   fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
     ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
   core/ adapters/ cli/   add these as the matching src/recoverable/ packages gain code
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
+  test_ledger_envelope.py  every ledger file against schemas/record.schema.json and the model
   test_support.py     reference examples: fixtures, parametrize, builder overrides
 ```
 
@@ -99,9 +102,9 @@ and state the reason in the commit message.
 ## CI
 
 `.github/workflows/test.yml` runs on every pull request and push to `main`,
-with no AWS credentials: P0 fail-fast, then all non-live tests in parallel with
-coverage and JUnit, `lint-imports`, and gitleaks over full history. See
-`docs/ci.md`.
+with no AWS credentials: the schema drift check, P0 fail-fast, then all non-live
+tests in parallel with coverage and JUnit; separate jobs run `lint-imports` and
+gitleaks over full history. See `docs/ci.md`.
 
 ## Troubleshooting
 

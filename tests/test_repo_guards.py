@@ -8,35 +8,22 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.repo_guards import (
-    ShallowHistoryError,
-    fixture_leaks,
-    ledger_history_violations,
-)
-
-GIT_IDENTITY = ["-c", "user.name=recoverable-tests", "-c", "user.email=tests@example.invalid"]
-
-
-def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), *GIT_IDENTITY, *args], check=True, capture_output=True)
+from recoverable.adapters.ledger_guard import ShallowHistoryError, history_violations
+from tests.support.git_repo import commit_all, git, init_repo, write
+from tests.support.repo_guards import fixture_leaks
 
 
 @pytest.fixture
 def commit_file(tmp_path: Path) -> Callable[..., Path]:
     """A throwaway git repo in tmp_path; returns a function that writes and commits one file."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "--quiet", "--initial-branch=main")
+    repo = init_repo(tmp_path / "repo")
 
     def commit(relpath: str, content: str | None) -> Path:
-        target = repo / relpath
         if content is None:
-            _git(repo, "rm", "--quiet", relpath)
+            git(repo, "rm", "--quiet", relpath)
         else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content, encoding="utf-8")
-            _git(repo, "add", relpath)
-        _git(repo, "commit", "--quiet", "-m", f"touch {relpath}")
+            write(repo, relpath, content)
+        commit_all(repo, f"touch {relpath}")
         return repo
 
     return commit
@@ -47,7 +34,7 @@ def commit_file(tmp_path: Path) -> Callable[..., Path]:
 
 @pytest.mark.p0
 def test_this_repository_never_rewrote_ledger_or_sli_history(repo_root: Path) -> None:
-    assert ledger_history_violations(repo_root) == []
+    assert history_violations(repo_root) == []
 
 
 @pytest.mark.p0
@@ -55,7 +42,7 @@ def test_adding_new_ledger_files_is_allowed(commit_file: Callable[..., Path]) ->
     commit_file("evidence/ledger/2026-12-07T120000Z-redis.json", "{}")
     repo = commit_file("slo/sli/2026-12-07.jsonl", "{}\n")
 
-    assert ledger_history_violations(repo) == []
+    assert history_violations(repo) == []
 
 
 @pytest.mark.p0
@@ -73,9 +60,55 @@ def test_rewriting_a_ledger_file_is_reported(
     commit_file(path, '{"passed": false}')
     repo = commit_file(path, '{"passed": true}' if change == "modify" else None)
 
-    violations = ledger_history_violations(repo)
+    violations = history_violations(repo)
 
     assert f"{expected_status}\t{path}" in violations
+
+
+@pytest.mark.p0
+def test_renaming_a_ledger_file_is_reported(commit_file: Callable[..., Path]) -> None:
+    old = "evidence/ledger/2026-12-07T120000Z-redis.json"
+    new = "evidence/ledger/2026-12-07T120000Z-postgres.json"
+    repo = commit_file(old, '{"passed": false}')
+    git(repo, "mv", old, new)
+    commit_all(repo)
+
+    assert f"R100\t{old}\t{new}" in history_violations(repo)
+
+
+@pytest.mark.p0
+def test_an_edit_made_only_in_a_merge_commit_is_reported(
+    commit_file: Callable[..., Path],
+) -> None:
+    path = "evidence/ledger/2026-12-07T120000Z-redis.json"
+    repo = commit_file(path, '{"passed": false}')
+    git(repo, "checkout", "--quiet", "-b", "side")
+    commit_file("side.txt", "side")
+    git(repo, "checkout", "--quiet", "main")
+    commit_file("main.txt", "main")
+    git(repo, "merge", "--quiet", "--no-commit", "side")
+    write(repo, path, '{"passed": true}')
+    commit_all(repo, "merge side")
+
+    assert f"M\t{path}" in history_violations(repo)
+
+
+@pytest.mark.p0
+def test_a_merge_that_drops_the_other_sides_ledger_file_is_reported(
+    commit_file: Callable[..., Path],
+) -> None:
+    path = "evidence/ledger/2026-12-07T120000Z-redis.json"
+    repo = commit_file("README.md", "one")
+    git(repo, "branch", "side")
+    commit_file(path, "{}")
+    git(repo, "checkout", "--quiet", "side")
+    commit_file("side.txt", "side")
+    # The result matches `side` on the ledger paths, which history simplification likes to drop.
+    git(repo, "merge", "--quiet", "--no-commit", "main")
+    git(repo, "rm", "--quiet", "--force", path)
+    commit_all(repo, "merge main")
+
+    assert f"D\t{path}" in history_violations(repo)
 
 
 @pytest.mark.p1
@@ -92,7 +125,7 @@ def test_guard_refuses_to_pass_on_a_shallow_clone(
     )
 
     with pytest.raises(ShallowHistoryError, match="fetch-depth: 0"):
-        ledger_history_violations(shallow)
+        history_violations(shallow)
 
 
 # --- P1-024: fixtures are scrubbed ----------------------------------------

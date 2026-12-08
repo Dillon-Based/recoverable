@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic.json_schema import GenerateJsonSchema
 
 # Private alias: a public name here would let other modules reach the record types
 # without an import that the contracts in pyproject.toml can see.
@@ -135,6 +136,11 @@ def build_experiment_record(
 def parse_record(data: bytes) -> _record.Record:
     """Parse one ledger file's bytes; raise ValueError if they are not a record."""
     return _RECORD_ADAPTER.validate_json(data)
+
+
+def record_schema() -> dict[str, object]:
+    """The JSON Schema of one ledger file; model rules it cannot express stay in `parse_record`."""
+    return {"$schema": GenerateJsonSchema.schema_dialect, **_RECORD_ADAPTER.json_schema()}
 
 
 def _require_aware(as_of: datetime) -> None:
