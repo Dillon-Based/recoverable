@@ -185,8 +185,8 @@ resource "aws_ecs_task_definition" "api" {
       essential    = true
       portMappings = [{ containerPort = 8080, protocol = "tcp" }]
       environment = [
-        { name = "PAYMENTS_URL", value = local.payments_svc_url },
-        { name = "LEDGER_URL", value = local.ledger_svc_url },
+        { name = "PAYMENTS_URL", value = "http://${aws_service_discovery_service.payments_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
+        { name = "LEDGER_URL", value = "http://${aws_service_discovery_service.ledger_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
       ]
       logConfiguration = {
         logDriver = "awslogs"

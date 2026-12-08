@@ -178,6 +178,27 @@ uv run pytest tests/test_bootstrap_terraform.py tests/test_repo_guards.py
 `tests/test_iam_live.py` asks the IAM simulator about the applied roles. It
 needs the bootstrap layer and operator credentials, not the estate.
 
+### Reproducing the real estate plan fixture
+
+`tests/fixtures/estate/plan.json` is a real `terraform show -json` plan, with the
+`configuration` section that `recoverable discover` reads and that the mock plan
+above lacks. The operator makes it with AWS credentials; the estate need not be
+up. `make fixtures` plans a temporary copy of `infra/estate` against an empty
+local state, so the shared state is not opened. It drops `prior_state`, which
+names the caller, and scrubs the rest.
+
+```sh
+aws login
+eval "$(aws configure export-credentials --format env)"
+make fixtures
+uv run pytest tests/adapters/test_terraform.py tests/cli/test_discover_cli.py tests/test_repo_guards.py
+```
+
+Unlike `empty-plan.json` it is not bound to the sources by hash, so an estate
+edit does not need credentials. Capture it again when Components or their wiring
+change. Inspect it before
+committing.
+
 ### Card network and pending settlement
 
 Run `UV_CACHE_DIR=/tmp/recoverable-uv-cache uv run pytest tests/test_sample_payments.py tests/test_ledger_database.py tests/test_estate_terraform.py tests/test_demo_script.py` for offline API, migration, wiring and deployment-script checks. The PostgreSQL test is skipped unless `RECOVERABLE_TEST_POSTGRES_DSN` names a disposable local database. The API test starts the actual background retry worker and verifies recovery without another payment request; it needs permission to bind localhost ports. For the operator-run live switch check, see the card-network section of the root README.

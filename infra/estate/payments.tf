@@ -56,11 +56,6 @@ resource "aws_service_discovery_service" "ledger_svc" {
   tags = { "recoverable:component" = "ledger-svc" }
 }
 
-locals {
-  payments_svc_url = "http://${aws_service_discovery_service.payments_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}"
-  ledger_svc_url   = "http://${aws_service_discovery_service.ledger_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}"
-}
-
 # --- Security groups -------------------------------------------------------------
 
 resource "aws_security_group" "payments_svc" {
@@ -202,7 +197,7 @@ resource "aws_ecs_task_definition" "payments_svc" {
       essential    = true
       portMappings = [{ containerPort = local.service_port, protocol = "tcp" }]
       environment = [
-        { name = "LEDGER_URL", value = local.ledger_svc_url },
+        { name = "LEDGER_URL", value = "http://${aws_service_discovery_service.ledger_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
         { name = "CARD_NETWORK_URL", value = "http://${aws_service_discovery_service.card_network.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
         { name = "REDIS_HOST", value = aws_elasticache_cluster.redis.cache_nodes[0].address },
         { name = "REDIS_PORT", value = tostring(aws_elasticache_cluster.redis.port) },
