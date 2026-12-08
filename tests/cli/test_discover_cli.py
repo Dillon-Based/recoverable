@@ -98,7 +98,6 @@ def test_a_bad_as_of_is_a_usage_error(tmp_path: Path, as_of: str) -> None:
 
 
 @pytest.mark.p0
-@plans.needs_committed_plan
 def test_the_committed_plan_becomes_the_estate_graph(tmp_path: Path) -> None:
     result = _run(tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--as-of", AS_OF)
 

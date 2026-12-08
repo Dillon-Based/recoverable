@@ -196,7 +196,7 @@ uv run pytest tests/adapters/test_terraform.py tests/cli/test_discover_cli.py te
 
 Unlike `empty-plan.json` it is not bound to the sources by hash, so an estate
 edit does not need credentials. Capture it again when Components or their wiring
-change. Tests that read it skip while the file is absent. Inspect it before
+change. Inspect it before
 committing.
 
 ### Card network and pending settlement

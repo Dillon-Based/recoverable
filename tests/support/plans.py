@@ -5,14 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 COMMITTED_PLAN = Path(__file__).resolve().parents[1] / "fixtures/estate/plan.json"
-
-needs_committed_plan = pytest.mark.skipif(
-    not COMMITTED_PLAN.exists(),
-    reason="tests/fixtures/estate/plan.json is not captured yet: run `make fixtures`",
-)
 
 COMMITTED_EDGES = [
     ("api", "ledger-svc"),

@@ -220,7 +220,10 @@ def _components_only_through_a_local(text: str) -> list[str]:
     """`block -> component` for each Component that an ECS task definition or service
     reaches through a local and never names itself. Plan JSON does not resolve locals,
     so Discovery would lose that Declared Dependency (AD-14)."""
-    blocks = _blocks(re.sub(r"(?m)^\s*#.*$", "", text))
+    # Neither a comment nor `depends_on` is a reference the adapter reads.
+    code = re.sub(r'("(?:\\.|[^"\\\n])*")|(?:#|//)[^\n]*', lambda m: m[1] or "", text)
+    code = re.sub(r"\bdepends_on\s*=\s*\[(?:[^\[\]]|\[[^\[\]]*\])*\]", "", code)
+    blocks = _blocks(code)
     tag = re.compile(r'"recoverable:component"\s*=\s*"([^"]+)"')
     owners = {name: match.group(1) for name, body in blocks.items()
               if not name.startswith("local.") and (match := tag.search(body))}
@@ -263,12 +266,21 @@ def test_no_ecs_resource_reaches_a_component_only_through_a_local(repo_root: Pat
     'locals {\n  planted = "http://${aws_service_discovery_service.payments_svc.name}"\n}\n',
     'locals {\n  planted = local.planted_host\n  planted_host = aws_service_discovery_service.payments_svc.name\n}\n',
 ], ids=["one-local", "chain-of-locals"])
-def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: str) -> None:
+@pytest.mark.parametrize("decoy", [
+    "",
+    "  depends_on = [aws_service_discovery_service.payments_svc]\n",
+    "  cpu_note = 1 # aws_service_discovery_service.payments_svc\n",
+], ids=["no-decoy", "depends-on", "trailing-comment"])
+def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: str, decoy: str) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
     wired = _service_url("payments_svc")
     assert wired in text
 
-    violations = _components_only_through_a_local(text.replace(wired, "local.planted") + "\n" + planted)
+    header = 'resource "aws_ecs_task_definition" "api" {\n'
+    assert header in text
+    text = text.replace(header, header + decoy).replace(wired, "local.planted")
+
+    violations = _components_only_through_a_local(text + "\n" + planted)
 
     assert violations == ["aws_ecs_task_definition.api -> payments-svc"]
 

@@ -141,8 +141,17 @@ def test_child_modules_are_refused(tmp_path: Path, section: str) -> None:
         _read(tmp_path, document)
 
 
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("field", "value", "problem"),
+    [("complete", False, "incomplete plan"), ("errored", True, "errored")],
+)
+def test_a_partial_plan_is_refused(tmp_path: Path, field: str, value: bool, problem: str) -> None:
+    with pytest.raises(TerraformPlanError, match=problem):
+        _read(tmp_path, {**plans.two_service_plan(), field: value})
+
+
 @pytest.mark.p0
-@plans.needs_committed_plan
 def test_the_committed_plan_holds_the_estates_components_and_dependencies() -> None:
     snapshot = read_plan(plans.COMMITTED_PLAN)
 
@@ -158,7 +167,6 @@ def test_the_committed_plan_holds_the_estates_components_and_dependencies() -> N
 
 
 @pytest.mark.p1
-@plans.needs_committed_plan
 def test_the_committed_plan_is_scrubbed() -> None:
     text = plans.COMMITTED_PLAN.read_text(encoding="utf-8")
 

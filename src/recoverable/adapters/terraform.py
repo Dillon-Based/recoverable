@@ -63,6 +63,8 @@ class _Configuration(BaseModel):
 class _Plan(BaseModel):
     planned_values: _PlannedValues
     configuration: _Configuration
+    complete: bool = True  # false for a targeted plan, whose planned_values are only a part
+    errored: bool = False
 
 
 def read_plan(path: Path) -> Snapshot:
@@ -81,6 +83,10 @@ def read_plan(path: Path) -> Snapshot:
             f"{'.'.join(map(str, error['loc'])) or 'document'}: {error['msg']}" for error in exc.errors()
         )
         raise TerraformPlanError(f"not `terraform show -json` plan output: {problems}") from None
+    if plan.errored:
+        raise TerraformPlanError("is from a plan that errored, so it may be partial")
+    if not plan.complete:
+        raise TerraformPlanError("is an incomplete plan, such as a targeted one")
     planned, configured = plan.planned_values.root_module, plan.configuration.root_module
     if configured.module_calls or planned.child_modules:
         raise TerraformPlanError("has child modules, which Discovery does not read")
