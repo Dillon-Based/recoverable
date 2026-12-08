@@ -11,7 +11,7 @@ COMMITTED_PLAN = Path(__file__).resolve().parents[1] / "fixtures/estate/plan.jso
 
 needs_committed_plan = pytest.mark.skipif(
     not COMMITTED_PLAN.exists(),
-    reason="tests/fixtures/estate/plan.json is not captured yet: after story 1.7 merges, run `make fixtures`",
+    reason="tests/fixtures/estate/plan.json is not captured yet: run `make fixtures`",
 )
 
 COMMITTED_EDGES = [

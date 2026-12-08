@@ -189,6 +189,33 @@ Synthetic payments must include `x-recoverable-synthetic: true` and both account
 
 For a live check, the operator starts from the checkout containing this branch, runs `make demo-up`, then `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_balance_and_synthetic_isolation`. Keep the estate up for the rest of the working session, and run `make demo-down` once at its end. See the AWS login instructions in the agent notes before running these commands.
 
+### Card-network switch and pending payments
+
+The card-network stub reads `/recoverable/card-network/mode` from SSM at runtime.
+Its initial value is `ok`. A value of `fail`, a missing or invalid value, an
+unavailable parameter, or a stale reading makes authorization unavailable.
+The stub polls at least once per second. Payments still require Redis and the
+ledger: when authorization is unavailable, a successfully recorded payment
+returns HTTP 202 with `status: pending_authorization`. It does not affect
+balances until background workers settle it after recovery. Repeating the
+same idempotency key returns the same payment and its current status (202 while
+pending, 201 after settlement). Pending amounts count towards the daily limit.
+
+For a live check, the operator should first start the estate using the login
+and credential export instructions above. From the checkout under test:
+
+```sh
+cd /Users/dillonheffernan/.codex/worktrees/ca23/recoverable
+make demo-up
+aws ssm put-parameter --name /recoverable/card-network/mode --type String --value fail --overwrite --region us-east-1
+```
+
+After at least one second, submit a payment to the API with a unique
+`Idempotency-Key` and confirm HTTP 202 and `pending_authorization`. Restore
+`ok` with the same command, changing `--value fail` to `--value ok`; without
+submitting another payment, poll its GET endpoint and the recipient balance
+until the payment is `settled` and the balance has changed once. Keep the
+estate for other live checks in the session, then run `make demo-down` once.
 ## Evidence Ledger guard and schemas
 
 Files under `evidence/ledger` and `slo/sli` are append-only. Before pushing a commit that adds one, run `uv run recoverable ledger-guard --base origin/main` (after fetch and rebase) and push only if it exits 0. `schemas/record.schema.json` describes a ledger file; regenerate it with `uv run recoverable schemas` after changing a record model. Details and exit codes are in [`docs/ci.md`](docs/ci.md).

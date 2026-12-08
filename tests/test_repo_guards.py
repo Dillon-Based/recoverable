@@ -145,8 +145,11 @@ _FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
         (f'{{"key": "{_FAKE_ACCESS_KEY_ID}"}}', ["plan.json:1: aws-access-key-id"]),
         ('{"start_ms": 1733572800000}', []),
         (_FAKE_KEY_HEADER, ["plan.json:1: private-key"]),
+        ('{"sha256": "' + "a" * 26 + "123456789012" + "b" * 26 + '"}', []),
+        ('{"name": "bucket-a123456789012b"}', ["plan.json:1: account-id"]),
     ],
-    ids=["scrubbed-placeholder", "real-account-id", "access-key-id", "13-digit-timestamp", "private-key"],
+    ids=["scrubbed-placeholder", "real-account-id", "access-key-id", "13-digit-timestamp", "private-key",
+         "digits-inside-a-sha256", "digits-between-letters"],
 )
 def test_fixture_scan_flags_unscrubbed_values(
     tmp_path: Path, content: str, expected: list[str]

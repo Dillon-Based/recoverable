@@ -17,6 +17,8 @@ from recoverable.core.fixture_scrubber import REDACTED, sensitive_locations, sen
 
 SCRUBBED_ACCOUNT_ID = "000000000000"
 _ACCOUNT_ID = re.compile(r"(?<!\d)\d{12}(?!\d)")
+# A source hash can hold 12 digits in a row by chance.
+_SHA256 = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 _SECRET_PATTERNS = {
     "aws-access-key-id": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     "aws-secret-access-key": re.compile(r"(?i)aws_secret_access_key\W{0,3}[A-Za-z0-9/+=]{40}"),
@@ -35,7 +37,7 @@ def fixture_leaks(root: Path) -> list[str]:
             continue
         rel = path.relative_to(root)
         for lineno, line in enumerate(text.splitlines(), start=1):
-            for match in _ACCOUNT_ID.finditer(line):
+            for match in _ACCOUNT_ID.finditer(_SHA256.sub("", line)):
                 if match.group() != SCRUBBED_ACCOUNT_ID:
                     findings.append(f"{rel}:{lineno}: account-id")
             for kind, pattern in _SECRET_PATTERNS.items():

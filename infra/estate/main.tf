@@ -262,3 +262,7 @@ output "payments_svc_repository_url" {
 output "ledger_svc_repository_url" {
   value = aws_ecr_repository.ledger_svc.repository_url
 }
+
+output "card_network_repository_url" {
+  value = aws_ecr_repository.card_network.repository_url
+}

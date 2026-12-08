@@ -61,3 +61,14 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
         "destroy",
         "run python scripts/teardown_check.py",
     ]
+
+
+def test_card_image_is_published_and_ledger_rolls_out_first(repo_root: Path) -> None:
+    script = (repo_root / "scripts/demo.sh").read_text()
+    assert "SERVICES=(api payments-svc ledger-svc card-network)" in script
+    build = script.index('docker push "$repository:latest"')
+    ledger = script.index('-target=aws_ecs_service.ledger_svc')
+    deploy = script.index('aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service recoverable-ledger-svc --force-new-deployment', ledger)
+    stable = script.index('aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc', deploy)
+    full = script.index('terraform -chdir=infra/estate apply -input=false -auto-approve\n', ledger)
+    assert build < ledger < deploy < stable < full

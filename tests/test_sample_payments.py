@@ -88,10 +88,21 @@ class FakeStore:
         self._check()
         return next((r for r in self.rows.values() if r["idempotency_key"] == key), None)
 
+    def pending(self):
+        self._check()
+        return [row.copy() for row in self.rows.values() if row.get("status") == "pending_authorization"]
+
+    def settle(self, payment_id):
+        self._check()
+        row = self.rows.get(payment_id)
+        if row and row.get("status") == "pending_authorization":
+            row["status"] = "settled"
+        return row
+
     def balance(self, account):
         self._check()
         return sum((int(r["to_account"] == account) - int(r["from_account"] == account)) * r["amount_cents"]
-                   for r in self.rows.values() if account.startswith("synthetic-") or not r.get("synthetic", False))
+                   for r in self.rows.values() if r.get("status", "settled") == "settled" and (account.startswith("synthetic-") or not r.get("synthetic", False)))
 
     def daily_total(self, account: str) -> int:
         """The hidden direct read payments-svc makes against the same table."""
@@ -501,11 +512,155 @@ def test_live_balance_and_synthetic_isolation():
 def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
     import sqlite3
     db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE payments (from_account TEXT, to_account TEXT, amount_cents INTEGER, synthetic BOOLEAN)")
-    db.executemany("INSERT INTO payments VALUES (?, ?, ?, ?)", [
+    db.execute("CREATE TABLE payments (from_account TEXT, to_account TEXT, amount_cents INTEGER, synthetic BOOLEAN, status TEXT DEFAULT 'settled')")
+    db.executemany("INSERT INTO payments (from_account, to_account, amount_cents, synthetic) VALUES (?, ?, ?, ?)", [
         ("ordinary", "other", 12, False), ("other", "ordinary", 5, False),
         ("synthetic-a", "ordinary", 100, True), ("ordinary", "synthetic-b", 200, True),
     ])
     sql = ledger_svc.BALANCE.replace("%s", "?")
     assert db.execute(sql, ("ordinary", "ordinary", False)).fetchone()[0] == -7
     assert db.execute(sql, ("synthetic-a", "synthetic-a", True)).fetchone()[0] == -100
+
+
+def test_pending_recovers_in_background_without_client_traffic():
+    import time
+    from threading import Event
+
+    card = load("card_network")
+    mode = {"value": "fail"}
+    poller = card.ModePoller(lambda: mode["value"], interval=0.02, max_age=0.2)
+    poll_thread = poller.start()
+    cache, store = FakeCache(), FakeStore()
+    stop = Event()
+    with ExitStack() as stack:
+        card_url = stack.enter_context(running(card.make_handler(poller)))
+        ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
+        client = common.HttpClient(timeout=0.2)
+        payments_url = stack.enter_context(running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client)))
+        _, worker = payments_svc.start_worker(ledger_url, card_url, client, client, stop, interval=0.02)
+        try:
+            status, pending = call(payments_url + "/payments", "POST", VALID, "pending")
+            assert status == 202 and pending["status"] == "pending_authorization"
+            assert store.balance("acct-b") == 0
+            mode["value"] = "ok"
+            deadline = time.monotonic() + 3
+            while store.balance("acct-b") != 1250 and time.monotonic() < deadline:
+                stop.wait(0.02)
+            assert store.balance("acct-b") == 1250
+            status, settled = call(payments_url + "/payments", "POST", VALID, "pending")
+            assert status == 201 and settled["payment_id"] == pending["payment_id"]
+            assert settled["status"] == "settled"
+        finally:
+            stop.set()
+            worker.join(timeout=2)
+            poller.stop_event.set()
+            poll_thread.join(timeout=2)
+
+
+def test_card_switch_fails_closed_when_read_stalls():
+    import time
+    from threading import Event
+
+    card = load("card_network")
+    blocked = Event()
+    def source():
+        blocked.wait(1)
+        return "ok"
+    poller = card.ModePoller(lambda: "ok", max_age=0.05)
+    poller.poll()
+    assert poller.available()
+    poller.source = source
+    thread = poller.start()
+    Event().wait(0.1)
+    assert not poller.available()
+    blocked.set()
+    poller.stop_event.set()
+    thread.join(timeout=2)
+    assert not poller.available()
+
+
+def test_unreachable_card_persists_pending_and_redis_failure_rejects():
+    cache, store = FakeCache(), FakeStore()
+    with running(ledger_svc.make_handler(store)) as ledger_url:
+        client = common.HttpClient(timeout=0.1)
+        handler = payments_svc.make_handler(cache, ledger_url, client, store.daily_total, closed_port_url(), client)
+        with running(handler) as url:
+            status, row = call(url + "/payments", "POST", VALID, "unreachable")
+            assert status == 202 and row["status"] == "pending_authorization"
+            assert store.balance("acct-b") == 0
+            cache.down = True
+            assert call(url + "/payments", "POST", VALID, "unreachable")[0] == 503
+            assert len(store.rows) == 1
+
+
+def test_slow_card_times_out_and_persists_pending():
+    from threading import Event
+    import time
+
+    gate = Event()
+    class SlowCard(common.JsonHandler):
+        def do_GET(self):
+            gate.wait(1)
+            try:
+                self.send_json(200, {"available": True})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    cache, store = FakeCache(), FakeStore()
+    with ExitStack() as stack:
+        card_url = stack.enter_context(running(SlowCard))
+        ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
+        handler = payments_svc.make_handler(cache, ledger_url, common.HttpClient(), store.daily_total,
+                                            card_url, common.HttpClient(timeout=0.05))
+        url = stack.enter_context(running(handler))
+        started = time.monotonic()
+        try:
+            status, row = call(url + "/payments", "POST", VALID, "slow")
+            assert status == 202 and row["status"] == "pending_authorization"
+            assert time.monotonic() - started < 1
+        finally:
+            gate.set()
+
+
+def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
+    import time
+    from threading import Event
+
+    card = load("card_network")
+    mode = {"value": "fail"}
+    poller = card.ModePoller(lambda: mode["value"], interval=0.01, max_age=0.2)
+    poll_thread = poller.start()
+    cache, store = FakeCache(), FakeStore()
+    synthetic = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 10}
+    stops = []
+    with ExitStack() as stack:
+        card_url = stack.enter_context(running(card.make_handler(poller)))
+        ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
+        client = common.HttpClient(timeout=0.2)
+        url = stack.enter_context(running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client)))
+        try:
+            stop, worker = payments_svc.start_worker(ledger_url, card_url, client, client, interval=0.02)
+            stops.append((stop, worker))
+            status, pending = call(url + "/payments", "POST", synthetic, "synthetic-pending", synthetic="true")
+            assert status == 202 and pending["synthetic"] is True
+            assert store.balance("synthetic-b") == 0
+            stop.set()
+            worker.join(timeout=2)
+            assert not worker.is_alive()
+            for _ in range(2):
+                stops.append(payments_svc.start_worker(ledger_url, card_url, client, client, interval=0.02))
+            mode["value"] = "ok"
+            deadline = time.monotonic() + 3
+            while store.balance("synthetic-b") != 10 and time.monotonic() < deadline:
+                Event().wait(0.02)
+            assert store.balance("synthetic-b") == 10
+            assert store.balance("acct-b") == 0
+            status, settled = call(url + "/payments", "POST", synthetic, "synthetic-pending", synthetic="true")
+            assert status == 201 and settled["payment_id"] == pending["payment_id"]
+            assert settled["status"] == "settled" and len(store.rows) == 1
+        finally:
+            for stop, worker in stops:
+                stop.set()
+                worker.join(timeout=2)
+            poller.stop_event.set()
+            poll_thread.join(timeout=2)

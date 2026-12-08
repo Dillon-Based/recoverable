@@ -87,7 +87,13 @@ def _assert_estate_plan(plan: dict) -> None:
         for kind in ("aws_ecs_service", "aws_ecs_task_definition", "aws_security_group",
                      "aws_ecr_repository", "aws_service_discovery_service"):
             components[f"{kind}.{name}"] = name.replace("_", "-")
+    for kind in ("aws_ecs_service", "aws_ecs_task_definition", "aws_security_group",
+                 "aws_ecr_repository", "aws_service_discovery_service"):
+        components[f"{kind}.card_network"] = "card-network"
+    components["aws_ssm_parameter.card_network_mode"] = "card-network"
     assert components.keys() <= resources.keys()
+    assert resources["aws_ecs_service.card_network"]["change"]["after"]["desired_count"] == 1
+    assert resources["aws_ecs_service.card_network"]["change"]["after"]["tags"]["recoverable:third-party"] == "true"
     for address, resource in resources.items():
         if resource["type"] in plan["taggable_types"]:
             tags = resource["change"]["after"].get("tags") or {}
@@ -265,3 +271,15 @@ def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: s
     violations = _components_only_through_a_local(text.replace(wired, "local.planted") + "\n" + planted)
 
     assert violations == ["aws_ecs_task_definition.api -> payments-svc"]
+
+
+def test_card_network_access_and_wiring(repo_root: Path) -> None:
+    text = (repo_root / "infra/estate/payments.tf").read_text()
+    blocks = _blocks(text)
+    policy = blocks["data.aws_iam_policy_document.card_network_switch"]
+    assert 'actions   = ["ssm:GetParameter"]' in policy
+    assert 'resources = [aws_ssm_parameter.card_network_mode.arn]' in policy
+    task = blocks["aws_ecs_task_definition.payments_svc"]
+    assert 'aws_service_discovery_service.card_network.name' in task
+    sg = blocks["aws_security_group.card_network"]
+    assert 'security_groups = [aws_security_group.payments_svc.id]' in sg

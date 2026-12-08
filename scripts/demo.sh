@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # service name == ECR repo suffix == Dockerfile SERVICE arg; Terraform output prefix uses underscores.
-SERVICES=(api payments-svc ledger-svc)
+SERVICES=(api payments-svc ledger-svc card-network)
 CLUSTER=recoverable-demo
 
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
@@ -36,6 +36,10 @@ case "${1:-}" in
       docker build --platform linux/amd64 --build-arg "SERVICE=$service" -t "$repository:latest" sample-app
       docker push "$repository:latest"
     done
+    # Deploy and stabilize the versioned ledger before payments begins using it.
+    terraform -chdir=infra/estate apply -input=false -auto-approve -target=aws_ecs_service.ledger_svc
+    aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service recoverable-ledger-svc --force-new-deployment >/dev/null
+    aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc
     terraform -chdir=infra/estate apply -input=false -auto-approve
     ecs_services=()
     for service in "${SERVICES[@]}"; do
