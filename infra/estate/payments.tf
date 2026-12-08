@@ -29,7 +29,7 @@ resource "aws_service_discovery_service" "payments_svc" {
     namespace_id   = aws_service_discovery_private_dns_namespace.demo.id
     routing_policy = "MULTIVALUE"
     dns_records {
-      ttl  = 60
+      ttl  = 5
       type = "A"
     }
   }
@@ -46,7 +46,7 @@ resource "aws_service_discovery_service" "ledger_svc" {
     namespace_id   = aws_service_discovery_private_dns_namespace.demo.id
     routing_policy = "MULTIVALUE"
     dns_records {
-      ttl  = 60
+      ttl  = 5
       type = "A"
     }
   }
@@ -78,6 +78,7 @@ resource "aws_security_group" "payments_svc" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
+  tags = { "recoverable:component" = "payments-svc" }
 }
 
 resource "aws_security_group" "ledger_svc" {
@@ -95,6 +96,7 @@ resource "aws_security_group" "ledger_svc" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
+  tags = { "recoverable:component" = "ledger-svc" }
 }
 
 # --- Images and logs ---------------------------------------------------------------
@@ -231,7 +233,7 @@ resource "aws_ecs_service" "payments_svc" {
   name                  = "recoverable-payments-svc"
   cluster               = aws_ecs_cluster.demo.id
   task_definition       = aws_ecs_task_definition.payments_svc.arn
-  desired_count         = 1
+  desired_count         = 2
   launch_type           = "FARGATE"
   propagate_tags        = "SERVICE"
   wait_for_steady_state = true
@@ -300,7 +302,7 @@ resource "aws_ecs_service" "ledger_svc" {
   name                  = "recoverable-ledger-svc"
   cluster               = aws_ecs_cluster.demo.id
   task_definition       = aws_ecs_task_definition.ledger_svc.arn
-  desired_count         = 1
+  desired_count         = 2
   launch_type           = "FARGATE"
   propagate_tags        = "SERVICE"
   wait_for_steady_state = true

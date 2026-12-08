@@ -142,7 +142,6 @@ resource "aws_ecr_repository" "api" {
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/recoverable/api"
   retention_in_days = 7
-  tags              = { "recoverable:component" = "api" }
 }
 
 resource "aws_iam_role" "execution" {
@@ -213,7 +212,7 @@ resource "aws_ecs_service" "api" {
   name                              = "recoverable-api"
   cluster                           = aws_ecs_cluster.demo.id
   task_definition                   = aws_ecs_task_definition.api.arn
-  desired_count                     = 1
+  desired_count                     = 2
   launch_type                       = "FARGATE"
   propagate_tags                    = "SERVICE"
   wait_for_steady_state             = true
@@ -238,7 +237,7 @@ resource "aws_ecs_service" "api" {
     aws_iam_role_policy_attachment.fis_managed_instance_core,
     aws_iam_role_policy.fis_managed_instance_cleanup,
   ]
-  tags = { "recoverable:component" = "api" }
+  tags = { "recoverable:component" = "api", "recoverable:entry-point" = "true" }
 }
 
 output "alb_url" {

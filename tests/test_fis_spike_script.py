@@ -18,9 +18,13 @@ AWS_STUB = """\
 echo "$1 $2" >>"$STUB_ROOT/aws.calls"
 case "$1 $2" in
   "sts get-caller-identity") ;;
-  "ecs list-tasks") echo arn:aws:ecs:us-east-1:000000000000:task/recoverable-demo/abc ;;
+  "ecs list-tasks") echo arn:aws:ecs:us-east-1:000000000000:task/recoverable-demo/abc arn:aws:ecs:us-east-1:000000000000:task/recoverable-demo/def ;;
   "ecs describe-tasks") echo RUNNING ;;
-  "ssm describe-instance-information") echo "$STUB_INSTANCE" ;;
+  "ssm describe-instance-information")
+    case "$*" in
+      *"/def"*) echo "${STUB_SECOND_INSTANCE-$STUB_INSTANCE}" ;;
+      *) echo "$STUB_INSTANCE" ;;
+    esac ;;
   "fis start-experiment") echo EXPexample ;;
   "fis get-experiment")
     case "$*" in
@@ -115,3 +119,12 @@ def test_ready_estate_runs_the_experiment_through_to_the_verdict(
     assert "Experiment EXPexample started" in result.stdout
     assert "verdict ran" in result.stdout
     assert calls.count("fis start-experiment") == 1
+
+
+@pytest.mark.p2
+def test_second_sidecar_offline_starts_no_experiment(repo_root: Path, tmp_path: Path) -> None:
+    result = _run(repo_root, tmp_path, STUB_INSTANCE="mi-0123456789abcdef0",
+                  STUB_SECOND_INSTANCE="", STUB_PROBE="SUCCESS", FIS_SPIKE_READY_TIMEOUT="0")
+    assert result.returncode != 0
+    assert "no Online managed instance" in result.stderr
+    assert "fis start-experiment" not in (tmp_path / "aws.calls").read_text()

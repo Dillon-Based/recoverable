@@ -63,31 +63,35 @@ template_id=$(terraform -chdir=infra/estate output -raw fis_spike_template_id) |
   die "Terraform outputs are empty; run 'make demo-up' from this checkout."
 uv sync --locked --quiet
 
-echo "Waiting for the $SERVICE task's SSM sidecar to be Online..."
+echo "Waiting for both $SERVICE tasks' SSM sidecars to be Online..."
 deadline=$((SECONDS + READY_TIMEOUT))
-instance_id=""
-while [[ -z "$instance_id" ]]; do
+instance_ids=""
+while [[ -z "$instance_ids" ]]; do
   tasks=$(aws ecs list-tasks --region "$REGION" --cluster "$CLUSTER" --service-name "$SERVICE" \
     --desired-status RUNNING --query 'taskArns' --output text) || tasks=""
-  if [[ "$tasks" == arn:* && $(wc -w <<<"$tasks") -eq 1 ]]; then
-    task_status=$(aws ecs describe-tasks --region "$REGION" --cluster "$CLUSTER" --tasks "$tasks" \
-      --query 'tasks[0].lastStatus' --output text) || task_status=""
-    if [[ "$task_status" == RUNNING ]]; then
+  ready_instances=""
+  if [[ $(wc -w <<<"$tasks") -eq 2 ]]; then
+    for task in $tasks; do
+      task_status=$(aws ecs describe-tasks --region "$REGION" --cluster "$CLUSTER" --tasks "$task" \
+        --query 'tasks[0].lastStatus' --output text) || task_status=""
+      [[ "$task_status" == RUNNING ]] || break
       online=$(aws ssm describe-instance-information --region "$REGION" \
-        --filters "Key=tag:ECS_TASK_ARN,Values=$tasks" \
+        --filters "Key=tag:ECS_TASK_ARN,Values=$task" \
         --query "InstanceInformationList[?PingStatus=='Online'].InstanceId" --output text) || online=""
-      if [[ "$online" == mi-* ]]; then
-        instance_id=${online%%[[:space:]]*}
-      fi
+      [[ "$online" == mi-* && $(wc -w <<<"$online") -eq 1 ]] || break
+      ready_instances="$ready_instances $online"
+    done
+    if [[ $(wc -w <<<"$ready_instances") -eq 2 ]]; then
+      instance_ids="$ready_instances"
     fi
   fi
-  if [[ -z "$instance_id" ]]; then
+  if [[ -z "$instance_ids" ]]; then
     ((SECONDS < deadline)) ||
-      die "Not ready: no Online managed instance for the one RUNNING $SERVICE task; no experiment started."
+      die "Not ready: no Online managed instance for each of the two RUNNING $SERVICE tasks; no experiment started."
     sleep 10
   fi
 done
-echo "Online: $instance_id"
+echo "Online:$instance_ids"
 
 log_dir="test-results/fis-spike/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$log_dir"
@@ -151,10 +155,13 @@ stop_probes
 
 # --- Evidence and verdict ----------------------------------------------------------
 
-aws ssm list-command-invocations --region "$REGION" --instance-id "$instance_id" --details \
-  --filters "key=InvokedAfter,value=$started_at" \
-  --output json >"$log_dir/ssm-invocations.json" 2>&1 ||
-  echo "Could not save SSM invocations; see $log_dir/ssm-invocations.json" >&2
+for instance_id in $instance_ids; do
+  aws ssm list-command-invocations --region "$REGION" --instance-id "$instance_id" --details \
+    --filters "key=InvokedAfter,value=$started_at" \
+    --output json >"$log_dir/ssm-invocations-$instance_id.json" 2>&1 ||
+    echo "Could not save SSM invocations for $instance_id" >&2
+done
+cat "$log_dir"/ssm-invocations-*.json >"$log_dir/ssm-invocations.json"
 if ! aws fis get-experiment --region "$REGION" --id "$experiment_id" --output json >"$log_dir/experiment.json"; then
   rm -f "$log_dir/experiment.json"
   die "Could not save experiment $experiment_id. Once AWS calls work again, from $PWD run:

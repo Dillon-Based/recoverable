@@ -33,6 +33,7 @@ resource "aws_security_group" "postgres" {
     protocol    = "tcp"
     cidr_blocks = [aws_vpc.demo.cidr_block]
   }
+  tags = { "recoverable:component" = "postgres" }
 }
 
 resource "aws_db_instance" "postgres" {
@@ -81,6 +82,7 @@ resource "aws_security_group" "redis" {
     protocol        = "tcp"
     security_groups = [aws_security_group.payments_svc.id]
   }
+  tags = { "recoverable:component" = "redis" }
 }
 
 resource "aws_elasticache_cluster" "redis" {
@@ -95,4 +97,11 @@ resource "aws_elasticache_cluster" "redis" {
   security_group_ids   = [aws_security_group.redis.id]
   apply_immediately    = true
   tags                 = { "recoverable:component" = "redis" }
+}
+
+output "data_peer_components" {
+  value = [
+    { address = aws_db_instance.postgres.address, component = "postgres" },
+    { address = aws_elasticache_cluster.redis.cache_nodes[0].address, component = "redis" },
+  ]
 }
