@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 # Runtime dependencies (pydantic, networkx, jinja2, boto3, ...) are added by
 # the epics that first need them; see architecture-recoverable.md § Stack.
 dependencies = [
+    "boto3>=1.40,<2",
     "pydantic>=2.14,<3",
     "python-ulid>=4.2,<5",
     "pyyaml>=6.0.2,<7",
@@ -105,6 +106,12 @@ name = "only core.evidence builds records (AD-6)"
 type = "protected"
 protected_modules = ["recoverable.core.model.record"]
 allowed_importers = ["recoverable.core.evidence"]
+
+[[tool.importlinter.contracts]]
+name = "only cli.discover reads Terraform and traces (AD-2, AD-8)"
+type = "protected"
+protected_modules = ["recoverable.adapters.terraform", "recoverable.adapters.otel_s3"]
+allowed_importers = ["recoverable.cli.discover"]
 
 [[tool.importlinter.contracts]]
 name = "only adapters.ledger_store writes records (AD-6)"

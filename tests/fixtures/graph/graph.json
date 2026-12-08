@@ -133,5 +133,6 @@
       "id": "recoverable-manual-queue",
       "type": "aws_sqs_queue"
     }
-  ]
+  ],
+  "unmapped_peers": []
 }

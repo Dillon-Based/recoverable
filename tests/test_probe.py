@@ -161,18 +161,26 @@ def test_catalog_requests_and_timelines():
 
 
 def test_catalog_independence_and_worker_errors():
-    import time
     from pathlib import Path
+    from threading import Event
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
     catalog = load_catalog(Path("services.yaml"))
+    balances, released = [], []
+    third_balance = Event()
     def slow(target, spec):
-        if spec["method"] == "POST":
-            time.sleep(1.25)
+        # The first payment hangs until View balance has probed three times without it.
+        if spec["method"] == "GET":
+            balances.append(target)
+            if len(balances) == 3:
+                third_balance.set()
+        elif not released:
+            released.append(third_balance.wait(timeout=5))
         return True, 200
     result = run_catalog_probes("http://example.invalid", catalog, duration=2.2, probe=slow)
     offsets = [row["offset_s"] for row in result["view-balance"]]
     assert len(offsets) == 3 and 0.8 < offsets[1] - offsets[0] < 1.2
+    assert released == [True]
     assert len(result["make-a-payment"]) == 2
     def broken(target, spec):
         raise RuntimeError("worker broke")
@@ -189,16 +197,19 @@ def test_catalog_rejects_invalid_before_start():
 def test_catalog_http_errors_and_total_header_deadline():
     import time
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    from threading import Thread
+    from threading import Event, Thread
     from recoverable.adapters.probes.http import catalog_probe_once
 
+    client_done = Event()
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/slow":
                 try:
                     self.connection.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+                    # Trickle the header until the client gives up (at most 40 bytes).
                     for _ in range(40):
-                        time.sleep(0.05)
+                        if client_done.wait(timeout=0.05):
+                            break
                         self.connection.sendall(b"x")
                 except OSError:
                     pass
@@ -220,6 +231,7 @@ def test_catalog_http_errors_and_total_header_deadline():
         assert catalog_probe_once(origin + "/slow", spec) == (False, None)
         assert 0.9 <= time.monotonic() - start < 1.5
     finally:
+        client_done.set()
         server.shutdown()
         thread.join()
         server.server_close()

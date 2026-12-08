@@ -19,8 +19,21 @@ from recoverable.core.graph import (
     build,
     concentration_risks,
     graph_schema,
+    NoPeerTable,
+    NoSpansInWindow,
+    observe,
+    observed_schema,
 )
-from recoverable.core.model.graph import BusinessService, Component, DeclaredEdge, Graph, Snapshot
+from recoverable.core.model.graph import (
+    BusinessService,
+    Component,
+    DeclaredEdge,
+    Graph,
+    Observed,
+    PeerComponent,
+    Snapshot,
+    Span,
+)
 
 
 def _component(component_id: str, *, entry_point: bool = False) -> Component:
@@ -64,6 +77,7 @@ def test_the_document_has_the_ad_2_shape(as_of: datetime) -> None:
         "edges": [{"from": "api", "to": "redis", "kind": "declared", "hidden_coupling": False}],
         "dependencies": [],
         "unmanaged_resources": [],
+        "unmapped_peers": [],
     }
 
 
@@ -201,3 +215,185 @@ def test_one_business_service_is_no_concentration_risk(graph_json: bytes, as_of:
 def test_an_entry_point_outside_the_graph_is_refused(as_of: datetime) -> None:
     with pytest.raises(EntryPointNotFound, match=r"services\.make-a-payment\.entry_point"):
         build(_snapshot([_component("redis")], []), "plan", as_of, [_service()])
+
+
+WINDOW = timedelta(minutes=15)
+
+
+def _span(
+    service: str,
+    kind: str,
+    start: datetime,
+    span_id: str = "c1",
+    *,
+    parent: str | None = None,
+    peer: str | None = None,
+    trace: str = "t1",
+) -> Span:
+    return Span(
+        trace_id=trace, span_id=span_id, parent_span_id=parent, kind=kind, service=service, peer=peer, start=start
+    )
+
+
+def _traced_estate(*declared: tuple[str, str], peers: tuple[tuple[str, str], ...] = (("db.host", "postgres"),)) -> Snapshot:
+    components = [_component(c) for c in ("api", "ledger-svc", "postgres")]
+    return _snapshot(components, list(declared)).model_copy(
+        update={"peers": tuple(PeerComponent(address=a, component=c) for a, c in peers)}
+    )
+
+
+def _observed(observed: Observed) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    return (
+        [(e.source, e.target) for e in observed.edges],
+        [(p.source, p.peer) for p in observed.unmapped_peers],
+    )
+
+
+@pytest.mark.p1
+def test_a_client_span_calls_its_child_server_before_its_peer_address(as_of: datetime) -> None:
+    spans = [
+        _span("api", "client", as_of, "c1", peer="db.host"),
+        _span("ledger-svc", "server", as_of, "s1", parent="c1"),
+        # Same parent id in another trace: not a child.
+        _span("api", "server", as_of, "s2", parent="c2", trace="t2"),
+        _span("ledger-svc", "client", as_of, "c2", peer="db.host"),
+    ]
+
+    observed = observe(spans, _traced_estate(), as_of, WINDOW)
+
+    assert _observed(observed) == ([("api", "ledger-svc"), ("ledger-svc", "postgres")], [])
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("spans", "unmapped"),
+    [
+        ([("api", "client", None, "mystery.host")], [("api", "mystery.host")]),
+        # Reads like a Component id, but only the table or a child span names a Component.
+        ([("api", "client", None, "ledger-svc")], [("api", "ledger-svc")]),
+        ([("batch", "client", None, "db.host")], [("batch", "postgres")]),
+        ([("api", "client", None, None), ("stranger", "server", "c0", None)], [("api", "stranger")]),
+        ([("api", "client", None, "cache.host")], [("api", "redis")]),
+    ],
+    ids=["unknown-address", "id-like-address", "unknown-caller", "unknown-server", "table-names-no-component"],
+)
+def test_an_end_that_is_no_component_is_an_unmapped_peer(
+    as_of: datetime, spans: list[tuple[str, str, str | None, str | None]], unmapped: list[tuple[str, str]]
+) -> None:
+    traced = [
+        _span(service, kind, as_of, f"c{index}", parent=parent, peer=peer)
+        for index, (service, kind, parent, peer) in enumerate(spans)
+    ]
+    snapshot = _traced_estate(peers=(("db.host", "postgres"), ("cache.host", "redis")))
+
+    observed = observe(traced, snapshot, as_of, WINDOW)
+
+    assert _observed(observed) == ([], unmapped)
+    graph = build(snapshot, "plan", as_of, [], observed)
+    assert [c.id for c in graph.components] == ["api", "ledger-svc", "postgres"]
+    assert graph.edges == ()
+    assert [(p.source, p.peer) for p in graph.unmapped_peers] == unmapped
+
+
+@pytest.mark.p1
+def test_a_non_component_calling_its_own_name_is_still_listed(as_of: datetime) -> None:
+    spans = [
+        _span("unknown_service", "client", as_of, "c1"),
+        _span("unknown_service", "server", as_of, "s1", parent="c1"),
+    ]
+
+    observed = observe(spans, _traced_estate(), as_of, WINDOW)
+
+    assert _observed(observed) == ([], [("unknown_service", "unknown_service")])
+
+
+@pytest.mark.p1
+def test_other_spans_self_calls_and_nameless_calls_make_no_edge(as_of: datetime) -> None:
+    spans = [
+        _span("api", "other", as_of, "o1", peer="db.host"),
+        _span("api", "server", as_of, "s1", peer="db.host"),
+        _span("api", "client", as_of, "c1"),
+        _span("api", "client", as_of, "c2"),
+        _span("api", "server", as_of, "s2", parent="c2"),
+    ]
+
+    assert _observed(observe(spans, _traced_estate(), as_of, WINDOW)) == ([], [])
+
+
+@pytest.mark.p1
+def test_only_calls_starting_in_the_window_count(as_of: datetime) -> None:
+    tick = timedelta(microseconds=1)
+    spans = [
+        _span("api", "client", as_of - WINDOW - tick, "c1", peer="too.old"),
+        _span("api", "client", as_of - WINDOW, "c2", peer="first"),
+        _span("api", "client", as_of, "c3", peer="last"),
+        _span("api", "client", as_of + tick, "c4", peer="too.new"),
+    ]
+
+    observed = observe(spans, _traced_estate(), as_of, WINDOW)
+
+    assert [p.peer for p in observed.unmapped_peers] == ["first", "last"]
+    with pytest.raises(NoSpansInWindow):
+        observe([spans[0], spans[3]], _traced_estate(), as_of, WINDOW)
+
+
+@pytest.mark.p1
+def test_a_window_with_spans_but_no_client_span_has_no_calls(as_of: datetime) -> None:
+    spans = [
+        _span("api", "server", as_of, "s1"),
+        _span("api", "other", as_of, "o1"),
+        _span("api", "client", as_of - WINDOW - timedelta(seconds=1), "c1", peer="db.host"),
+    ]
+
+    with pytest.raises(NoSpansInWindow, match="CLIENT"):
+        observe(spans, _traced_estate(), as_of, WINDOW)
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("offset", [-WINDOW - timedelta(seconds=1), timedelta(seconds=1)], ids=["before", "after"])
+def test_a_calls_child_server_span_may_start_outside_the_window(as_of: datetime, offset: timedelta) -> None:
+    spans = [
+        _span("api", "client", as_of, "c1", peer="ledger.host"),
+        _span("ledger-svc", "server", as_of + offset, "s1", parent="c1"),
+    ]
+
+    observed = observe(spans, _traced_estate(), as_of, WINDOW)
+
+    assert _observed(observed) == ([("api", "ledger-svc")], [])
+
+
+@pytest.mark.p1
+def test_observing_needs_the_peer_table(as_of: datetime) -> None:
+    with pytest.raises(NoPeerTable):
+        observe([_span("api", "client", as_of)], _snapshot([], []), as_of, WINDOW)
+
+
+@pytest.mark.p0
+def test_declared_and_observed_edges_merge_and_every_edge_is_reachable(as_of: datetime) -> None:
+    snapshot = _traced_estate(("api", "ledger-svc"), ("ledger-svc", "api"))
+    observed = Observed.model_validate_json(json.dumps({
+        "schema_version": 1,
+        "as_of": "2026-12-07T11:00:00Z",
+        # Out of order, repeated, a self-call and a Component the plan no longer has.
+        "edges": [
+            {"from": "api", "to": "postgres"},
+            {"from": "api", "to": "postgres"},
+            {"from": "api", "to": "ledger-svc"},
+            {"from": "api", "to": "api"},
+            {"from": "api", "to": "config-svc"},
+            {"from": "config-svc", "to": "postgres"},
+        ],
+        "unmapped_peers": [{"from": "api", "peer": "z"}, {"from": "api", "peer": "a"}, {"from": "api", "peer": "z"}],
+    }))
+
+    graph = build(snapshot, "plan", as_of, [_service()], observed)
+
+    assert [(e.source, e.target, e.kind, e.hidden_coupling) for e in graph.edges] == [
+        ("api", "ledger-svc", "both", False),
+        ("api", "postgres", "observed", True),
+        ("ledger-svc", "api", "declared", False),
+    ]
+    assert [d.component for d in graph.dependencies] == ["api", "ledger-svc", "postgres"]
+    assert [p.peer for p in graph.unmapped_peers] == ["a", "z"]
+    assert graph.as_of == as_of
+    Draft202012Validator(observed_schema()).validate(observed.model_dump(mode="json", by_alias=True))

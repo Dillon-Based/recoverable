@@ -173,3 +173,32 @@ def test_the_committed_plan_is_scrubbed() -> None:
     assert "prior_state" not in json.loads(text)
     assert [leak for leak in fixture_leaks(plans.COMMITTED_PLAN.parent) if leak.startswith("plan.json")] == []
     assert ":assumed-role/" not in text and ":user/" not in text
+
+
+def _with_peers(output: dict[str, Any]) -> dict[str, Any]:
+    document = plans.two_service_plan()
+    document["planned_values"]["outputs"] = {"data_peer_components": output}
+    return document
+
+
+@pytest.mark.p1
+def test_the_peer_table_is_read_from_the_output(tmp_path: Path) -> None:
+    table = [{"address": "db.host", "component": "postgres"}]
+
+    snapshot = _read(tmp_path, _with_peers({"sensitive": False, "value": table}))
+
+    assert [(p.address, p.component) for p in snapshot.peers] == [("db.host", "postgres")]
+
+
+@pytest.mark.p1
+def test_an_absent_or_unknown_peer_table_is_none(tmp_path: Path) -> None:
+    assert _read(tmp_path, plans.two_service_plan()).peers is None
+    assert _read(tmp_path, _with_peers({"sensitive": False})).peers is None
+    assert read_plan(plans.COMMITTED_PLAN).peers is None  # planned from an empty state
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("value", [{}, "db.host", [{"address": "db.host"}], [{"address": None, "component": "redis"}]])
+def test_a_peer_table_of_another_shape_is_refused(tmp_path: Path, value: object) -> None:
+    with pytest.raises(TerraformPlanError, match="data_peer_components"):
+        _read(tmp_path, _with_peers({"value": value}))

@@ -1,4 +1,4 @@
-"""AD-6: the import contracts show who builds records and who writes them."""
+"""AD-6, AD-2: who builds and writes records, and who reads Terraform and traces."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ pytestmark = pytest.mark.p1
 
 BUILDS = "only core.evidence builds records (AD-6)"
 WRITES = "only adapters.ledger_store writes records (AD-6)"
+READS = "only cli.discover reads Terraform and traces (AD-2, AD-8)"
 
 
 def _lint(repo_root: Path, workspace: Path, planted: str | None) -> subprocess.CompletedProcess:
@@ -48,6 +49,8 @@ def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
         ("from recoverable.core.model.record import DiscoveryRecord", BUILDS),
         ("from recoverable.core.model import record", BUILDS),
         ("from recoverable.core.model import ledger_format", WRITES),
+        ("from recoverable.adapters.terraform import read_plan", READS),
+        ("from recoverable.adapters import otel_s3", READS),
     ],
 )
 def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken):

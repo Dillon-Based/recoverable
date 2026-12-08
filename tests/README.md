@@ -51,10 +51,11 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 tests/
   conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
   builders.py         test-data builders with overrides (services.yaml / graph.json shapes, Control links, Results) and shared domain values
-  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py
+  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, otlp.py
   fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
     controls/         an extra Framework file, to show that adding one is data only
+    discovery/        hand-written plan with its peer table, OTLP traces and the expected graph.json
     experiment/       a ledger holding one Experiment Record
     graph/            the graph.json that record tests build from
     ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
@@ -198,6 +199,17 @@ Unlike `empty-plan.json` it is not bound to the sources by hash, so an estate
 edit does not need credentials. Capture it again when Components or their wiring
 change. Inspect it before
 committing.
+
+### Discovery fixtures
+
+`tests/fixtures/discovery/` is written by hand, not captured: a small
+`terraform show -json` plan of the six Components whose `data_peer_components`
+output is known, two OTLP JSON traces (a synthetic balance Probe, and a payment
+with the planted `payments-svc -> postgres` coupling and one unknown peer) and
+the `graph.json` they must give with the committed `services.yaml` at
+`--as-of 2026-12-08T00:00:00Z`. The spans start five minutes before that.
+The estate exports no traces yet (story 1.9), so the span shapes are an
+assumption to check against a real export.
 
 ### Card network and pending settlement
 

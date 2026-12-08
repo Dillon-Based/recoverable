@@ -3,6 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 def run(*args):
     return subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", *map(str, args)], capture_output=True, text=True)
@@ -47,3 +49,18 @@ def test_invalid_yaml_timestamp_reports_error(tmp_path):
     assert result.returncode != 0
     assert str(path) in result.stderr
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("content", [None, "services: [\n"], ids=["missing", "malformed"])
+def test_probe_names_an_unreadable_catalog(tmp_path, content):
+    path = tmp_path / "services.yaml"
+    if content is not None:
+        path.write_text(content)
+    result = subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()",
+         "probe", "http://127.0.0.1:1", "--catalog", "--catalog-path", str(path)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 1
+    assert str(path) in result.stderr and "Traceback" not in result.stderr
