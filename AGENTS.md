@@ -6,6 +6,7 @@ Gotchas this repo has hit. Commands, layout and conventions live in `README.md`,
 
 The operator runs `make demo-up`, `make test-live` and `make demo-down`, because they need an interactive `aws login` and the estate is billable. Hand over the exact commands, starting with the `cd` into the checkout that holds the branch under test.
 
+- **One estate per session:** most of the time is creating and deleting Multi-AZ RDS (about 15 min up, 10 min down). Redeploying is incremental. Keep one estate up for a working session: `make demo-up` once at the start, `make demo-up` again after each story (it applies only what changed and pushes new images), that story's live checks, then a single `make demo-down` at the end of the session. That teardown also checks each story's teardown criterion. Group stories whose acceptance needs the deployed estate into the same session, and verify the rest without AWS. Tear down before stopping for the day, since the estate bills by the hour.
 - **Checkout:** every checkout and worktree shares one Terraform state (`recoverable/estate.tfstate` in the bootstrap bucket). `make demo-up` deploys whatever code is in the current directory and replaces the estate from any other checkout. A live run that selects 0 tests ran in a checkout without the branch's live tests.
 - **Credentials for Terraform:** the pinned AWS provider (5.100) cannot read `aws login` credentials. It falls through to EC2 instance metadata (IMDS) and fails with `No valid credential sources found`. Export the login session into the shell first:
 
@@ -22,6 +23,20 @@ The operator runs `make demo-up`, `make test-live` and `make demo-down`, because
   ```
 
   Then repeat the login block above. If keys expire mid-apply (the first `demo-up` waits 15-20 min on Multi-AZ RDS), refresh and run `make demo-up` again. Terraform resumes from state.
+
+## AWS skills and MCP tools
+
+When these are installed, load the matching skill before working on that part of the estate. Use the documentation tools to check AWS behaviour against current docs rather than memory.
+
+- **Sign-in and credential errors:** `signing-in-to-aws`.
+- **ECS/Fargate tasks, services and ECR images:** `aws-containers`.
+- **RDS `postgres` and ElastiCache `redis`:** `aws-database`.
+- **Task roles, the bootstrap OIDC roles and policy conditions (AD-12):** `aws-iam`; for wider security review, `aws-security`.
+- **VPC, subnets, security groups and the ALB:** `aws-networking`.
+- **Why a live check or Experiment failed:** `aws-investigation` traces the evidence already in the account; `aws-observability` covers CloudWatch logs and metrics (each service logs to `/recoverable/<component>`).
+- **Cost and leftover billable resources:** `aws-billing-and-cost-management`.
+- **AWS docs:** the `aws-mcp` server's `search_documentation` and `read_documentation`. The FIS ECS task actions and SSM-agent sidecar (`infra/estate/fis-ssm-sidecar.sh`) follow https://docs.aws.amazon.com/fis/latest/userguide/ecs-task-actions.html.
+- **Live state:** the `aws-mcp` server's `run_script` (boto3), used read-only: describe services, list managed instances, read logs. Make every change to the estate through Terraform and the `make` targets, so the shared state stays the single source of truth.
 
 ## Planning artifacts and worktrees
 
