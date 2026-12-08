@@ -2,6 +2,13 @@
 import argparse
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
+import sys
+
+import yaml
+
+from recoverable.adapters.catalog import load_catalog
+from recoverable.core.catalog import validate_catalog
 
 from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe
 
@@ -30,7 +37,21 @@ def main() -> None:
         action="store_true",
         help="POST a 1 cent synthetic payment instead of a GET",
     )
+    validate = commands.add_parser("validate", help="validate a Business Service catalog")
+    validate.add_argument("path", nargs="?", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     args = parser.parse_args()
+    if args.command == "validate":
+        try:
+            data = load_catalog(args.path)
+        except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
+            print(f"{args.path}: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
+        errors = validate_catalog(data)
+        if errors:
+            for error in errors:
+                print(f"{args.path}: {error}", file=sys.stderr)
+            raise SystemExit(1)
+        print(f"{args.path}: catalog is valid")
     if args.command == "probe":
         try:
             run_probe(
