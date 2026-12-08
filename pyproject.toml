@@ -7,6 +7,9 @@ requires-python = ">=3.12,<3.13"
 # the epics that first need them; see architecture-recoverable.md § Stack.
 dependencies = []
 
+[project.scripts]
+recoverable = "recoverable.cli.main:main"
+
 [dependency-groups]
 dev = [
   "pytest>=9.2,<10",

@@ -21,3 +21,11 @@ lint-imports:
 # Same steps as the PR workflow (.github/workflows/test.yml), minus gitleaks.
 ci-local:
 	./scripts/ci-local.sh
+
+.PHONY: demo-up demo-down
+
+demo-up:
+	./scripts/demo.sh up
+
+demo-down:
+	./scripts/demo.sh down

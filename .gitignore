@@ -27,3 +27,5 @@ site/
 *.tfstate.*
 
 _bmad*
+*.tfvars
+*.tfvars.json
