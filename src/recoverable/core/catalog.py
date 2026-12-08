@@ -1,7 +1,9 @@
-"""Pure validation of parsed Business Service catalogs."""
+"""Pure validation and reading of parsed Business Service catalogs."""
 
 import math
 import re
+
+from recoverable.core.model.graph import BusinessService
 
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -55,7 +57,7 @@ def validate_catalog(data: object) -> list[str]:
         path = f"services.{service_id}"
         if not isinstance(service_id, str) or not _SLUG.fullmatch(service_id):
             error(path, "Business Service id must be a kebab-case string")
-        service = mapping(raw, path, {"name", "entry_point", "probe", "impact_tolerance", "dependencies"})
+        service = mapping(raw, path, {"name", "entry_point", "probe", "impact_tolerance", "dependencies", "does_not_call"})
         string(service.get("name"), f"{path}.name")
         entry = service.get("entry_point")
         if string(entry, f"{path}.entry_point") and entry not in known:
@@ -73,10 +75,10 @@ def validate_catalog(data: object) -> list[str]:
         tolerance = mapping(service.get("impact_tolerance"), f"{path}.impact_tolerance", {"seconds", "label"})
         positive(tolerance.get("seconds"), f"{path}.impact_tolerance.seconds")
         string(tolerance.get("label"), f"{path}.impact_tolerance.label")
-        dependencies = service.get("dependencies")
-        if not isinstance(dependencies, dict) or not dependencies:
-            error(f"{path}.dependencies", "must be a non-empty mapping")
-            continue
+        dependencies = service.get("dependencies", {})
+        if not isinstance(dependencies, dict):
+            error(f"{path}.dependencies", "must be a mapping")
+            dependencies = {}
         for component, raw_dependency in dependencies.items():
             dep_path = f"{path}.dependencies.{component}"
             if not isinstance(component, str) or component not in known:
@@ -89,6 +91,34 @@ def validate_catalog(data: object) -> list[str]:
                 string(dependency.get("noncritical_reason"), f"{dep_path}.noncritical_reason")
             elif "noncritical_reason" in dependency:
                 string(dependency["noncritical_reason"], f"{dep_path}.noncritical_reason")
-        if isinstance(entry, str) and entry not in dependencies:
-            error(f"{path}.entry_point", "must also be a dependency")
+        does_not_call = service.get("does_not_call", {})
+        if not isinstance(does_not_call, dict):
+            error(f"{path}.does_not_call", "must be a mapping")
+            continue
+        for component, reason in does_not_call.items():
+            opt_out_path = f"{path}.does_not_call.{component}"
+            if not isinstance(component, str) or component not in known:
+                error(opt_out_path, "unknown Component")
+            if component == entry:
+                error(opt_out_path, "is the entry point, which is always called")
+            if component in dependencies:
+                error(opt_out_path, "is also in dependencies")
+            string(reason, opt_out_path)
     return errors
+
+
+def business_services(catalog: dict) -> tuple[BusinessService, ...]:
+    """The graph inputs of a catalog that `validate_catalog` found no errors in."""
+    return tuple(
+        BusinessService(
+            id=service_id,
+            entry_point=service["entry_point"],
+            does_not_call=frozenset(service.get("does_not_call", {})),
+            noncritical_reasons={
+                component: dependency["noncritical_reason"]
+                for component, dependency in service.get("dependencies", {}).items()
+                if not dependency.get("critical", True)
+            },
+        )
+        for service_id, service in catalog["services"].items()
+    )

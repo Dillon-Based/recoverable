@@ -17,7 +17,7 @@ Any deployed thing a Business Service can depend on: an ECS service, a database,
 _Avoid_: Service (unqualified), resource (when the deployed thing is meant), node
 
 **Dependency**:
-A directed relationship from a Business Service to a Component it needs, reachable from the Business Service's entry point.
+A directed relationship from a Business Service to a Component it needs, reachable from the Business Service's entry point without entering a Component the catalog says it does not call (`does_not_call`, with a reason). That opt-out is not a dependency list: anything else reachable, including a new Component, is a Dependency.
 _Avoid_: Edge (outside graph code), link
 
 **Declared Dependency**:

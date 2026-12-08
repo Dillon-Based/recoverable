@@ -11,12 +11,29 @@ from pathlib import Path
 
 import pytest
 
+from tests.builders import PROBE_TIMEOUT_S, STARTING_IMPACT_TOLERANCE_S
 from tests.support import plans
 
 AS_OF = "2026-12-08T00:00:00Z"
+COMMITTED_CATALOG = Path(__file__).resolve().parents[2] / "services.yaml"
 
 
-def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def _catalog(entry_point: str = "api") -> str:
+    """One Business Service that enters at `entry_point`."""
+    service = {
+        "name": "View balance",
+        "entry_point": entry_point,
+        "probe": {"method": "GET", "path": "/balance", "timeout_s": PROBE_TIMEOUT_S, "expect_status": [200]},
+        "impact_tolerance": {"seconds": STARTING_IMPACT_TOLERANCE_S, "label": "scaled for the demo"},
+    }
+    # JSON is YAML.
+    return json.dumps({"components": [entry_point], "services": {"view-balance": service}})
+
+
+def _run(cwd: Path, *args: str, catalog: str | None = _catalog()) -> subprocess.CompletedProcess[str]:
+    """Run `discover` in `cwd`, with `catalog` as its default `services.yaml`."""
+    if catalog is not None:
+        (cwd / "services.yaml").write_text(catalog, encoding="utf-8")
     return subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "discover", *args],
         cwd=cwd,
@@ -99,11 +116,49 @@ def test_a_bad_as_of_is_a_usage_error(tmp_path: Path, as_of: str) -> None:
 
 @pytest.mark.p0
 def test_the_committed_plan_becomes_the_estate_graph(tmp_path: Path) -> None:
-    result = _run(tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--as-of", AS_OF)
+    result = _run(
+        tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF,
+        catalog=None,
+    )
 
     assert result.returncode == 0, result.stderr
     document = json.loads((tmp_path / "state/graph.json").read_bytes())
     assert document["basis"] == "plan"
     assert len(document["components"]) == 6
     assert [(e["from"], e["to"]) for e in document["edges"]] == plans.COMMITTED_EDGES
-    assert document["dependencies"] == document["unmanaged_resources"] == []
+    assert [(d["business_service"], d["component"]) for d in document["dependencies"]] == [
+        ("make-a-payment", component)
+        for component in ("api", "card-network", "ledger-svc", "payments-svc", "postgres", "redis")
+    ] + [("view-balance", component) for component in ("api", "ledger-svc", "postgres")]
+    assert all(d["critical"] and d["noncritical_reason"] is None for d in document["dependencies"])
+    assert document["unmanaged_resources"] == []
+    assert "9 Dependencies, Concentration Risks: api, ledger-svc, postgres" in result.stdout
+
+
+@pytest.mark.p1
+def test_an_entry_point_the_plan_lacks_exits_1_and_writes_nothing(tmp_path: Path) -> None:
+    result = _run(tmp_path, "--plan", _plan_file(tmp_path), "--as-of", AS_OF, catalog=_catalog("redis"))
+
+    assert result.returncode == 1
+    assert result.stderr.startswith("services.yaml: services.view-balance.entry_point:")
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "state").exists()
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("catalog", "problem"),
+    [
+        (None, "No such file"),
+        ("services: [\n", "line"),
+        (_catalog().replace('"View balance"', '""'), "services.view-balance.name"),
+    ],
+    ids=["missing", "malformed", "invalid"],
+)
+def test_an_unusable_catalog_exits_1_and_writes_nothing(tmp_path: Path, catalog: str | None, problem: str) -> None:
+    result = _run(tmp_path, "--plan", _plan_file(tmp_path), "--as-of", AS_OF, catalog=catalog)
+
+    assert result.returncode == 1
+    assert "services.yaml" in result.stderr and problem in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "state").exists()

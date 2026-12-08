@@ -56,6 +56,15 @@ class DeclaredEdge(_Frozen):
     target: KebabId
 
 
+class BusinessService(_Frozen):
+    """What the catalog says about one Business Service, as `core.graph.build()` needs it."""
+
+    id: KebabId
+    entry_point: KebabId
+    does_not_call: frozenset[KebabId]
+    noncritical_reasons: dict[KebabId, _NonEmptyStr]
+
+
 class Snapshot(_Frozen):
     """What an adapter read from one input, in any order and possibly repeated."""
 
