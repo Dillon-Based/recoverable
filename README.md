@@ -44,8 +44,11 @@ RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_iam_live.py   # the same row
 Resource Explorer: in the console, in `us-east-1`, create an SQS queue named `recoverable-console-check`. Then search until it appears (a new index can take hours to fill), and delete the queue:
 
 ```sh
-aws resource-explorer-2 search --region us-east-1 --query-string recoverable-console-check
+aws resource-explorer-2 search --region us-east-1 --query-string 'service:sqs' \
+  --query 'Resources[].Arn' --output text
 ```
+
+Search by service: a hyphenated name is split into words, so searching for it also matches everything named `recoverable`. The index can still list resources for a while after they are deleted.
 
 After a later `make demo-down`, `terraform -chdir=infra/bootstrap plan -state="$STATE"` reports no changes.
 
