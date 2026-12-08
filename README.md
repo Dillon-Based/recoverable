@@ -8,13 +8,49 @@ Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12
 
 ## Bootstrap (manual, persistent)
 
-Choose a globally unique S3 bucket name. Bootstrap has local Terraform state: keep `infra/bootstrap/terraform.tfstate` and its backups secure and backed up outside version control. Do not delete or lose this state.
+Bootstrap holds what outlives the estate: the state bucket, two GitHub Actions roles, a budget alert and the `us-east-1` Resource Explorer index. All are tagged `recoverable:layer = bootstrap`, so `make demo-down` and the teardown check leave them alone.
+
+Choose a globally unique S3 bucket name (reuse it if the bucket already exists). Bootstrap has local Terraform state that lives only in the main checkout: keep `infra/bootstrap/terraform.tfstate` and its backups secure and backed up outside version control. Do not delete or lose this state.
+
+Create the `experiments` GitHub environment **before** applying (see [the checklist](docs/ci-secrets-checklist.md#aws-identity)): `recoverable-experiment` trusts any run in that environment, so its `main`-only deployment rule is what keeps other branches out.
+
+The account must already have the GitHub OIDC provider (`token.actions.githubusercontent.com`). Bootstrap only reads it, because other projects sign in through it.
 
 ```sh
-terraform -chdir=infra/bootstrap init
-terraform -chdir=infra/bootstrap apply -var='state_bucket_name=YOUR_UNIQUE_BUCKET'
+cd PATH_TO_CHECKOUT_TO_APPLY      # the branch under test before merge, main after
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
 export RECOVERABLE_STATE_BUCKET=YOUR_UNIQUE_BUCKET
+export TF_VAR_state_bucket_name="$RECOVERABLE_STATE_BUCKET"
+export TF_VAR_budget_email=YOU@EXAMPLE.COM        # never commit it
+STATE="$HOME/Code/recoverable/infra/bootstrap/terraform.tfstate"   # main checkout
+terraform -chdir=infra/bootstrap init
+terraform -chdir=infra/bootstrap plan -state="$STATE"
+terraform -chdir=infra/bootstrap apply -state="$STATE"
 ```
+
+Always pass `-state`: a worktree has no state of its own, so without it Terraform tries to create everything again. Read the plan first. Adding the identities to an existing bucket is 7 to add and 0 to destroy. Until the branch is merged, do not apply bootstrap from `main`, which would destroy what the branch added.
+
+The budget covers the whole account: 50 USD a month by default (`-var=budget_limit_usd=N` to change it), with email at 80% forecast and 100% actual spend.
+
+### Check the applied layer
+
+```sh
+uv run python scripts/simulate_iam.py   # IAM simulator; evidence in test-results/iam-simulation.json
+RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_iam_live.py   # the same rows as a test; needs no estate
+```
+
+Resource Explorer: in the console, in `us-east-1`, create an SQS queue named `recoverable-console-check`. Then search until it appears (a new index can take hours to fill), and delete the queue:
+
+```sh
+aws resource-explorer-2 search --region us-east-1 --query-string 'service:sqs' \
+  --query 'Resources[].Arn' --output text
+```
+
+Search by service: a hyphenated name is split into words, so searching for it also matches everything named `recoverable`. The index can still list resources for a while after they are deleted.
+
+After a later `make demo-down`, `terraform -chdir=infra/bootstrap plan -state="$STATE"` reports no changes.
 
 The bucket is versioned, encrypted, blocks public access and has Terraform `prevent_destroy`. Estate state uses `recoverable/estate.tfstate` in this bucket. Do not run bootstrap destroy as part of estate cleanup. Use a separate bucket or state key for each independently managed estate; this demo uses fixed AWS resource names and is intended for one estate per account.
 

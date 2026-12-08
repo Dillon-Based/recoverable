@@ -16,11 +16,21 @@ There is nothing to configure before the first run.
 - [ ] Branch protection on `main`: require `import contract (AD-1)`, `pytest (non-live)` and `secret scan (AD-15)`
 - [ ] Optional: Dependabot for `github-actions` to bump the pinned SHAs
 
-## Later workflows (not part of this setup)
+## AWS identity
 
 Workflows that reach AWS use short-lived OIDC credentials only (AD-12,
 epic-sample-estate R4/R11). Their inputs are role ARNs stored as repository
 **variables**, not secrets, and the bootstrap layer creates the roles:
 
-- `recoverable-check`: read-only, trusted for `pull_request`
+- `recoverable-check`: read-only, trusted for `pull_request` (no workflow uses it yet)
 - `recoverable-experiment`: trusted only for the `experiments` environment
+
+Set up once, for `aws-oidc.yml`:
+
+- [ ] Settings → Environments → New environment `experiments`. Under **Deployment branches and tags** choose **Selected branches and tags** and add only `main`. Do this before applying bootstrap: a workflow that names a missing environment creates it with no restriction
+- [ ] Apply bootstrap (see `README.md`)
+- [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_EXPERIMENT_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw experiment_role_arn`
+- [ ] After merge: Actions → `aws-oidc` → **Run workflow** on `main`. It prints the assumed `recoverable-experiment` role
+
+The ARN contains the account id. It is not a credential, but a variable is not
+masked, so it can show in this public repository's run logs.

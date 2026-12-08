@@ -10,6 +10,11 @@ terraform {
 
 provider "aws" {
   region = "us-east-1"
+  # Every taggable bootstrap resource. Never recoverable:demo: that marks what
+  # `make demo-down` removes and what an Experiment may touch.
+  default_tags {
+    tags = { "recoverable:layer" = "bootstrap" }
+  }
 }
 
 variable "state_bucket_name" {

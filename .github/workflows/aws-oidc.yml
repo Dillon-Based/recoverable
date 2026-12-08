@@ -1,0 +1,31 @@
+# Proves that CI reaches AWS only through short-lived OIDC credentials (AD-12,
+# epic-sample-estate R11): assume recoverable-experiment and print who we are.
+# Manual only. It injects nothing; PR CI (test.yml) stays credential-free.
+#
+# Needs the `experiments` environment and the repository variable
+# AWS_EXPERIMENT_ROLE_ARN (docs/ci-secrets-checklist.md).
+name: aws-oidc
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  identity:
+    name: assumed role
+    # The role trusts only this environment's subject.
+    environment: experiments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_EXPERIMENT_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Print the caller identity
+        run: aws sts get-caller-identity
