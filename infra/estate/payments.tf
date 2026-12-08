@@ -244,8 +244,16 @@ resource "aws_ecs_service" "payments_svc" {
   service_registries {
     registry_arn = aws_service_discovery_service.payments_svc.arn
   }
-  depends_on = [aws_iam_role_policy_attachment.execution]
-  tags       = { "recoverable:component" = "payments-svc" }
+  # Sidecar IAM is listed so destroy stops the tasks before revoking the
+  # permissions their sidecars need to deregister from SSM.
+  depends_on = [
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy.payments_svc_dsn,
+    aws_iam_role_policy_attachment.payments_svc_fis_sidecar,
+    aws_iam_role_policy_attachment.fis_managed_instance_core,
+    aws_iam_role_policy.fis_managed_instance_cleanup,
+  ]
+  tags = { "recoverable:component" = "payments-svc" }
 }
 
 resource "aws_ecs_task_definition" "ledger_svc" {
@@ -305,6 +313,14 @@ resource "aws_ecs_service" "ledger_svc" {
   service_registries {
     registry_arn = aws_service_discovery_service.ledger_svc.arn
   }
-  depends_on = [aws_iam_role_policy_attachment.ledger_svc_execution, aws_iam_role_policy.ledger_svc_secrets]
-  tags       = { "recoverable:component" = "ledger-svc" }
+  # Sidecar IAM is listed so destroy stops the tasks before revoking the
+  # permissions their sidecars need to deregister from SSM.
+  depends_on = [
+    aws_iam_role_policy_attachment.ledger_svc_execution,
+    aws_iam_role_policy.ledger_svc_secrets,
+    aws_iam_role_policy_attachment.ledger_svc_fis_sidecar,
+    aws_iam_role_policy_attachment.fis_managed_instance_core,
+    aws_iam_role_policy.fis_managed_instance_cleanup,
+  ]
+  tags = { "recoverable:component" = "ledger-svc" }
 }

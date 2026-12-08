@@ -229,8 +229,16 @@ resource "aws_ecs_service" "api" {
     container_name   = "api"
     container_port   = 8080
   }
-  depends_on = [aws_lb_listener.http, aws_iam_role_policy_attachment.execution]
-  tags       = { "recoverable:component" = "api" }
+  # Sidecar IAM is listed so destroy stops the tasks before revoking the
+  # permissions their sidecars need to deregister from SSM.
+  depends_on = [
+    aws_lb_listener.http,
+    aws_iam_role_policy_attachment.execution,
+    aws_iam_role_policy_attachment.api_fis_sidecar,
+    aws_iam_role_policy_attachment.fis_managed_instance_core,
+    aws_iam_role_policy.fis_managed_instance_cleanup,
+  ]
+  tags = { "recoverable:component" = "api" }
 }
 
 output "alb_url" {
