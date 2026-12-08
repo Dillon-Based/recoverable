@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from recoverable.core.model.graph import Component, DeclaredEdge, Snapshot
+from recoverable.core.model.graph import Component, DeclaredEdge, PeerComponent, Snapshot
 from recoverable.core.model.types import KebabId
 
 _COMPONENT_TAG = "recoverable:component"
@@ -22,6 +22,8 @@ _CALLER_TYPES = {"aws_ecs_task_definition", "aws_ecs_service"}
 # `aws_x.name` at the start of `aws_x.name[0].attr`.
 _RESOURCE = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 _COMPONENT_ID = TypeAdapter(KebabId)
+PEER_OUTPUT = "data_peer_components"
+_PEERS = TypeAdapter(list[PeerComponent])
 
 
 class TerraformPlanError(ValueError):
@@ -54,6 +56,7 @@ class _ConfiguredModule(BaseModel):
 
 class _PlannedValues(BaseModel):
     root_module: _PlannedModule
+    outputs: dict[str, dict[str, Any]] = {}
 
 
 class _Configuration(BaseModel):
@@ -68,7 +71,7 @@ class _Plan(BaseModel):
 
 
 def read_plan(path: Path) -> Snapshot:
-    """Components and Declared Dependencies of the plan JSON at `path`.
+    """Components, Declared Dependencies and peer addresses of the plan JSON at `path`.
 
     Raises OSError if the file cannot be read and TerraformPlanError if it cannot be used.
     """
@@ -128,7 +131,19 @@ def read_plan(path: Path) -> Snapshot:
             for component, set_tags in flags.items()
         ),
         declared_edges=tuple(edges),
+        peers=_peers(plan.planned_values.outputs),
     )
+
+
+def _peers(outputs: dict[str, dict[str, Any]]) -> tuple[PeerComponent, ...] | None:
+    """The peer table, or None when the plan lacks it: Terraform omits an unknown output's value."""
+    value = outputs.get(PEER_OUTPUT, {}).get("value")
+    if value is None:
+        return None
+    try:
+        return tuple(_PEERS.validate_python(value))
+    except ValidationError:
+        raise TerraformPlanError(f"output {PEER_OUTPUT} is not a list of {{address, component}}") from None
 
 
 def _tags(values: dict[str, Any]) -> dict[str, Any]:

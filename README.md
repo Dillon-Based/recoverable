@@ -185,7 +185,25 @@ The catalog does not list a Business Service's Dependencies. `uv run recoverable
 - `does_not_call`: Component id to a reason. Reachability never enters that Component, so what is reachable only through it is left out too. It cannot name the entry point or a Component also in `dependencies`.
 - `dependencies`: marks a reachable Component non-critical with `{critical: false, noncritical_reason: ...}`. It never adds or removes a Dependency.
 
-`discover` writes `state/graph.json` and prints the Dependency count and the Concentration Risks. It writes nothing and exits 1 if the catalog is invalid or an entry point is not in the plan.
+`discover` writes `state/graph.json` and prints the Dependency count, the Concentration Risks, the hidden couplings and the unmapped peers. It writes nothing and exits 1 if an input is unusable, the catalog is invalid or an entry point is not in the plan.
+
+### Observed Dependencies
+
+Without a trace flag the graph holds only Declared Dependencies. Add one of:
+
+- `--traces DIR` or `--traces s3://BUCKET/PREFIX`: read OTLP JSON trace exports (`*.json` under a directory; from a bucket, every object under the prefix modified since the window started, which needs AWS credentials). Also writes `state/observed.json`.
+- `--observed state/observed.json`: reuse saved observations, with no traces or estate. The file is not rewritten.
+
+Only calls whose CLIENT span starts in the 15 minutes before `--as-of` count (`--trace-window MINUTES`); the child SERVER span may start outside that window. If there are no such calls, nothing is written, so an earlier `observed.json` survives. `--traces` also needs a plan whose `data_peer_components` output is known, so a plan made from an empty state will not do.
+
+A span's caller is its `service.name`. A CLIENT span calls the service of its child SERVER span, or else the Component that `data_peer_components` gives for its `server.address` (or `net.peer.name`). An edge is `declared`, `observed` or `both`; an `observed` one is a hidden coupling. A call with an end that is not a Component is listed in `unmapped_peers`, including a service call that never reached its callee. `observed.json` ([schema](schemas/observed.schema.json)) holds Component ids; its edges to a Component the plan no longer has are dropped.
+
+The sample estate does not export traces yet. To try it on the fixtures (do not commit the `state/` files this writes):
+
+```sh
+uv run recoverable discover --plan tests/fixtures/discovery/plan.json \
+  --traces tests/fixtures/discovery/traces --as-of 2026-12-08T00:00:00Z
+```
 
 
 ### Account balances and synthetic payments

@@ -5,20 +5,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 import sys
 
-import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
-from recoverable.adapters.terraform import read_plan
-from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import business_services, validate_catalog
-from recoverable.core.graph import EntryPointNotFound, build, concentration_risks
+from recoverable.cli.discover import discover as run_discovery, valid_catalog
 from recoverable.core.model.types import UtcDatetime
 from recoverable.core.schemas import schema_files
 
 from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe
+
+_MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 
 
 def stamped(
@@ -74,44 +71,10 @@ def _rfc_3339(value: str) -> datetime:
         raise argparse.ArgumentTypeError(f"{value!r} is not a UTC RFC 3339 timestamp with Z") from None
 
 
-def _valid_catalog(path: Path) -> dict:
-    """The parsed catalog at `path`; otherwise say why on stderr and exit 1."""
-    try:
-        data = load_catalog(path)
-    except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
-        print(f"{path}: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    errors = validate_catalog(data)
-    if errors:
-        for error in errors:
-            print(f"{path}: {error}", file=sys.stderr)
-        raise SystemExit(1)
-    return data
-
-
-def _discover(plan: Path, catalog: Path, as_of: datetime | None, output: Path = Path("state/graph.json")) -> None:
-    # The run's start time (AD-5), taken before any input is read.
-    as_of = as_of or datetime.now(UTC).replace(microsecond=0)
-    services = business_services(_valid_catalog(catalog))
-    try:
-        graph = build(read_plan(plan), "plan", as_of, services)
-    except EntryPointNotFound as exc:
-        print(f"{catalog}: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    except (OSError, ValueError) as exc:
-        print(f"{plan}: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    try:
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(canonical_json_bytes(graph.model_dump(mode="json", by_alias=True)))
-    except OSError as exc:
-        print(f"{output}: {exc}", file=sys.stderr)
-        raise SystemExit(1) from None
-    print(
-        f"{output}: {len(graph.components)} Components, {len(graph.edges)} edges, "
-        f"{len(graph.dependencies)} Dependencies, "
-        f"Concentration Risks: {', '.join(concentration_risks(graph)) or 'none'}"
-    )
+def _minutes(value: str) -> int:
+    if not value.isdecimal() or not 1 <= int(value) <= _MOST_MINUTES:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number of minutes from 1 to {_MOST_MINUTES}")
+    return int(value)
 
 
 def main() -> None:
@@ -134,15 +97,24 @@ def main() -> None:
     discover.add_argument("--plan", required=True, type=Path, help="`terraform show -json` output of a plan")
     discover.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     discover.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+    observations = discover.add_mutually_exclusive_group()
+    observations.add_argument(
+        "--traces", help="OTLP JSON directory or s3://bucket/prefix; also writes state/observed.json"
+    )
+    observations.add_argument("--observed", type=Path, help="a saved observed.json, instead of traces")
+    discover.add_argument(
+        "--trace-window", type=_minutes, default=15, metavar="MINUTES",
+        help="how far before --as-of a call may start (default: 15)",
+    )
     args = parser.parse_args()
     if args.command == "discover":
-        _discover(args.plan, args.catalog, args.as_of)
+        run_discovery(args.plan, args.catalog, args.as_of, args.traces, args.observed, args.trace_window)
     if args.command == "ledger-guard":
         _ledger_guard(args.base)
     if args.command == "schemas":
         _schemas(args.check)
     if args.command == "validate":
-        _valid_catalog(args.path)
+        valid_catalog(args.path)
         print(f"{args.path}: catalog is valid")
     if args.command == "probe":
         try:

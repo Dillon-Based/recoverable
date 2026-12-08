@@ -121,6 +121,28 @@
       ],
       "title": "UnmanagedResource",
       "type": "object"
+    },
+    "UnmappedPeer": {
+      "additionalProperties": false,
+      "description": "A traced call where at least one end is not a Component.",
+      "properties": {
+        "from": {
+          "minLength": 1,
+          "title": "From",
+          "type": "string"
+        },
+        "peer": {
+          "minLength": 1,
+          "title": "Peer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "peer"
+      ],
+      "title": "UnmappedPeer",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -172,6 +194,13 @@
       },
       "title": "Unmanaged Resources",
       "type": "array"
+    },
+    "unmapped_peers": {
+      "items": {
+        "$ref": "#/$defs/UnmappedPeer"
+      },
+      "title": "Unmapped Peers",
+      "type": "array"
     }
   },
   "required": [
@@ -181,7 +210,8 @@
     "components",
     "edges",
     "dependencies",
-    "unmanaged_resources"
+    "unmanaged_resources",
+    "unmapped_peers"
   ],
   "title": "Graph",
   "type": "object"
