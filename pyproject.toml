@@ -5,7 +5,9 @@ description = "Recovery plans, resilience evidence and controls-as-code for a sa
 requires-python = ">=3.12,<3.13"
 # Runtime dependencies (pydantic, networkx, jinja2, boto3, ...) are added by
 # the epics that first need them; see architecture-recoverable.md § Stack.
-dependencies = []
+dependencies = [
+    "pyyaml>=6.0.2,<7",
+]
 
 [project.scripts]
 recoverable = "recoverable.cli.main:main"
