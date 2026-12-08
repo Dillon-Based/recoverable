@@ -6,8 +6,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 import sys
 
+import yaml
 from pydantic import TypeAdapter, ValidationError
 
+from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.cli.discover import discover as run_discovery, valid_catalog
