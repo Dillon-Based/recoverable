@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# service name == ECR repo suffix == Dockerfile SERVICE arg; Terraform output prefix uses underscores.
+SERVICES=(api payments-svc ledger-svc)
+CLUSTER=recoverable-demo
+
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
   echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2
   exit 1
@@ -17,15 +21,28 @@ terraform -chdir=infra/estate init -reconfigure \
 
 case "${1:-}" in
   up)
-    terraform -chdir=infra/estate apply -input=false -auto-approve -target=aws_ecr_repository.api
-    repository=$(terraform -chdir=infra/estate output -raw repository_url)
-    registry=${repository%%/*}
-    aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$registry"
-    docker build --platform linux/amd64 -t "$repository:latest" sample-app
-    docker push "$repository:latest"
+    targets=()
+    for service in "${SERVICES[@]}"; do
+      targets+=("-target=aws_ecr_repository.${service//-/_}")
+    done
+    terraform -chdir=infra/estate apply -input=false -auto-approve "${targets[@]}"
+    logged_in=""
+    for service in "${SERVICES[@]}"; do
+      repository=$(terraform -chdir=infra/estate output -raw "${service//-/_}_repository_url")
+      if [[ -z "$logged_in" ]]; then
+        aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "${repository%%/*}"
+        logged_in=1
+      fi
+      docker build --platform linux/amd64 --build-arg "SERVICE=$service" -t "$repository:latest" sample-app
+      docker push "$repository:latest"
+    done
     terraform -chdir=infra/estate apply -input=false -auto-approve
-    aws ecs update-service --region us-east-1 --cluster recoverable-demo --service recoverable-api --force-new-deployment >/dev/null
-    aws ecs wait services-stable --region us-east-1 --cluster recoverable-demo --services recoverable-api
+    ecs_services=()
+    for service in "${SERVICES[@]}"; do
+      ecs_services+=("recoverable-$service")
+      aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service "recoverable-$service" --force-new-deployment >/dev/null
+    done
+    aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services "${ecs_services[@]}"
     terraform -chdir=infra/estate output -raw alb_url
     echo
     ;;

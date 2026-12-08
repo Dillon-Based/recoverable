@@ -1,0 +1,4 @@
+# Runtime dependencies of the demo estate's services (not of the recoverable package).
+psycopg[binary]==3.3.9
+redis==8.2.0
+boto3==1.44.20
