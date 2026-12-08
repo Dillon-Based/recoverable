@@ -1,10 +1,15 @@
-"""Build Evidence Ledger records and parse them back. The only builder of records (AD-6)."""
+"""Build Evidence Ledger records, parse them back and compute Control Status.
+
+The only builder of records (AD-6) and the only owner of Control Status (AD-3).
+"""
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Mapping, Sequence
-from datetime import datetime
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -16,6 +21,25 @@ from recoverable.core.model import record as _record
 from recoverable.core.model.control_map import ControlMap
 
 _RECORD_ADAPTER = TypeAdapter(_record.Record)
+_EVIDENCE_WINDOW = timedelta(days=90)
+
+
+class ControlStatus(StrEnum):
+    """Whether a Control has current evidence."""
+
+    EVIDENCED = "Evidenced"
+    LAPSED = "Lapsed"
+    NO_EVIDENCE = "No Evidence"
+
+
+@dataclass(frozen=True)
+class ControlEvidence:
+    """One Control's Control Status and the records that evidence it."""
+
+    control: str
+    status: ControlStatus
+    record_ids: tuple[str, ...]
+    latest_recorded_at: datetime | None
 
 
 class _GraphSummary(BaseModel):
@@ -141,6 +165,31 @@ def parse_record(data: bytes) -> _record.Record:
 def record_schema() -> dict[str, object]:
     """The JSON Schema of one ledger file; model rules it cannot express stay in `parse_record`."""
     return {"$schema": GenerateJsonSchema.schema_dialect, **_RECORD_ADAPTER.json_schema()}
+
+
+def control_statuses(
+    records: Iterable[_record.Record], *, control_map: ControlMap, as_of: datetime
+) -> tuple[ControlEvidence, ...]:
+    """One row per allowlisted Control, sorted by id, from the records' stamped `controls`."""
+    _require_aware(as_of)
+    # Later records are left out, so the answer for one `as_of` survives ledger growth.
+    counting = [record for record in records if record.recorded_at <= as_of]
+    # The allowlists, not the links: an unlinked Control keeps its stamped evidence.
+    controls = {control for framework in control_map.frameworks for control in framework.allowlist}
+
+    rows = []
+    for control in sorted(controls):
+        evidencing = [record for record in counting if control in record.controls]
+        latest = max((record.recorded_at for record in evidencing), default=None)
+        if latest is None:
+            status = ControlStatus.NO_EVIDENCE
+        elif as_of - latest <= _EVIDENCE_WINDOW:
+            status = ControlStatus.EVIDENCED
+        else:
+            status = ControlStatus.LAPSED
+        record_ids = tuple(sorted(record.record_id for record in evidencing))
+        rows.append(ControlEvidence(control, status, record_ids, latest))
+    return tuple(rows)
 
 
 def _require_aware(as_of: datetime) -> None:
