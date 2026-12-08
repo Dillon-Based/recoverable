@@ -5,6 +5,7 @@ run it in-process with fakes; real clients are created only in `main()`.
 """
 import json
 import os
+from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -28,13 +29,20 @@ class HttpClient:
         request = Request(url, data=data, method=method, headers=dict(headers or {}))
         if data is not None:
             request.add_header("Content-Type", "application/json")
-        try:
-            with urlopen(request, timeout=self.timeout) as response:
-                return response.status, _decode(response.read())
-        except HTTPError as error:
-            return error.code, _decode(error.read())
-        except (URLError, OSError) as error:
-            raise DownstreamError(f"{method} {url}: {error}") from error
+        for attempt in range(2):
+            try:
+                with urlopen(request, timeout=self.timeout) as response:
+                    return response.status, _decode(response.read())
+            except HTTPError as error:
+                try:
+                    return error.code, _decode(error.read())
+                except (IncompleteRead, OSError) as read_error:
+                    if attempt == 1:
+                        raise DownstreamError(f"{method} {url}: {read_error}") from read_error
+            except (URLError, OSError, IncompleteRead) as error:
+                if attempt == 1:
+                    raise DownstreamError(f"{method} {url}: {error}") from error
+
 
 
 def _decode(raw):

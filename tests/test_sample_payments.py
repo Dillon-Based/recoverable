@@ -333,3 +333,107 @@ def test_live_payment_through_alb_is_read_back_from_postgres():
     assert row["payment_id"] == created["payment_id"]
     assert row["idempotency_key"] == key
     assert row["amount_cents"] == 1
+
+@pytest.mark.p1
+@pytest.mark.parametrize("failure", ["transport", "incomplete"])
+def test_http_client_retries_once_with_same_request(monkeypatch, failure):
+    from http.client import IncompleteRead
+    from urllib.error import URLError
+
+    attempts = []
+
+    class Response:
+        status = 201
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return None
+        def read(self):
+            if failure == "incomplete" and len(attempts) == 1:
+                raise IncompleteRead(b'{"ok"', 5)
+            return b'{"ok": true}'
+
+    def open_request(request, timeout):
+        attempts.append((request.data, dict(request.header_items())))
+        if failure == "transport" and len(attempts) == 1:
+            raise URLError("temporary")
+        return Response()
+
+    monkeypatch.setattr(common, "urlopen", open_request)
+    assert common.HttpClient().request("POST", "http://peer/payments", VALID,
+                                       {"Idempotency-Key": "same"}) == (201, {"ok": True})
+    assert len(attempts) == 2
+    assert attempts[0] == attempts[1]
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("failure", ["transport", "incomplete"])
+def test_http_client_bounds_transport_failures(monkeypatch, failure):
+    from http.client import IncompleteRead
+    from urllib.error import URLError
+    calls = []
+    def fail(*args, **kwargs):
+        calls.append(1)
+        if failure == "incomplete":
+            raise IncompleteRead(b"part", 5)
+        raise URLError("down")
+    monkeypatch.setattr(common, "urlopen", fail)
+    with pytest.raises(common.DownstreamError):
+        common.HttpClient().request("GET", "http://peer")
+    assert len(calls) == 2
+
+
+@pytest.mark.p1
+def test_http_client_returns_http_status_without_retry(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    calls = []
+    def respond(*args, **kwargs):
+        calls.append(1)
+        raise HTTPError("http://peer", 503, "unavailable", {}, BytesIO(b'{"error":"down"}'))
+    monkeypatch.setattr(common, "urlopen", respond)
+    assert common.HttpClient().request("GET", "http://peer") == (503, {"error": "down"})
+    assert len(calls) == 1
+
+
+@pytest.mark.p1
+def test_ambiguous_payment_retry_while_first_request_is_in_flight():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    cache, store = FakeCache(), FakeStore()
+    started, finish = Event(), Event()
+    def slow_total(account):
+        started.set()
+        assert finish.wait(5)
+        return store.daily_total(account)
+    with running(ledger_svc.make_handler(store)) as ledger_url:
+        handler = payments_svc.make_handler(cache, ledger_url, common.HttpClient(), slow_total)
+        with running(handler) as url, ThreadPoolExecutor(max_workers=1) as executor:
+            first = executor.submit(call, url + "/payments", "POST", VALID, "race")
+            assert started.wait(5)
+            assert call(url + "/payments", "POST", VALID, "race")[0] == 409
+            finish.set()
+            assert first.result(timeout=5)[0] == 201
+            assert call(url + "/payments", "POST", VALID, "race")[0] == 201
+            assert len(store.rows) == 1
+
+
+@pytest.mark.p1
+def test_http_client_retries_failed_http_error_body_read(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    calls = []
+
+    class BrokenBody(BytesIO):
+        def read(self, *args):
+            raise OSError("connection lost while reading")
+
+    def respond(*args, **kwargs):
+        calls.append(1)
+        body = BrokenBody() if len(calls) == 1 else BytesIO(b'{"error":"down"}')
+        raise HTTPError("http://peer", 503, "unavailable", {}, body)
+
+    monkeypatch.setattr(common, "urlopen", respond)
+    assert common.HttpClient().request("GET", "http://peer") == (503, {"error": "down"})
+    assert len(calls) == 2

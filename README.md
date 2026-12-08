@@ -65,3 +65,43 @@ FIS experiment templates are not part of the estate yet.
 ## Local checks
 
 `make ci-local` runs the credential-free checks; gitleaks runs locally when installed. `make test-live` is reserved for operator-run live tests. Terraform formatting and validation can be checked with `terraform fmt -check -recursive` and `terraform validate` in each initialized layer.
+
+Each application service runs two tasks. Cloud Map records have a five-second TTL.
+Taggable resources inherit `recoverable:component=_platform`; component resources
+carry their own name, and the API service has `recoverable:entry-point=true`.
+The `data_peer_components` Terraform output pairs Postgres and Redis peer
+addresses with Component names. Inter-service clients retry transport failures,
+including incomplete response reads, once with the same request identity; HTTP
+responses are not retried. A repeat request while the first payment is in flight
+can return 409; retry the same key later to retrieve the recorded result.
+
+### Operator task-loss check
+
+From the checkout under test, bring up the estate once for the session and run
+payment requests while stopping one API task. The loop records HTTP statuses;
+inspect `/tmp/recoverable-task-loss.log` for the duration and extent of any blip.
+Each request uses a distinct key. The operator runs the stop command.
+
+```sh
+cd /Users/dillonheffernan/.codex/worktrees/accd/recoverable
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
+make demo-up
+API=$(terraform -chdir=infra/estate output -raw api_url)
+RUN_ID=$(date +%s)
+(for i in $(seq 1 60); do
+  printf '%s ' "$(date -u +%FT%TZ)"
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/payments" \
+    -H "Idempotency-Key: task-loss-$RUN_ID-$i" \
+    -d '{"from_account":"task-loss-a","to_account":"task-loss-b","amount_cents":1}'
+  sleep 1
+done) > /tmp/recoverable-task-loss.log &
+TASK=$(aws ecs list-tasks --region us-east-1 --cluster recoverable-demo --service-name recoverable-api --query 'taskArns[0]' --output text)
+aws ecs stop-task --region us-east-1 --cluster recoverable-demo --task "$TASK" --reason 'operator task-loss check'
+wait
+cat /tmp/recoverable-task-loss.log
+make test-live
+# At the end of the shared working session:
+make demo-down
+```

@@ -129,3 +129,23 @@ sensitivity masks, state `sensitive_attributes` paths, and `random_password`
 results, and reports JSON pointers without secret values. It also checks the
 existing credential patterns and account IDs in text. Arbitrary unmarked secrets
 cannot be reliably identified; fixture producers must inspect their inputs.
+
+### Reproducing the estate plan fixture
+
+`tests/fixtures/estate/empty-plan.json` comes from an empty-state Terraform
+plan using mock providers, so no AWS estate or credentials are needed. Terraform
+1.7 or newer is required for provider mocks; initialize the pinned providers first.
+The mock provider leaves inherited `tags_all` and deployed addresses unknown.
+Tests check explicit planned tags alongside provider defaults and endpoint
+expressions. Source hashes bind the fixture to its Terraform inputs; regenerate
+it after changes to those inputs. The fixture includes the provider schema's
+list of taggable resource types rather than the full schema.
+
+```sh
+terraform -chdir=infra/estate init -backend=false
+terraform -chdir=infra/estate test -json -verbose > /tmp/recoverable-plan-test.json
+uv run python scripts/scrub-estate-plan.py /tmp/recoverable-plan-test.json tests/fixtures/estate/empty-plan.json
+uv run pytest tests/test_estate_terraform.py tests/test_repo_guards.py tests/test_fixture_scrubber.py
+```
+
+Inspect the input and run the fixture guard before committing regenerated data.
