@@ -1,5 +1,6 @@
 """Command-line entry point."""
 import argparse
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.core.catalog import validate_catalog
 from recoverable.core.schemas import schema_files
 
-from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe
+from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe, run_catalog_probes
 
 
 def stamped(
@@ -72,6 +73,9 @@ def main() -> None:
         action="store_true",
         help="POST a 1 cent synthetic payment instead of a GET",
     )
+    probe.add_argument("--catalog", action="store_true", help="run catalog probes against the target origin")
+    probe.add_argument("--catalog-path", type=Path, default=Path("services.yaml"), help="catalog path")
+    probe.add_argument("--duration", type=float, help="catalog run duration in seconds")
     validate = commands.add_parser("validate", help="validate a Business Service catalog")
     validate.add_argument("path", nargs="?", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     guard = commands.add_parser("ledger-guard", help="check before pushing that ledger and SLI files were only added")
@@ -96,6 +100,21 @@ def main() -> None:
             raise SystemExit(1)
         print(f"{args.path}: catalog is valid")
     if args.command == "probe":
+        if args.catalog:
+            if args.payment:
+                parser.error("--payment cannot be combined with --catalog")
+            try:
+                catalog = load_catalog(args.catalog_path)
+                run_catalog_probes(args.target, catalog, duration=args.duration, retain=False,
+                                   report=lambda service, observation: print(json.dumps({"service": service, **observation}), flush=True))
+            except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
+                print(f"{args.catalog_path}: {exc}", file=sys.stderr)
+                raise SystemExit(1) from None
+            except KeyboardInterrupt:
+                pass
+            return
+        if args.duration is not None or args.catalog_path != Path("services.yaml"):
+            parser.error("--duration and --catalog-path require --catalog")
         try:
             run_probe(
                 args.target,
