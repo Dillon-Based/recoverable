@@ -193,3 +193,12 @@ def test_fis_spike_blackholes_only_redis_egress_on_demo_tagged_payments_tasks(re
     assert parameters["port"] == "6379"
     assert parameters["trafficType"] == "egress"
     assert re.findall(r'action_id\s*=\s*"([^"]+)"', template) == ["aws:ecs:task-network-blackhole-port"]
+
+
+def test_api_ledger_wiring(repo_root: Path) -> None:
+    estate = repo_root / "infra/estate"
+    api = _blocks((estate / "main.tf").read_text())["aws_ecs_task_definition.api"]
+    ledger_sg = _blocks((estate / "payments.tf").read_text())["aws_security_group.ledger_svc"]
+    assert re.search(r'name\s*=\s*"LEDGER_URL"\s*,\s*value\s*=\s*local\.ledger_svc_url', api)
+    assert "aws_security_group.api.id" in ledger_sg
+    assert "aws_security_group.payments_svc.id" in ledger_sg

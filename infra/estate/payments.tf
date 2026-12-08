@@ -88,7 +88,7 @@ resource "aws_security_group" "ledger_svc" {
     from_port       = local.service_port
     to_port         = local.service_port
     protocol        = "tcp"
-    security_groups = [aws_security_group.payments_svc.id]
+    security_groups = [aws_security_group.payments_svc.id, aws_security_group.api.id]
   }
   egress {
     from_port   = 0

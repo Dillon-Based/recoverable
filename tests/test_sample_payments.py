@@ -84,6 +84,15 @@ class FakeStore:
         self._check()
         return self.rows.get(payment_id)
 
+    def get_by_key(self, key):
+        self._check()
+        return next((r for r in self.rows.values() if r["idempotency_key"] == key), None)
+
+    def balance(self, account):
+        self._check()
+        return sum((int(r["to_account"] == account) - int(r["from_account"] == account)) * r["amount_cents"]
+                   for r in self.rows.values() if account.startswith("synthetic-") or not r.get("synthetic", False))
+
     def daily_total(self, account: str) -> int:
         """The hidden direct read payments-svc makes against the same table."""
         if self.down:
@@ -99,13 +108,15 @@ class Estate:
 
 
 def call(url: str, method: str = "GET", body: object = None, key: str | None = None,
-         raw: bytes | None = None) -> tuple[int, dict]:
+         raw: bytes | None = None, synthetic: str | None = None) -> tuple[int, dict]:
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     request = Request(url, data=data, method=method)
     if data is not None:
         request.add_header("Content-Type", "application/json")
     if key is not None:
         request.add_header("Idempotency-Key", key)
+    if synthetic is not None:
+        request.add_header("x-recoverable-synthetic", synthetic)
     try:
         with urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read())
@@ -125,7 +136,7 @@ def estate():
         ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
         payments_url = stack.enter_context(running(payments_svc.make_handler(
             cache, ledger_url, common.HttpClient(timeout=5), store.daily_total)))
-        api_url = stack.enter_context(running(api.make_handler(payments_url, common.HttpClient(timeout=5))))
+        api_url = stack.enter_context(running(api.make_handler(payments_url, common.HttpClient(timeout=5), ledger_url)))
         yield Estate(api_url, cache, store)
 
 
@@ -437,3 +448,64 @@ def test_http_client_retries_failed_http_error_body_read(monkeypatch):
     monkeypatch.setattr(common, "urlopen", respond)
     assert common.HttpClient().request("GET", "http://peer") == (503, {"error": "down"})
     assert len(calls) == 2
+
+
+def test_balance_synthetic_and_legacy_replay(estate):
+    assert pay(estate)[0] == 201
+    assert pay(estate, {"from_account": "acct-b", "to_account": "acct-a", "amount_cents": 250}, "back")[0] == 201
+    assert pay(estate, {"from_account": "acct-a", "to_account": "acct-a", "amount_cents": 50}, "self")[0] == 201
+    assert call(estate.url + "/balance?account=acct-a") == (200, {"account": "acct-a", "balance_cents": -1000})
+    assert call(estate.url + "/balance?account=unknown")[1]["balance_cents"] == 0
+    synth = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 10}
+    status, row = pay(estate, synth, "synth", synthetic="true")
+    assert status == 201 and row["synthetic"] is True
+    assert pay(estate, synth, "synth", synthetic="true") == (status, row)
+    assert pay(estate, synth, "invalid")[0] == 400
+    assert pay(estate, {**synth, "to_account": "acct-a"}, "mixed", synthetic="true")[0] == 400
+    assert call(estate.url + "/balance?account=acct-a")[1]["balance_cents"] == -1000
+    legacy = estate.store.insert({**synth, "idempotency_key": "legacy"})
+    assert pay(estate, synth, "legacy") == (201, legacy)
+    estate.cache.values.clear()
+    assert pay(estate, synth, "legacy") == (201, legacy)
+    estate.store.down = True
+    assert call(estate.url + "/balance?account=acct-a")[0] == 503
+
+
+def test_old_ledger_does_not_accept_synthetic_payment():
+    class OldLedger(common.JsonHandler):
+        def do_POST(self):
+            if self.path == "/payments":
+                self.send_json(201, {})
+            else:
+                self.not_found()
+    cache, store = FakeCache(), FakeStore()
+    with running(OldLedger) as url, running(payments_svc.make_handler(cache, url, common.HttpClient(), store.daily_total)) as payments_url:
+        body = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 1}
+        assert call(payments_url + "/payments", "POST", body, "key", synthetic="true")[0] == 502
+
+
+@pytest.mark.live
+def test_live_balance_and_synthetic_isolation():
+    url = _deployed_api_url()
+    suffix = str(uuid.uuid4())
+    account = "live-" + suffix
+    body = {"from_account": account, "to_account": "live-peer-" + suffix, "amount_cents": 7}
+    assert call(url + "/payments", "POST", body, suffix)[0] == 201
+    assert call(url + "/balance?account=" + account)[1]["balance_cents"] == -7
+    synthetic = {"from_account": "synthetic-a-" + suffix, "to_account": "synthetic-b-" + suffix, "amount_cents": 1}
+    status, row = call(url + "/payments", "POST", synthetic, "synthetic-" + suffix, synthetic="true")
+    assert status == 201 and row["synthetic"]
+    assert call(url + "/balance?account=" + account)[1]["balance_cents"] == -7
+
+
+def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE payments (from_account TEXT, to_account TEXT, amount_cents INTEGER, synthetic BOOLEAN)")
+    db.executemany("INSERT INTO payments VALUES (?, ?, ?, ?)", [
+        ("ordinary", "other", 12, False), ("other", "ordinary", 5, False),
+        ("synthetic-a", "ordinary", 100, True), ("ordinary", "synthetic-b", 200, True),
+    ])
+    sql = ledger_svc.BALANCE.replace("%s", "?")
+    assert db.execute(sql, ("ordinary", "ordinary", False)).fetchone()[0] == -7
+    assert db.execute(sql, ("synthetic-a", "synthetic-a", True)).fetchone()[0] == -100

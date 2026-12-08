@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import uuid
+from urllib.parse import parse_qs, urlsplit
 
 from common import JsonHandler, payment_id_from_path, serve
 
@@ -14,18 +15,19 @@ CREATE TABLE IF NOT EXISTS payments (
     from_account    text NOT NULL,
     to_account      text NOT NULL,
     amount_cents    bigint NOT NULL CHECK (amount_cents > 0),
-    created_at      timestamptz NOT NULL DEFAULT now()
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    synthetic       boolean NOT NULL DEFAULT false
 )
 """
 
-COLUMNS = "payment_id, idempotency_key, from_account, to_account, amount_cents, created_at"
+COLUMNS = "payment_id, idempotency_key, from_account, to_account, amount_cents, created_at, synthetic"
 
 # Idempotent on idempotency_key: a retried insert returns the original row,
 # so no second row exists even if the cache in front lost its claim.
 INSERT = f"""
 WITH inserted AS (
-    INSERT INTO payments (payment_id, idempotency_key, from_account, to_account, amount_cents)
-    VALUES (%s, %s, %s, %s, %s)
+    INSERT INTO payments (payment_id, idempotency_key, from_account, to_account, amount_cents, synthetic)
+    VALUES (%s, %s, %s, %s, %s, %s)
     ON CONFLICT (idempotency_key) DO NOTHING
     RETURNING {COLUMNS}
 )
@@ -34,6 +36,10 @@ UNION ALL
 SELECT {COLUMNS} FROM payments WHERE idempotency_key = %s
 LIMIT 1
 """
+
+BALANCE = """SELECT COALESCE(SUM(CASE WHEN to_account = %s THEN amount_cents ELSE 0 END
+          - CASE WHEN from_account = %s THEN amount_cents ELSE 0 END), 0)
+          FROM payments WHERE (%s OR NOT synthetic)"""
 
 SELECT_ONE = f"SELECT {COLUMNS} FROM payments WHERE payment_id = %s"
 SELECT_BY_KEY = f"SELECT {COLUMNS} FROM payments WHERE idempotency_key = %s"
@@ -44,7 +50,7 @@ class StoreError(Exception):
 
 
 def _row(values):
-    payment_id, key, from_account, to_account, amount, created_at = values
+    payment_id, key, from_account, to_account, amount, created_at, synthetic = values
     return {
         "payment_id": str(payment_id),
         "idempotency_key": key,
@@ -52,6 +58,7 @@ def _row(values):
         "to_account": to_account,
         "amount_cents": int(amount),
         "created_at": created_at.isoformat(),
+        "synthetic": synthetic,
     }
 
 
@@ -70,13 +77,21 @@ class PostgresStore:
             raise StoreError(str(error)) from error
 
     def create_table(self):
-        self._run(CREATE_TABLE)
+        import psycopg
+
+        try:
+            with psycopg.connect(self.dsn, connect_timeout=5) as conn:
+                conn.execute("SELECT pg_advisory_xact_lock(7265636, 1)")
+                conn.execute(CREATE_TABLE)
+                conn.execute("ALTER TABLE payments ADD COLUMN IF NOT EXISTS synthetic boolean NOT NULL DEFAULT false")
+        except psycopg.Error as error:
+            raise StoreError(str(error)) from error
 
     def insert(self, payment):
         new_id = uuid.uuid4()
         values = self._run(INSERT, (
             new_id, payment["idempotency_key"], payment["from_account"],
-            payment["to_account"], payment["amount_cents"], payment["idempotency_key"],
+            payment["to_account"], payment["amount_cents"], payment.get("synthetic", False), payment["idempotency_key"],
         ))
         if values is None:
             # A concurrent insert of the same key committed after our snapshot.
@@ -84,6 +99,13 @@ class PostgresStore:
         if values is None:
             raise StoreError("insert returned no row")
         return _row(values)
+
+    def get_by_key(self, key):
+        values = self._run(SELECT_BY_KEY, (key,))
+        return None if values is None else _row(values)
+
+    def balance(self, account):
+        return int(self._run(BALANCE, (account, account, account.startswith("synthetic-")))[0])
 
     def get(self, payment_id):
         values = self._run(SELECT_ONE, (uuid.UUID(payment_id),))
@@ -106,6 +128,29 @@ def make_handler(store):
             if self.path == "/health":
                 self.send_health()
                 return
+            parsed = urlsplit(self.path)
+            if parsed.path == "/balance":
+                query = parse_qs(parsed.query, keep_blank_values=True)
+                accounts = query.get("account", ["synthetic-balance"])
+                if len(accounts) != 1 or not accounts[0]:
+                    self.send_json(400, {"error": "account must be non-empty"})
+                    return
+                try:
+                    balance = store.balance(accounts[0])
+                except StoreError:
+                    self.send_json(503, {"error": "postgres unavailable"})
+                    return
+                self.send_json(200, {"account": accounts[0], "balance_cents": balance})
+                return
+            if parsed.path == "/payments-by-key":
+                key = parse_qs(parsed.query).get("key", [""])[0]
+                try:
+                    row = store.get_by_key(key)
+                except StoreError:
+                    self.send_json(503, {"error": "postgres unavailable"})
+                    return
+                self.send_json(200, row) if row else self.not_found()
+                return
             payment_id = payment_id_from_path(self.path)
             try:
                 payment_id = str(uuid.UUID(payment_id or ""))
@@ -123,13 +168,22 @@ def make_handler(store):
                 self.send_json(200, row)
 
         def do_POST(self):
-            if self.path != "/payments":
+            if self.path not in ("/payments", "/synthetic-payments"):
                 self.not_found()
                 return
             body = self.read_json()
             if not _valid(body):
                 self.send_json(400, {"error": "invalid payment"})
                 return
+            synthetic = self.path == "/synthetic-payments"
+            if synthetic and (self.headers.get("x-recoverable-synthetic") != "true" or
+                              not all(body[f].startswith("synthetic-") for f in ("from_account", "to_account"))):
+                self.send_json(400, {"error": "invalid synthetic payment"})
+                return
+            if not synthetic and any(body[f].startswith("synthetic-") for f in ("from_account", "to_account")):
+                self.send_json(400, {"error": "synthetic marker required"})
+                return
+            body["synthetic"] = synthetic
             try:
                 row = store.insert(body)
             except StoreError:
