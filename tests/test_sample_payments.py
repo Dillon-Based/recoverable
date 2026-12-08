@@ -1,0 +1,335 @@
+"""The payment path api -> payments-svc -> ledger-svc, run in-process over real
+HTTP with fakes for redis and postgres (I/O & edge-case matrix of story 2)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import uuid
+from contextlib import ExitStack
+from dataclasses import dataclass, field
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import pytest
+
+from tests.conftest import FIXED_AS_OF
+from tests.support.sample_app import REPO_ROOT, closed_port_url, load, running
+
+common = load("common")
+api = load("api")
+payments_svc = load("payments_svc")
+ledger_svc = load("ledger_svc")
+
+UNKNOWN_ID = "00000000-0000-4000-8000-000000000000"
+VALID = {"from_account": "acct-a", "to_account": "acct-b", "amount_cents": 1250}
+
+
+class FakeCache:
+    """Dict-backed stand-in for RedisCache; `down` makes every call fail."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+        self.down = False
+
+    def _check(self) -> None:
+        if self.down:
+            raise payments_svc.CacheError("connection refused")
+
+    def claim(self, key: str) -> bool:
+        self._check()
+        if key in self.values:
+            return False
+        self.values[key] = payments_svc.PENDING
+        return True
+
+    def get(self, key: str) -> str | None:
+        self._check()
+        return self.values.get(key)
+
+    def store(self, key: str, value: str) -> None:
+        self._check()
+        self.values[key] = value
+
+    def release(self, key: str) -> None:
+        self._check()
+        self.values.pop(key, None)
+
+
+class FakeStore:
+    """In-memory stand-in for ledger-svc's PostgresStore, idempotent on the key."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, dict] = {}
+        self.down = False
+        self.next_id = 1
+
+    def _check(self) -> None:
+        if self.down:
+            raise ledger_svc.StoreError("could not connect")
+
+    def insert(self, payment: dict) -> dict:
+        self._check()
+        for row in self.rows.values():
+            if row["idempotency_key"] == payment["idempotency_key"]:
+                return row
+        row = {**payment, "payment_id": f"00000000-0000-4000-8000-{self.next_id:012d}",
+               "created_at": FIXED_AS_OF.isoformat()}
+        self.next_id += 1
+        self.rows[row["payment_id"]] = row
+        return row
+
+    def get(self, payment_id: str) -> dict | None:
+        self._check()
+        return self.rows.get(payment_id)
+
+    def daily_total(self, account: str) -> int:
+        """The hidden direct read payments-svc makes against the same table."""
+        if self.down:
+            raise payments_svc.LimitError("could not connect")
+        return sum(r["amount_cents"] for r in self.rows.values() if r["from_account"] == account)
+
+
+@dataclass
+class Estate:
+    url: str
+    cache: FakeCache = field(default_factory=FakeCache)
+    store: FakeStore = field(default_factory=FakeStore)
+
+
+def call(url: str, method: str = "GET", body: object = None, key: str | None = None,
+         raw: bytes | None = None) -> tuple[int, dict]:
+    data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
+    request = Request(url, data=data, method=method)
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    if key is not None:
+        request.add_header("Idempotency-Key", key)
+    try:
+        with urlopen(request, timeout=10) as response:
+            return response.status, json.loads(response.read())
+    except HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def pay(estate: Estate, body: object = VALID, key: str | None = "key-1", **kwargs) -> tuple[int, dict]:
+    return call(estate.url + "/payments", "POST", body, key, **kwargs)
+
+
+@pytest.fixture
+def estate():
+    """api -> payments-svc -> ledger-svc wired over localhost HTTP."""
+    cache, store = FakeCache(), FakeStore()
+    with ExitStack() as stack:
+        ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
+        payments_url = stack.enter_context(running(payments_svc.make_handler(
+            cache, ledger_url, common.HttpClient(timeout=5), store.daily_total)))
+        api_url = stack.enter_context(running(api.make_handler(payments_url, common.HttpClient(timeout=5))))
+        yield Estate(api_url, cache, store)
+
+
+# --- New payment / repeat key / lookup --------------------------------------
+
+
+@pytest.mark.p1
+def test_new_payment_returns_201_with_id_and_records_one_row(estate):
+    status, body = pay(estate)
+
+    assert status == 201
+    assert body["payment_id"] in estate.store.rows
+    assert len(estate.store.rows) == 1
+    assert body["amount_cents"] == 1250
+
+
+@pytest.mark.p1
+def test_repeat_key_returns_same_body_without_second_row(estate):
+    first = pay(estate)
+    second = pay(estate)
+
+    assert second == first
+    assert len(estate.store.rows) == 1
+
+
+@pytest.mark.p1
+def test_distinct_keys_record_distinct_rows(estate):
+    pay(estate, key="key-1")
+    pay(estate, key="key-2")
+
+    assert len(estate.store.rows) == 2
+
+
+@pytest.mark.p1
+def test_lookup_reads_the_row_back_from_ledger(estate):
+    _, created = pay(estate)
+
+    status, body = call(f"{estate.url}/payments/{created['payment_id']}")
+
+    assert status == 200
+    assert body == estate.store.rows[created["payment_id"]]
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("payment_id", [UNKNOWN_ID, "not-a-uuid"])
+def test_lookup_of_unknown_id_is_404(estate, payment_id):
+    status, _ = call(f"{estate.url}/payments/{payment_id}")
+
+    assert status == 404
+
+
+# --- Invalid body ------------------------------------------------------------
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    "body, key",
+    [
+        ({k: v for k, v in VALID.items() if k != "from_account"}, "k"),
+        ({k: v for k, v in VALID.items() if k != "to_account"}, "k"),
+        ({k: v for k, v in VALID.items() if k != "amount_cents"}, "k"),
+        ({**VALID, "amount_cents": 0}, "k"),
+        ({**VALID, "amount_cents": -5}, "k"),
+        ({**VALID, "amount_cents": 12.5}, "k"),
+        ({**VALID, "amount_cents": "1250"}, "k"),
+        ({**VALID, "amount_cents": True}, "k"),
+        ({**VALID, "from_account": ""}, "k"),
+        (["not", "an", "object"], "k"),
+        (VALID, None),
+        (VALID, ""),
+    ],
+    ids=["no-from", "no-to", "no-amount", "zero", "negative", "float", "string",
+         "bool", "empty-from", "array", "no-key", "empty-key"],
+)
+def test_invalid_request_is_400_and_records_nothing(estate, body, key):
+    status, _ = pay(estate, body, key)
+
+    assert status == 400
+    assert estate.store.rows == {}
+    assert estate.cache.values == {}
+
+
+@pytest.mark.p1
+def test_malformed_json_is_400(estate):
+    status, _ = pay(estate, raw=b"{not json")
+
+    assert status == 400
+    assert estate.store.rows == {}
+
+
+# --- Dependencies down ---------------------------------------------------------
+
+
+@pytest.mark.p1
+def test_redis_down_is_503_and_records_nothing(estate):
+    estate.cache.down = True
+
+    status, _ = pay(estate)
+
+    assert status == 503
+    assert estate.store.rows == {}
+
+
+@pytest.mark.p1
+def test_postgres_down_is_503_and_releases_the_key(estate):
+    estate.store.down = True
+    status, _ = pay(estate)
+    assert status == 503
+    assert estate.cache.values == {}
+
+    estate.store.down = False
+    status, _ = pay(estate)
+    assert status == 201
+
+
+@pytest.mark.p1
+def test_postgres_down_on_lookup_is_503(estate):
+    estate.store.down = True
+
+    status, _ = call(f"{estate.url}/payments/{UNKNOWN_ID}")
+
+    assert status == 503
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_ledger_unreachable_is_503_with_no_silent_success(method):
+    cache, store = FakeCache(), FakeStore()
+    payments = payments_svc.make_handler(cache, closed_port_url(), common.HttpClient(timeout=2), store.daily_total)
+    with running(payments) as payments_url, \
+            running(api.make_handler(payments_url, common.HttpClient(timeout=5))) as api_url:
+        if method == "POST":
+            status, _ = pay(Estate(api_url))
+        else:
+            status, _ = call(f"{api_url}/payments/{UNKNOWN_ID}")
+
+    assert status == 503
+    assert cache.values == {}
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_payments_svc_unreachable_is_502(method):
+    with running(api.make_handler(closed_port_url(), common.HttpClient(timeout=2))) as api_url:
+        if method == "POST":
+            status, _ = pay(Estate(api_url))
+        else:
+            status, _ = call(f"{api_url}/payments/{UNKNOWN_ID}")
+
+    assert status == 502
+
+
+@pytest.mark.p1
+def test_pending_key_is_409_not_a_second_payment(estate):
+    estate.cache.values["idempotency:key-1"] = payments_svc.PENDING
+
+    status, _ = pay(estate)
+
+    assert status == 409
+    assert estate.store.rows == {}
+
+
+# --- Hidden coupling: the daily-limit read --------------------------------------
+
+
+@pytest.mark.p1
+def test_daily_limit_read_from_postgres_rejects_with_422(estate):
+    status, _ = pay(estate, {**VALID, "amount_cents": payments_svc.DAILY_LIMIT_CENTS}, key="big")
+    assert status == 201
+
+    status, _ = pay(estate, {**VALID, "amount_cents": 1}, key="over")
+
+    assert status == 422
+    assert len(estate.store.rows) == 1
+    assert "idempotency:over" not in estate.cache.values
+
+
+# --- Live: the deployed estate --------------------------------------------------
+
+
+def _deployed_api_url() -> str:
+    url = os.environ.get("RECOVERABLE_API_URL")
+    if url:
+        return url.rstrip("/")
+    return subprocess.run(
+        ["terraform", f"-chdir={REPO_ROOT / 'infra' / 'estate'}", "output", "-raw", "api_url"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+@pytest.mark.live
+@pytest.mark.p1
+def test_live_payment_through_alb_is_read_back_from_postgres():
+    url = _deployed_api_url()
+    key = f"live-{uuid.uuid4()}"
+    body = {"from_account": "live-probe-a", "to_account": "live-probe-b", "amount_cents": 1}
+
+    status, created = call(url + "/payments", "POST", body, key)
+    assert status == 201, created
+    assert call(url + "/payments", "POST", body, key) == (201, created)
+
+    status, row = call(f"{url}/payments/{created['payment_id']}")
+
+    assert status == 200
+    assert row["payment_id"] == created["payment_id"]
+    assert row["idempotency_key"] == key
+    assert row["amount_cents"] == 1

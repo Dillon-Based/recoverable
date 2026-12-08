@@ -1,29 +1,24 @@
-import importlib.util
-from pathlib import Path
-from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import pytest
 
+from tests.support.sample_app import closed_port_url, load, running
 
-def test_health_endpoint():
-    path = Path(__file__).resolve().parents[1] / "sample-app" / "server.py"
-    spec = importlib.util.spec_from_file_location("sample_server", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    server = module.ThreadingHTTPServer(("127.0.0.1", 0), module.Handler)
-    thread = Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        url = f"http://127.0.0.1:{server.server_port}"
+
+@pytest.mark.p1
+@pytest.mark.parametrize("module", ["api", "payments_svc", "ledger_svc"])
+def test_health_endpoint(module):
+    if module == "api":
+        handler = load("api").make_handler(closed_port_url(), load("common").HttpClient())
+    elif module == "payments_svc":
+        handler = load("payments_svc").make_handler(None, closed_port_url(), None, None)
+    else:
+        handler = load("ledger_svc").make_handler(None)
+    with running(handler) as url:
         with urlopen(url + "/health") as response:
             assert response.status == 200
             assert response.read() == b'{"status":"ok"}\n'
         with pytest.raises(HTTPError) as error:
             urlopen(url + "/missing")
         assert error.value.code == 404
-    finally:
-        server.shutdown()
-        thread.join()
-        server.server_close()

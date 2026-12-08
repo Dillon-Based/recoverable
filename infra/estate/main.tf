@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
   backend "s3" {}
 }
@@ -151,6 +155,16 @@ resource "aws_iam_role_policy_attachment" "execution" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+resource "aws_iam_role" "api_task" {
+  name_prefix        = "recoverable-api-task-"
+  assume_role_policy = data.aws_iam_policy_document.task_assume.json
+}
+
+resource "aws_iam_role_policy_attachment" "api_fis_sidecar" {
+  role       = aws_iam_role.api_task.name
+  policy_arn = aws_iam_policy.fis_sidecar.arn
+}
+
 resource "aws_ecs_cluster" "demo" {
   name = "recoverable-demo"
 }
@@ -160,22 +174,38 @@ resource "aws_ecs_task_definition" "api" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "256"
-  memory                   = "512"
+  memory                   = "1024"
   execution_role_arn       = aws_iam_role.execution.arn
-  container_definitions = jsonencode([{
-    name         = "api"
-    image        = "${aws_ecr_repository.api.repository_url}:latest"
-    essential    = true
-    portMappings = [{ containerPort = 8080, protocol = "tcp" }]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        awslogs-group         = aws_cloudwatch_log_group.api.name
-        awslogs-region        = "us-east-1"
-        awslogs-stream-prefix = "api"
+  task_role_arn            = aws_iam_role.api_task.arn
+  enable_fault_injection   = true
+  pid_mode                 = "task"
+  container_definitions = jsonencode([
+    {
+      name         = "api"
+      image        = "${aws_ecr_repository.api.repository_url}:latest"
+      essential    = true
+      portMappings = [{ containerPort = 8080, protocol = "tcp" }]
+      environment  = [{ name = "PAYMENTS_URL", value = local.payments_svc_url }]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.api.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "api"
+        }
       }
-    }
-  }])
+    },
+    merge(local.fis_sidecar, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.api.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "ssm-agent"
+        }
+      }
+    }),
+  ])
   tags = { "recoverable:component" = "api" }
 }
 
@@ -207,6 +237,18 @@ output "alb_url" {
   value = "http://${aws_lb.demo.dns_name}/health"
 }
 
-output "repository_url" {
+output "api_url" {
+  value = "http://${aws_lb.demo.dns_name}"
+}
+
+output "api_repository_url" {
   value = aws_ecr_repository.api.repository_url
+}
+
+output "payments_svc_repository_url" {
+  value = aws_ecr_repository.payments_svc.repository_url
+}
+
+output "ledger_svc_repository_url" {
+  value = aws_ecr_repository.ledger_svc.repository_url
 }
