@@ -52,6 +52,7 @@ tests/
   support/            pure helpers the fixtures wrap: ids.py, repo_guards.py
   fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
+    ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
   core/ adapters/ cli/   add these as the matching src/recoverable/ packages gain code
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
   test_support.py     reference examples: fixtures, parametrize, builder overrides
