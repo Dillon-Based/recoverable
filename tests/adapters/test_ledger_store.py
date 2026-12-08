@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records, mint_ulid, write_record
 from recoverable.core.evidence import build_discovery_record
 from recoverable.core.model.record import DiscoveryRecord, ExperimentRecord
+from tests import builders
 
 pytestmark = pytest.mark.p0
 
@@ -30,16 +30,13 @@ def ledger_root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def build(repo_root, as_of, new_id):
-    graph_json = (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
-    control_map = load_control_map(repo_root / "controls")
-
+def build(graph_json, repo_map, as_of, new_id):
     def _build(**overrides):
         arguments = {
             "record_id": new_id(),
             "run_id": new_id(),
             "as_of": as_of,
-            "control_map": control_map,
+            "control_map": repo_map,
         }
         return build_discovery_record(graph_json, **(arguments | overrides))
 
@@ -47,7 +44,7 @@ def build(repo_root, as_of, new_id):
 
 
 def test_record_lands_as_one_canonical_file_and_loads_back(
-    build, ledger_root, tmp_path, repo_root
+    build, ledger_root, tmp_path, graph_json, repo_map
 ):
     record = build()
 
@@ -56,21 +53,14 @@ def test_record_lands_as_one_canonical_file_and_loads_back(
     name = f"20261207T120000Z-discovery-{record.record_id}.jsonl"
     assert path == ledger_root / "2026" / name
     assert [p for p in tmp_path.rglob("*") if p.is_file()] == [path]
-    graph_json = (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
     expected = {
         "schema_version": 1,
         "record_id": record.record_id,
         "kind": "discovery",
         "recorded_at": "2026-12-07T12:00:00Z",
         "run_id": record.run_id,
-        "controls": [
-            "nist-csf-2.0:ID.AM",
-            "pra-fca:PRA-OR-2.1",
-            "pra-fca:PRA-OR-4.1",
-            "pra-fca:SYSC-15A.2.1",
-            "pra-fca:SYSC-15A.4.1",
-        ],
-        "control_map_version": load_control_map(repo_root / "controls").version,
+        "controls": list(builders.REPO_DISCOVERY_CONTROLS),
+        "control_map_version": repo_map.version,
         "body": {
             "basis": "state",
             "as_of": "2026-12-07T11:30:00Z",

@@ -83,7 +83,7 @@ It rejects symlinks and any other non-hidden file there.
 | Every ledger file is a valid record | `tests/test_ledger_envelope.py` |
 | Schemas match the models | `recoverable schemas --check` |
 | No secrets | gitleaks |
-| Core coverage ≥ 80% | **Proposed, not enforced yet.** `coverage.xml` is uploaded; add `fail_under` in `pyproject.toml` once `recoverable.core` has code |
+| Core coverage ≥ 80% | **Proposed, not enforced yet.** `coverage.xml` is uploaded; add `fail_under` in `pyproject.toml` when the gate is ratified |
 
 No step that runs tests uses `continue-on-error`, and there are no automatic
 retries: the core is deterministic by design (AD-1), so a flaky test is a bug
@@ -99,7 +99,7 @@ the test design's NFR table, so they upload on success too, not only on failure.
 
 | Pattern | Why not |
 | --- | --- |
-| Sharding matrix | The whole suite runs in about a second; `pytest -n auto` parallelises inside one job. Revisit if the job passes 10 minutes |
+| Sharding matrix | The whole suite runs in seconds; `pytest -n auto` parallelises inside one job. Revisit if the job passes 10 minutes |
 | Burn-in loop | Backend-only suite with no browser or device surface. The dashboard's Playwright smoke test (Tier 2) is where burn-in would apply |
 | Changed-files selection | The test design runs every non-live test on every PR (target < 10 min) |
 | Live tests | Need the deployed estate and operator credentials; run `make test-live` after `make demo` |
@@ -147,7 +147,6 @@ make ci-local      # same commands, same order; gitleaks runs if installed (brew
 | `Schema drift` step fails | Run `uv run recoverable schemas` and commit `schemas/` |
 | `uv sync --locked` fails | `uv.lock` is stale: run `uv lock` and commit it |
 | Reconcile fails | A test errored during collection, or a selector changed; compare the two counts it prints |
-| Coverage "No data to report" | Expected until `src/recoverable` has code that tests import |
 | gitleaks flags a fixture | Scrub it (`000000000000` for account ids); never allowlist a real value |
 
 ## Badge

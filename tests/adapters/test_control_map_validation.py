@@ -17,13 +17,6 @@ from tests import builders
 
 pytestmark = pytest.mark.p1
 
-DISCOVERY_CONTROLS = (
-    "nist-csf-2.0:ID.AM",
-    "pra-fca:PRA-OR-2.1",
-    "pra-fca:PRA-OR-4.1",
-    "pra-fca:SYSC-15A.2.1",
-    "pra-fca:SYSC-15A.4.1",
-)
 EXPERIMENT_CONTROLS = (
     "dora:Art.24",
     "dora:Art.25",
@@ -40,10 +33,8 @@ def directory(repo_root: Path, tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def build(repo_root, as_of, new_id):
+def build(graph_json, as_of, new_id):
     """A Discovery Record and an Experiment Record against `redis`, from one map."""
-    graph_json = (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
-
     def _build(control_map: ControlMap):
         common = {"as_of": as_of, "control_map": control_map}
         discovery = build_discovery_record(
@@ -59,19 +50,8 @@ def build(repo_root, as_of, new_id):
             started_at=as_of - timedelta(minutes=5),
             ended_at=as_of - timedelta(minutes=1),
             aborted=False,
-            results=[
-                {
-                    "business_service": "make-a-payment",
-                    "component": "redis",
-                    "disruption_duration_s": 12.5,
-                    "impact_tolerance_s": builders.STARTING_IMPACT_TOLERANCE_S,
-                    "aborted": False,
-                    "passed": True,
-                }
-            ],
-            probe_timelines={
-                "make-a-payment": [{"offset_s": 0.0, "ok": False, "status": None}]
-            },
+            results=[builders.result()],
+            probe_timelines={"make-a-payment": builders.probe_timeline("F")},
             **common,
         )
         return discovery, experiment
@@ -95,10 +75,8 @@ def _assert_refused(directory: Path, file: str, named: str) -> None:
     assert str(directory / file) in str(raised.value)
 
 
-def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_root):
-    control_map = load_control_map(repo_root / "controls")
-
-    for framework in control_map.frameworks:
+def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_map):
+    for framework in repo_map.frameworks:
         prefix = f"{framework.framework_id}:"
         for control in (*framework.allowlist, *(link.control for link in framework.links)):
             assert control.startswith(prefix) and control.removeprefix(prefix).strip()
@@ -107,10 +85,8 @@ def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_root
             assert link.rationale.strip() and link.citation.strip()
 
 
-def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_root):
-    control_map = load_control_map(repo_root / "controls")
-
-    links = [link for framework in control_map.frameworks for link in framework.links]
+def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_map):
+    links = [link for framework in repo_map.frameworks for link in framework.links]
     assert len(links) == 11
     for link in links:
         assert link.verified_against.source.strip()
@@ -142,10 +118,10 @@ def test_link_with_an_incomplete_verified_against_is_refused(directory, field, r
     _assert_refused(directory, "dora.yaml", f"links.0.verified_against.{field}")
 
 
-def test_records_built_from_the_repo_map_carry_its_controls(repo_root, build):
-    discovery, experiment = build(load_control_map(repo_root / "controls"))
+def test_records_built_from_the_repo_map_carry_its_controls(repo_map, build):
+    discovery, experiment = build(repo_map)
 
-    assert discovery.controls == DISCOVERY_CONTROLS
+    assert discovery.controls == builders.REPO_DISCOVERY_CONTROLS
     assert experiment.controls == EXPERIMENT_CONTROLS
 
 

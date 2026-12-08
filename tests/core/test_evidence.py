@@ -4,30 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from recoverable.core.evidence import build_discovery_record, parse_record
 from recoverable.core.model.control_map import ControlLink, ControlMap, Framework
+from tests import builders
 
 pytestmark = pytest.mark.p0
 
 
-@pytest.fixture
-def graph_json(repo_root: Path) -> bytes:
-    return (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
-
-
 def _link(control: str, record_kind: str = "discovery") -> ControlLink:
-    return ControlLink(
-        record_kind=record_kind,
-        control=control,
-        rationale="why",
-        citation="where",
-        verified_against={"source": "where", "date": date(2026, 12, 8)},
-    )
+    return ControlLink(**builders.control_link(control, record_kind))
 
 
 @pytest.fixture

@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
-from pathlib import Path
+from datetime import timedelta
 from types import MappingProxyType
 
 import pytest
 
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records, write_record
 from recoverable.core.evidence import build_discovery_record, build_experiment_record
 from recoverable.core.model.control_map import ControlLink, ControlMap, Framework
@@ -23,32 +21,11 @@ THIRD_PARTY = (*TESTING, "dora:Art.28", *RECOVERY)
 OTHER = (*TESTING, *RECOVERY)
 
 
-def _result(business_service: str, component: str = "redis", **overrides) -> dict:
-    return {
-        "business_service": business_service,
-        "component": component,
-        "disruption_duration_s": 12.5,
-        "impact_tolerance_s": builders.STARTING_IMPACT_TOLERANCE_S,
-        "aborted": False,
-        "passed": True,
-    } | overrides
-
-
-TIMELINE = [{"offset_s": 0.0, "ok": False, "status": None}]
+TIMELINE = builders.probe_timeline("F")
 
 
 @pytest.fixture
-def graph_json(repo_root: Path) -> bytes:
-    return (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
-
-
-@pytest.fixture
-def control_map(repo_root: Path) -> ControlMap:
-    return load_control_map(repo_root / "controls")
-
-
-@pytest.fixture
-def build(graph_json, control_map, as_of, new_id):
+def build(graph_json, repo_map, as_of, new_id):
     def _build(graph: bytes = graph_json, **overrides):
         arguments = {
             "target_component": "redis",
@@ -57,12 +34,12 @@ def build(graph_json, control_map, as_of, new_id):
             "started_at": as_of - timedelta(minutes=5),
             "ended_at": as_of - timedelta(minutes=1),
             "aborted": False,
-            "results": [_result("make-a-payment")],
+            "results": [builders.result("make-a-payment")],
             "probe_timelines": {"make-a-payment": TIMELINE},
             "record_id": new_id(),
             "run_id": new_id(),
             "as_of": as_of,
-            "control_map": control_map,
+            "control_map": repo_map,
         }
         return build_experiment_record(graph, **(arguments | overrides))
 
@@ -72,40 +49,29 @@ def build(graph_json, control_map, as_of, new_id):
 @pytest.mark.parametrize(
     ("target", "controls"), [("card-network", THIRD_PARTY), ("redis", OTHER)]
 )
-def test_record_is_stamped_and_loads_back_equal(build, control_map, tmp_path, target, controls):
-    record = build(target_component=target, results=[_result("make-a-payment", target)])
+def test_record_is_stamped_and_loads_back_equal(build, repo_map, tmp_path, target, controls):
+    record = build(target_component=target, results=[builders.result("make-a-payment", target)])
 
     write_record(tmp_path / "ledger", record)
 
     assert load_records(tmp_path / "ledger") == [record]
     assert record.controls == controls
-    assert record.control_map_version == control_map.version
+    assert record.control_map_version == repo_map.version
 
 
-def test_discovery_record_gains_no_experiment_controls(graph_json, control_map, as_of, new_id):
+def test_discovery_record_gains_no_experiment_controls(graph_json, repo_map, as_of, new_id):
     record = build_discovery_record(
-        graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=control_map
+        graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=repo_map
     )
 
-    assert record.controls == (
-        "nist-csf-2.0:ID.AM",
-        "pra-fca:PRA-OR-2.1",
-        "pra-fca:PRA-OR-4.1",
-        "pra-fca:SYSC-15A.2.1",
-        "pra-fca:SYSC-15A.4.1",
-    )
+    assert record.controls == builders.REPO_DISCOVERY_CONTROLS
 
 
 @pytest.mark.parametrize(("target", "control"), [("card-network", "fw:T"), ("redis", "fw:F")])
 def test_condition_selects_links_by_the_target(build, target, control):
     links = tuple(
         ControlLink(
-            record_kind="experiment",
-            control=name,
-            rationale="why",
-            citation="where",
-            verified_against={"source": "where", "date": date(2026, 12, 8)},
-            when={"third_party_target": value},
+            **builders.control_link(name, "experiment", when={"third_party_target": value})
         )
         for name, value in (("fw:T", True), ("fw:F", False))
     )
@@ -119,9 +85,9 @@ def test_condition_selects_links_by_the_target(build, target, control):
 
 def test_results_are_ordered_by_business_service_then_component(build):
     results = [
-        _result("view-balance", "api"),
-        _result("make-a-payment", "redis"),
-        _result("make-a-payment", "api"),
+        builders.result("view-balance", "api"),
+        builders.result("make-a-payment", "redis"),
+        builders.result("make-a-payment", "api"),
     ]
     timelines = {"view-balance": TIMELINE, "make-a-payment": TIMELINE}
 
@@ -136,7 +102,7 @@ def test_results_are_ordered_by_business_service_then_component(build):
 
 def test_any_mapping_is_accepted(build):
     record = build(
-        results=(MappingProxyType(_result("make-a-payment")),),
+        results=(MappingProxyType(builders.result("make-a-payment")),),
         probe_timelines=MappingProxyType(
             {"make-a-payment": (MappingProxyType(TIMELINE[0]),)}
         ),
@@ -181,7 +147,7 @@ def test_graph_that_is_not_json_is_refused(build):
         ({"results": None}, "results"),
         ({"results": [None]}, "results"),
         ({"results": [{}]}, "business_service"),
-        ({"results": [_result("make-a-payment", aborted=True)]}, "passed"),
+        ({"results": [builders.result("make-a-payment", aborted=True)]}, "passed"),
         ({"probe_timelines": {}}, "probe_timelines"),
         ({"probe_timelines": {"make-a-payment": []}}, "probe_timelines"),
         ({"probe_timelines": {"make-a-payment": None}}, "probe_timelines"),

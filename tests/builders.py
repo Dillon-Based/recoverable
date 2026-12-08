@@ -1,10 +1,10 @@
 """Test-data builders with defaults and explicit overrides.
 
-Each builder returns a plain dict shaped like the `services.yaml` / `graph.json`
-records in architecture-recoverable.md (AD-2, AD-4). When `recoverable.core.model`
-lands (epic-sample-estate / epic-discovery), switch each builder to return the
-Pydantic model and keep the signature, so tests keep reading
-`business_service(impact_tolerance_s=30)` and nothing else changes.
+Each builder returns a plain dict, so a test can change or break any field
+before a model sees it. The `services.yaml` / `graph.json` shapes (AD-2, AD-4)
+have no Pydantic model yet; when one lands in `recoverable.core.model`
+(epic-discovery), switch its builder to return it and keep the signature, so tests
+keep reading `business_service(impact_tolerance_s=30)` and nothing else changes.
 
 Values are named domain literals, not random data: the core is deterministic
 (AD-1), and isolation comes from `tmp_path`, not from unique values.
@@ -12,6 +12,7 @@ Values are named domain literals, not random data: the core is deterministic
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 # Component ids are kebab-case slugs (AD-3). `config-svc` arrives only with the
@@ -21,6 +22,24 @@ BUSINESS_SERVICES = ("make-a-payment", "view-balance")
 
 STARTING_IMPACT_TOLERANCE_S = 180.0  # epic-sample-estate decision, 2026-12-07
 PROBE_TIMEOUT_S = 1.0  # B-3 resolution
+
+# The folders under tests/fixtures/ledgers.
+FIXTURE_LEDGER_CASES = (
+    "records-30-days-old",
+    "records-120-days-old",
+    "framework-without-records",
+    "one-failed-result",
+    "two-failed-results",
+)
+
+# What the Control Map in `controls/` stamps on a Discovery Record.
+REPO_DISCOVERY_CONTROLS = (
+    "nist-csf-2.0:ID.AM",
+    "pra-fca:PRA-OR-2.1",
+    "pra-fca:PRA-OR-4.1",
+    "pra-fca:SYSC-15A.2.1",
+    "pra-fca:SYSC-15A.4.1",
+)
 
 
 def probe(**overrides: Any) -> dict[str, Any]:
@@ -58,6 +77,33 @@ def dependency(
         "critical": critical,
         "noncritical_reason": noncritical_reason,
     }
+
+
+def control_link(control: str, record_kind: str = "discovery", **overrides: Any) -> dict[str, Any]:
+    """The fields of one Control Map link."""
+    record: dict[str, Any] = {
+        "record_kind": record_kind,
+        "control": control,
+        "rationale": "why",
+        "citation": "where",
+        "verified_against": {"source": "where", "date": date(2026, 12, 8)},
+    }
+    return record | overrides
+
+
+def result(
+    business_service: str = "make-a-payment", component: str = "redis", **overrides: Any
+) -> dict[str, Any]:
+    """One passed Result of an Experiment."""
+    record: dict[str, Any] = {
+        "business_service": business_service,
+        "component": component,
+        "disruption_duration_s": 12.5,
+        "impact_tolerance_s": STARTING_IMPACT_TOLERANCE_S,
+        "aborted": False,
+        "passed": True,
+    }
+    return record | overrides
 
 
 def probe_timeline(pattern: str, *, step_s: float = 1.0) -> list[dict[str, Any]]:

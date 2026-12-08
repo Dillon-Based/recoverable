@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 from recoverable.core import evidence
+from recoverable.core.canonical import canonical_json_bytes
 
 # File name to schema. A new published schema is one more entry here.
 _SCHEMAS: dict[str, Callable[[], dict[str, object]]] = {
@@ -15,9 +15,4 @@ _SCHEMAS: dict[str, Callable[[], dict[str, object]]] = {
 
 def schema_files() -> dict[str, bytes]:
     """Each schema file's name and its canonical bytes."""
-    return {name: canonical_schema_bytes(build()) for name, build in _SCHEMAS.items()}
-
-
-def canonical_schema_bytes(schema: dict[str, object]) -> bytes:
-    """Canonical JSON (AD-5): sorted keys, 2-space indent, trailing newline."""
-    return f"{json.dumps(schema, sort_keys=True, indent=2)}\n".encode()
+    return {name: canonical_json_bytes(build()) for name, build in _SCHEMAS.items()}

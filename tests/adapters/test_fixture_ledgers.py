@@ -8,19 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records, write_record
+from tests import builders
 
 pytestmark = pytest.mark.p1
-
-CASES = (
-    "records-30-days-old",
-    "records-120-days-old",
-    "framework-without-records",
-    "one-failed-result",
-    "two-failed-results",
-)
-
 
 @pytest.fixture
 def ledgers(repo_root: Path) -> Path:
@@ -32,14 +23,14 @@ def _files(root: Path) -> dict[str, bytes]:
 
 
 def _all_records(ledgers: Path):
-    return [record for case in CASES for record in load_records(ledgers / case)]
+    return [record for case in builders.FIXTURE_LEDGER_CASES for record in load_records(ledgers / case)]
 
 
 def test_the_case_folders_are_exactly_the_named_ones(ledgers):
-    assert sorted(path.name for path in ledgers.iterdir() if path.is_dir()) == sorted(CASES)
+    assert sorted(path.name for path in ledgers.iterdir() if path.is_dir()) == sorted(builders.FIXTURE_LEDGER_CASES)
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", builders.FIXTURE_LEDGER_CASES)
 def test_every_file_loads_and_is_written_back_unchanged(ledgers, tmp_path, case):
     records = load_records(ledgers / case)
 
@@ -82,17 +73,16 @@ def test_record_ids_and_run_ids_are_unique_across_cases(ledgers):
         assert len(ids) == len(set(ids))
 
 
-def test_every_stamped_control_is_allowlisted(ledgers, repo_root):
-    control_map = load_control_map(repo_root / "controls")
-    allowed = {control for framework in control_map.frameworks for control in framework.allowlist}
+def test_every_stamped_control_is_allowlisted(ledgers, repo_map):
+    allowed = {control for framework in repo_map.frameworks for control in framework.allowlist}
 
     stamped = {control for record in _all_records(ledgers) for control in record.controls}
 
     assert stamped <= allowed
 
 
-def test_every_result_is_a_dependency_in_the_fixture_graph(ledgers, repo_root):
-    graph = json.loads((repo_root / "tests/fixtures/graph/graph.json").read_bytes())
+def test_every_result_is_a_dependency_in_the_fixture_graph(ledgers, graph_json):
+    graph = json.loads(graph_json)
     dependencies = {(d["business_service"], d["component"]) for d in graph["dependencies"]}
 
     results = {

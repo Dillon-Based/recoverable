@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from recoverable.adapters.control_map import load_control_map
+from tests.support.git_repo import git
 
 pytestmark = pytest.mark.p1
 
@@ -37,17 +36,9 @@ def test_version_is_the_git_tree_id_of_the_files_read(directory, repo_root, tmp_
     shutil.copy(repo_root / "controls/nist-csf-2.0.yaml", directory)
     (directory / "Z.yaml").write_text(VALID, encoding="utf-8")
     (directory / "a.yaml").write_text(VALID.replace("fw", "other"), encoding="utf-8")
-    environment = os.environ | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-
-    def git(*args: str) -> str:
-        return subprocess.run(
-            ["git", "-C", str(tmp_path), *args],
-            check=True, capture_output=True, text=True, env=environment,
-        ).stdout.strip()
-
-    git("init", "--quiet")
-    git("add", "controls")
-    expected = git("write-tree", "--prefix=controls/")
+    git(tmp_path, "init", "--quiet")
+    git(tmp_path, "add", "controls")
+    expected = git(tmp_path, "write-tree", "--prefix=controls/")
     (directory / ".hidden").write_text("skipped", encoding="utf-8")
 
     assert load_control_map(directory).version == expected

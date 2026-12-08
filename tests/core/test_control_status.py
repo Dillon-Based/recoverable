@@ -2,45 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
 from recoverable.core.evidence import ControlStatus, build_discovery_record, control_statuses
 from recoverable.core.model.control_map import ControlLink, ControlMap, Framework
+from tests import builders
 
 pytestmark = pytest.mark.p1
 
-CASES = (
-    "records-30-days-old",
-    "records-120-days-old",
-    "framework-without-records",
-    "one-failed-result",
-    "two-failed-results",
-)
-
-
 def _map(*controls: str) -> ControlMap:
-    links = tuple(
-        ControlLink(
-            record_kind="discovery",
-            control=control,
-            rationale="why",
-            citation="where",
-            verified_against={"source": "where", "date": date(2026, 12, 8)},
-        )
-        for control in controls
-    )
+    links = tuple(ControlLink(**builders.control_link(control)) for control in controls)
     framework = Framework(framework_id="fw", allowlist=controls, links=links)
     return ControlMap(version="a" * 40, frameworks=(framework,))
-
-
-@pytest.fixture
-def repo_map(repo_root: Path) -> ControlMap:
-    return load_control_map(repo_root / "controls")
 
 
 @pytest.fixture
@@ -49,9 +26,7 @@ def ledger(repo_root: Path):
 
 
 @pytest.fixture
-def record_aged(repo_root: Path, as_of, new_id):
-    graph_json = (repo_root / "tests/fixtures/graph/graph.json").read_bytes()
-
+def record_aged(graph_json, as_of, new_id):
     def _record(age: timedelta, control: str = "fw:A"):
         return build_discovery_record(
             graph_json,
@@ -114,7 +89,7 @@ def test_framework_without_records_has_no_evidence(ledger, repo_map, as_of):
     }
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", builders.FIXTURE_LEDGER_CASES)
 def test_one_row_per_allowlisted_control_sorted_by_id(ledger, repo_map, as_of, case):
     rows = control_statuses(ledger(case), control_map=repo_map, as_of=as_of)
 
@@ -124,7 +99,7 @@ def test_one_row_per_allowlisted_control_sorted_by_id(ledger, repo_map, as_of, c
 
 def test_record_order_does_not_change_the_result(ledger, repo_map, as_of):
     # Merged, so that some Controls have several evidencing records to reorder.
-    records = [record for case in CASES for record in ledger(case)]
+    records = [record for case in builders.FIXTURE_LEDGER_CASES for record in ledger(case)]
 
     first = control_statuses(records, control_map=repo_map, as_of=as_of)
     second = control_statuses(reversed(records), control_map=repo_map, as_of=as_of)

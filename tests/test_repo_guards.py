@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -117,15 +116,10 @@ def test_guard_refuses_to_pass_on_a_shallow_clone(
 ) -> None:
     commit_file("README.md", "one")
     origin = commit_file("README.md", "two")
-    shallow = tmp_path / "shallow"
-    subprocess.run(
-        ["git", "clone", "--quiet", "--depth", "1", f"file://{origin}", str(shallow)],
-        check=True,
-        capture_output=True,
-    )
+    git(tmp_path, "clone", "--quiet", "--depth", "1", f"file://{origin}", "shallow")
 
     with pytest.raises(ShallowHistoryError, match="fetch-depth: 0"):
-        history_violations(shallow)
+        history_violations(tmp_path / "shallow")
 
 
 # --- P1-024: fixtures are scrubbed ----------------------------------------

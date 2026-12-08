@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
+
+from recoverable.core.canonical import canonical_json_bytes
 
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
 
 
 def canonical_bytes(record: Record) -> bytes:
-    """Canonical JSON (AD-5): sorted keys, 2-space indent, trailing newline."""
-    text = json.dumps(record.model_dump(mode="json"), sort_keys=True, indent=2)
-    return f"{text}\n".encode()
+    """The record's file content, as canonical JSON."""
+    return canonical_json_bytes(record.model_dump(mode="json"))
 
 
 def relative_path(record: Record) -> PurePosixPath:

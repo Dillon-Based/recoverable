@@ -63,7 +63,7 @@ branch = true
 show_missing = true
 skip_empty = true
 # Proposed gate (test-design-qa.md exit criteria): recoverable.core >= 80%.
-# Enforce with `fail_under` once core has code; not ratified in the sources yet.
+# Not ratified in the sources yet, so there is no `fail_under`.
 
 # ---------------------------------------------------------------------------
 # import-linter — AD-1: recoverable.core is pure.

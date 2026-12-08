@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, TypeAdapter
 from pydantic.json_schema import GenerateJsonSchema
 
 # Private alias: a public name here would let other modules reach the record types
@@ -42,12 +42,17 @@ class ControlEvidence:
     latest_recorded_at: datetime | None
 
 
-class _GraphSummary(BaseModel):
-    """The parts of `graph.json` a Discovery Record needs; other fields are ignored."""
+class _Graph(BaseModel):
+    """What every read of `graph.json` checks."""
 
     model_config = ConfigDict(strict=True)
 
-    schema_version: int = Field(ge=1, le=1)  # Literal[1] would accept `true`
+    schema_version: _record.VersionOne
+
+
+class _GraphSummary(_Graph):
+    """The parts of `graph.json` a Discovery Record needs; other fields are ignored."""
+
     basis: Literal["state", "plan"]
     as_of: _record.UtcDatetime
     components: list[object]
@@ -61,12 +66,9 @@ class _GraphComponent(BaseModel):
     third_party: bool
 
 
-class _GraphComponents(BaseModel):
+class _GraphComponents(_Graph):
     """The parts of `graph.json` an Experiment Record needs; other fields are ignored."""
 
-    model_config = ConfigDict(strict=True)
-
-    schema_version: int = Field(ge=1, le=1)
     components: list[_GraphComponent]
 
 
@@ -80,10 +82,7 @@ def build_discovery_record(
 ) -> _record.DiscoveryRecord:
     """Build a stamped Discovery Record; raise ValueError naming any bad field."""
     _require_aware(as_of)
-    try:
-        graph = _GraphSummary.model_validate_json(graph_json)
-    except ValueError as error:
-        raise ValueError(f"graph.json: {error}") from error
+    graph = _parse_graph(_GraphSummary, graph_json)
 
     return _record.DiscoveryRecord(
         schema_version=1,
@@ -121,10 +120,7 @@ def build_experiment_record(
 ) -> _record.ExperimentRecord:
     """Build a stamped Experiment Record; raise ValueError naming any bad field."""
     _require_aware(as_of)
-    try:
-        graph = _GraphComponents.model_validate_json(graph_json)
-    except ValueError as error:
-        raise ValueError(f"graph.json: {error}") from error
+    graph = _parse_graph(_GraphComponents, graph_json)
     # Read from the graph, not the caller, so third-party Controls cannot be left off.
     targets = [c.third_party for c in graph.components if c.id == target_component]
     if not targets:
@@ -190,6 +186,13 @@ def control_statuses(
         record_ids = tuple(sorted(record.record_id for record in evidencing))
         rows.append(ControlEvidence(control, status, record_ids, latest))
     return tuple(rows)
+
+
+def _parse_graph[G: _Graph](model: type[G], graph_json: bytes) -> G:
+    try:
+        return model.model_validate_json(graph_json)
+    except ValueError as error:
+        raise ValueError(f"graph.json: {error}") from error
 
 
 def _require_aware(as_of: datetime) -> None:

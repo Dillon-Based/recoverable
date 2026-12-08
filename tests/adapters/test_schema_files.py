@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters.schema_files import schema_drift, write_schemas
-from recoverable.core.schemas import canonical_schema_bytes, schema_files
+from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.schemas import schema_files
 
 pytestmark = pytest.mark.p0
 
@@ -20,8 +21,8 @@ def test_committed_schemas_match_the_models(repo_root: Path) -> None:
 def test_schema_bytes_are_canonical_json() -> None:
     data = schema_files()["record.schema.json"]
 
-    assert data == canonical_schema_bytes(json.loads(data))
-    assert canonical_schema_bytes({"b": 1, "a": [2]}) == b'{\n  "a": [\n    2\n  ],\n  "b": 1\n}\n'
+    assert data == canonical_json_bytes(json.loads(data))
+    assert canonical_json_bytes({"b": 1, "a": [2]}) == b'{\n  "a": [\n    2\n  ],\n  "b": 1\n}\n'
 
 
 def test_every_missing_or_differing_file_in_the_set_is_named(tmp_path: Path) -> None:
