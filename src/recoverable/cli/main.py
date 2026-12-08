@@ -6,11 +6,16 @@ from pathlib import Path
 import sys
 
 import yaml
+from pydantic import TypeAdapter, ValidationError
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
+from recoverable.adapters.terraform import read_plan
+from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import validate_catalog
+from recoverable.core.graph import build
+from recoverable.core.model.types import UtcDatetime
 from recoverable.core.schemas import schema_files
 
 from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe
@@ -62,6 +67,30 @@ def _schemas(check: bool, directory: Path = Path("schemas")) -> None:
     print(f"{directory}: schemas match the models")
 
 
+def _rfc_3339(value: str) -> datetime:
+    try:
+        return TypeAdapter(UtcDatetime).validate_python(value)
+    except ValidationError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a UTC RFC 3339 timestamp with Z") from None
+
+
+def _discover(plan: Path, as_of: datetime | None, output: Path = Path("state/graph.json")) -> None:
+    # The run's start time (AD-5), taken before any input is read.
+    as_of = as_of or datetime.now(UTC).replace(microsecond=0)
+    try:
+        graph = build(read_plan(plan), "plan", as_of)
+    except (OSError, ValueError) as exc:
+        print(f"{plan}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    try:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(canonical_json_bytes(graph.model_dump(mode="json", by_alias=True)))
+    except OSError as exc:
+        print(f"{output}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    print(f"{output}: {len(graph.components)} Components, {len(graph.edges)} edges")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="recoverable")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -78,7 +107,12 @@ def main() -> None:
     guard.add_argument("--base", required=True, help="the commit the push goes on top of, for example origin/main")
     schemas = commands.add_parser("schemas", help="generate the JSON Schemas into schemas/")
     schemas.add_argument("--check", action="store_true", help="fail if a committed schema is missing or differs")
+    discover = commands.add_parser("discover", help="write state/graph.json from a Terraform plan")
+    discover.add_argument("--plan", required=True, type=Path, help="`terraform show -json` output of a plan")
+    discover.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     args = parser.parse_args()
+    if args.command == "discover":
+        _discover(args.plan, args.as_of)
     if args.command == "ledger-guard":
         _ledger_guard(args.base)
     if args.command == "schemas":

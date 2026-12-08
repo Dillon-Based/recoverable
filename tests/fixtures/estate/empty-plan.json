@@ -84,75 +84,9 @@
   "relevant_attributes": [
     {
       "attribute": [
-        "name"
+        "account_id"
       ],
-      "resource": "aws_db_subnet_group.postgres"
-    },
-    {
-      "attribute": [
-        "repository_url"
-      ],
-      "resource": "aws_ecr_repository.api"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_policy.fis_sidecar"
-    },
-    {
-      "attribute": [
-        "json"
-      ],
-      "resource": "data.aws_iam_policy_document.ledger_svc_secrets"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.ledger_svc_execution"
-    },
-    {
-      "attribute": [
-        "repository_url"
-      ],
-      "resource": "aws_ecr_repository.payments_svc"
-    },
-    {
-      "attribute": [
-        "json"
-      ],
-      "resource": "data.aws_iam_policy_document.payments_svc_dsn"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_vpc.demo"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ecs_task_definition.ledger_svc"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_elasticache_subnet_group.redis"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_cloudwatch_log_group.ledger_svc"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.fis_managed_instance"
+      "resource": "data.aws_caller_identity.current"
     },
     {
       "attribute": [
@@ -164,13 +98,25 @@
       "attribute": [
         "arn"
       ],
-      "resource": "aws_iam_role.api_task"
+      "resource": "aws_iam_role.fis_experiment"
     },
     {
       "attribute": [
         "id"
       ],
-      "resource": "aws_iam_role.fis_experiment"
+      "resource": "aws_fis_experiment_template.redis_blackhole_spike"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_internet_gateway.demo"
     },
     {
       "attribute": [
@@ -180,75 +126,13 @@
     },
     {
       "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.payments_svc_task"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.fis_experiment"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.api"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_ecs_cluster.demo"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_lb.demo"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.postgres"
-    },
-    {
-      "attribute": [
-        "repository_url"
-      ],
-      "resource": "aws_ecr_repository.ledger_svc"
-    },
-    {
-      "attribute": [
-        "account_id"
-      ],
-      "resource": "data.aws_caller_identity.current"
-    },
-    {
-      "attribute": [
         "arn"
       ],
       "resource": "aws_ecs_task_definition.payments_svc"
     },
     {
-      "attribute": [
-        "username"
-      ],
-      "resource": "aws_db_instance.postgres"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.api_task"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_internet_gateway.demo"
+      "attribute": [],
+      "resource": "aws_subnet.public"
     },
     {
       "attribute": [
@@ -260,9 +144,33 @@
     },
     {
       "attribute": [
-        "port"
+        "arn"
       ],
-      "resource": "aws_elasticache_cluster.redis"
+      "resource": "aws_ecs_task_definition.api"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.payments_svc_task"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_db_subnet_group.postgres"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.alb"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_cloudwatch_log_group.api"
     },
     {
       "attribute": [
@@ -272,31 +180,21 @@
     },
     {
       "attribute": [
+        "address"
+      ],
+      "resource": "aws_db_instance.postgres"
+    },
+    {
+      "attribute": [
         "name"
       ],
-      "resource": "aws_service_discovery_service.ledger_svc"
+      "resource": "aws_iam_role.payments_svc_task"
     },
     {
       "attribute": [
-        "id"
+        "name"
       ],
-      "resource": "aws_iam_role.fis_managed_instance"
-    },
-    {
-      "attribute": [
-        "cidr_block"
-      ],
-      "resource": "aws_vpc.demo"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.redis"
-    },
-    {
-      "attribute": [],
-      "resource": "aws_subnet.private"
+      "resource": "aws_iam_role.ledger_svc_task"
     },
     {
       "attribute": [
@@ -312,27 +210,9 @@
     },
     {
       "attribute": [
-        "name"
+        "repository_url"
       ],
-      "resource": "aws_service_discovery_service.payments_svc"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.fis_managed_instance"
-    },
-    {
-      "attribute": [
-        "address"
-      ],
-      "resource": "aws_db_instance.postgres"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_fis_experiment_template.redis_blackhole_spike"
+      "resource": "aws_ecr_repository.payments_svc"
     },
     {
       "attribute": [
@@ -342,39 +222,21 @@
     },
     {
       "attribute": [
-        "port"
+        "name"
+      ],
+      "resource": "aws_iam_role.fis_managed_instance"
+    },
+    {
+      "attribute": [
+        "username"
       ],
       "resource": "aws_db_instance.postgres"
     },
     {
       "attribute": [
-        "name"
+        "id"
       ],
-      "resource": "aws_cloudwatch_log_group.payments_svc"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.payments_svc_task"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ssm_parameter.database_url"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_cloudwatch_log_group.api"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.execution"
+      "resource": "aws_ecs_cluster.demo"
     },
     {
       "attribute": [
@@ -384,21 +246,21 @@
     },
     {
       "attribute": [
-        "arn"
+        "repository_url"
       ],
-      "resource": "aws_iam_role.ledger_svc_execution"
+      "resource": "aws_ecr_repository.api"
     },
     {
       "attribute": [
-        "dns_name"
+        "name"
       ],
-      "resource": "aws_lb.demo"
+      "resource": "aws_ecs_cluster.demo"
     },
     {
       "attribute": [
-        "arn"
+        "port"
       ],
-      "resource": "aws_iam_role.execution"
+      "resource": "aws_db_instance.postgres"
     },
     {
       "attribute": [
@@ -410,37 +272,79 @@
       "attribute": [
         "name"
       ],
-      "resource": "aws_ecs_cluster.demo"
+      "resource": "aws_cloudwatch_log_group.ledger_svc"
     },
     {
       "attribute": [
-        "arn"
+        "port"
       ],
-      "resource": "aws_lb_target_group.api"
-    },
-    {
-      "attribute": [
-        "result"
-      ],
-      "resource": "random_password.postgres"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ecs_task_definition.api"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.ledger_svc_execution"
+      "resource": "aws_elasticache_cluster.redis"
     },
     {
       "attribute": [
         "id"
       ],
-      "resource": "aws_security_group.alb"
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_lb.demo"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.payments_svc"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ecs_task_definition.ledger_svc"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_policy.fis_sidecar"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_service_discovery_service.payments_svc"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.payments_svc_dsn"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.api_task"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.fis_experiment"
+    },
+    {
+      "attribute": [
+        "dns_name"
+      ],
+      "resource": "aws_lb.demo"
     },
     {
       "attribute": [
@@ -452,7 +356,101 @@
       "attribute": [
         "name"
       ],
-      "resource": "aws_iam_role.ledger_svc_task"
+      "resource": "aws_cloudwatch_log_group.payments_svc"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_elasticache_subnet_group.redis"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_lb_target_group.api"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.fis_managed_instance"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.execution"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.redis"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.ledger_svc_secrets"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ssm_parameter.database_url"
+    },
+    {
+      "attribute": [
+        "repository_url"
+      ],
+      "resource": "aws_ecr_repository.ledger_svc"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.execution"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.fis_managed_instance"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.api_task"
+    },
+    {
+      "attribute": [],
+      "resource": "aws_subnet.private"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_service_discovery_service.ledger_svc"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.postgres"
+    },
+    {
+      "attribute": [
+        "result"
+      ],
+      "resource": "random_password.postgres"
+    },
+    {
+      "attribute": [
+        "cidr_block"
+      ],
+      "resource": "aws_vpc.demo"
     },
     {
       "attribute": [
@@ -464,15 +462,17 @@
       "attribute": [
         "id"
       ],
-      "resource": "aws_security_group.payments_svc"
-    },
-    {
-      "attribute": [],
-      "resource": "aws_subnet.public"
+      "resource": "aws_security_group.api"
     },
     {
       "attribute": [
-        "name"
+        "id"
+      ],
+      "resource": "aws_vpc.demo"
+    },
+    {
+      "attribute": [
+        "arn"
       ],
       "resource": "aws_iam_role.payments_svc_task"
     }
@@ -3774,8 +3774,8 @@
     "fis-ssm-sidecar.sh": "fa892944b45f1c5b95dcd8647d6489adf55c773306076cf3b47a0c7a7be149d2",
     "fis.tf": "7d850751b44c036b17f51c3b096ea6444563b4706389420ffcfc5a94d76f7ff1",
     "fis_spike.tf": "63627f31e20d2442df8cae92c4ffe3449427f84bd8747ce5cf8474a71b419fca",
-    "main.tf": "af00dd870cbf915179ca0acf23c2e61bbd107f868a23ee1b743cd0007dbff048",
-    "payments.tf": "c4c3cd7134130cae2f37f6b6c56865a290f5bc6874aae7c8cee4704c788b4ab0",
+    "main.tf": "5054f6d608ca6aea4664c4bd40ad3697ad7172afc210f8c0e57b12cc0bc2a15e",
+    "payments.tf": "b85eec612cf1ea8d7af62723181cbd2246ebbdf012d903b36a283050af41b242",
     "tests/fixture.tftest.hcl": "d3bc836afd802c87c03eedcd315f929cee6ac46d44fc0aa04583981bb3e71cc1"
   },
   "taggable_types": [

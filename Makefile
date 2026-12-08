@@ -1,4 +1,4 @@
-# Test targets. Stage targets (`demo`, `demo-up`, `fixtures`, ...) arrive with
+# Test targets. Stage targets (`demo`, `demo-up`, ...) arrive with
 # epic-sample-estate and call `recoverable <stage>`.
 .PHONY: install test test-p0 test-live lint-imports ci-local
 
@@ -33,3 +33,9 @@ demo-down:
 # Read-only; `demo-down` already ends with it.
 teardown-check:
 	uv run python scripts/teardown_check.py
+
+.PHONY: fixtures
+
+# Operator only: needs AWS credentials, not a deployed estate. Never touches the shared state.
+fixtures:
+	./scripts/plan-fixture.sh

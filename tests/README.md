@@ -177,3 +177,24 @@ uv run pytest tests/test_bootstrap_terraform.py tests/test_repo_guards.py
 
 `tests/test_iam_live.py` asks the IAM simulator about the applied roles. It
 needs the bootstrap layer and operator credentials, not the estate.
+
+### Reproducing the real estate plan fixture
+
+`tests/fixtures/estate/plan.json` is a real `terraform show -json` plan, with the
+`configuration` section that `recoverable discover` reads and that the mock plan
+above lacks. The operator makes it with AWS credentials; the estate need not be
+up. `make fixtures` plans a temporary copy of `infra/estate` against an empty
+local state, so the shared state is not opened. It drops `prior_state`, which
+names the caller, and scrubs the rest.
+
+```sh
+aws login
+eval "$(aws configure export-credentials --format env)"
+make fixtures
+uv run pytest tests/adapters/test_terraform.py tests/cli/test_discover_cli.py tests/test_repo_guards.py
+```
+
+Unlike `empty-plan.json` it is not bound to the sources by hash, so an estate
+edit does not need credentials. Capture it again when Components or their wiring
+change. Tests that read it skip while the file is absent. Inspect it before
+committing.

@@ -1,0 +1,188 @@
+{
+  "$defs": {
+    "Component": {
+      "additionalProperties": false,
+      "properties": {
+        "entry_point": {
+          "title": "Entry Point",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "third_party": {
+          "title": "Third Party",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "third_party",
+        "entry_point"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "Dependency": {
+      "additionalProperties": false,
+      "properties": {
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "critical": {
+          "title": "Critical",
+          "type": "boolean"
+        },
+        "noncritical_reason": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Noncritical Reason"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "critical",
+        "noncritical_reason"
+      ],
+      "title": "Dependency",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "description": "A Dependency between two Components, caller to callee.",
+      "properties": {
+        "from": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "From",
+          "type": "string"
+        },
+        "hidden_coupling": {
+          "title": "Hidden Coupling",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "declared",
+            "observed",
+            "both"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "to": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "hidden_coupling"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "UnmanagedResource": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "UnmanagedResource",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "basis": {
+      "enum": [
+        "state",
+        "plan"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "title": "Components",
+      "type": "array"
+    },
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "schema_version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "unmanaged_resources": {
+      "items": {
+        "$ref": "#/$defs/UnmanagedResource"
+      },
+      "title": "Unmanaged Resources",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "basis",
+    "as_of",
+    "components",
+    "edges",
+    "dependencies",
+    "unmanaged_resources"
+  ],
+  "title": "Graph",
+  "type": "object"
+}

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from recoverable.core import evidence
+from recoverable.core import evidence, graph
 from recoverable.core.canonical import canonical_json_bytes
 
 # File name to schema. A new published schema is one more entry here.
 _SCHEMAS: dict[str, Callable[[], dict[str, object]]] = {
+    "graph.schema.json": graph.graph_schema,
     "record.schema.json": evidence.record_schema,
 }
 

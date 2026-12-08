@@ -110,17 +110,23 @@ def _assert_current_source(plan: dict, estate: Path) -> None:
     assert {str(p.relative_to(estate)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files} == plan["source_sha256"]
 
 
+def _service_url(name: str) -> str:
+    return (f'"http://${{aws_service_discovery_service.{name}.name}}'
+            '.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}"')
+
+
+def _assert_service_url(block: str, variable: str, service: str) -> None:
+    assert re.search(rf'"{variable}"\s*,\s*value\s*=\s*{re.escape(_service_url(service))}', block)
+
+
 def _assert_endpoint_expressions(text: str) -> None:
     blocks = _blocks(text)
-    assert re.search(r'"PAYMENTS_URL"\s*,\s*value\s*=\s*local\.payments_svc_url', blocks["aws_ecs_task_definition.api"])
-    assert re.search(r'"LEDGER_URL"\s*,\s*value\s*=\s*local\.ledger_svc_url', blocks["aws_ecs_task_definition.payments_svc"])
+    _assert_service_url(blocks["aws_ecs_task_definition.api"], "PAYMENTS_URL", "payments_svc")
+    _assert_service_url(blocks["aws_ecs_task_definition.api"], "LEDGER_URL", "ledger_svc")
+    _assert_service_url(blocks["aws_ecs_task_definition.payments_svc"], "LEDGER_URL", "ledger_svc")
     assert re.search(r'"REDIS_HOST"\s*,\s*value\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address', blocks["aws_ecs_task_definition.payments_svc"])
     assert re.search(r'"DATABASE_URL"\s*,\s*valueFrom\s*=\s*aws_ssm_parameter\.database_url\.arn', blocks["aws_ecs_task_definition.ledger_svc"])
     assert '${aws_db_instance.postgres.address}' in blocks["aws_ssm_parameter.database_url"]
-    for name in ("payments_svc", "ledger_svc"):
-        expression = blocks[f"local.{name}_url"]
-        assert f'${{aws_service_discovery_service.{name}.name}}' in expression
-        assert '${aws_service_discovery_private_dns_namespace.demo.name}' in expression
     assert re.search(r'address\s*=\s*aws_db_instance\.postgres\.address,\s*component\s*=\s*"postgres"', text)
     assert re.search(r'address\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address,\s*component\s*=\s*"redis"', text)
 
@@ -155,8 +161,8 @@ def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: st
 
 @pytest.mark.p1
 @pytest.mark.parametrize("old,new", [
-    ("local.payments_svc_url", '"http://literal"'),
-    ("local.ledger_svc_url", '"http://literal"'),
+    ("${aws_service_discovery_service.payments_svc.name}", "literal"),
+    ("${aws_service_discovery_service.ledger_svc.name}", "literal"),
     ("aws_elasticache_cluster.redis.cache_nodes[0].address", '"literal"'),
     ("aws_ssm_parameter.database_url.arn", '"literal"'),
     ("${aws_db_instance.postgres.address}", "literal"),
@@ -199,6 +205,63 @@ def test_api_ledger_wiring(repo_root: Path) -> None:
     estate = repo_root / "infra/estate"
     api = _blocks((estate / "main.tf").read_text())["aws_ecs_task_definition.api"]
     ledger_sg = _blocks((estate / "payments.tf").read_text())["aws_security_group.ledger_svc"]
-    assert re.search(r'name\s*=\s*"LEDGER_URL"\s*,\s*value\s*=\s*local\.ledger_svc_url', api)
+    _assert_service_url(api, "LEDGER_URL", "ledger_svc")
     assert "aws_security_group.api.id" in ledger_sg
     assert "aws_security_group.payments_svc.id" in ledger_sg
+
+
+def _components_only_through_a_local(text: str) -> list[str]:
+    """`block -> component` for each Component that an ECS task definition or service
+    reaches through a local and never names itself. Plan JSON does not resolve locals,
+    so Discovery would lose that Declared Dependency (AD-14)."""
+    blocks = _blocks(re.sub(r"(?m)^\s*#.*$", "", text))
+    tag = re.compile(r'"recoverable:component"\s*=\s*"([^"]+)"')
+    owners = {name: match.group(1) for name, body in blocks.items()
+              if not name.startswith("local.") and (match := tag.search(body))}
+
+    def named(body: str) -> list[str]:
+        return [other for other in blocks if re.search(rf"(?<![\w.]){re.escape(other)}(?![\w-])", body)]
+
+    found: list[str] = []
+    for caller, body in blocks.items():
+        if caller.split(".")[0] not in ("aws_ecs_task_definition", "aws_ecs_service"):
+            continue
+        direct = {owners.get(name) for name in named(body)}
+        stack = [name for name in named(body) if name.startswith("local.")]
+        seen: set[str] = set()
+        hidden: set[str] = set()
+        while stack:
+            local = stack.pop()
+            if local in seen:
+                continue
+            seen.add(local)
+            for name in named(blocks[local]):
+                if name.startswith("local."):
+                    stack.append(name)
+                elif name in owners:
+                    hidden.add(owners[name])
+        found.extend(f"{caller} -> {component}"
+                     for component in hidden - direct - {owners.get(caller), "_platform"})
+    return sorted(found)
+
+
+@pytest.mark.p1
+def test_no_ecs_resource_reaches_a_component_only_through_a_local(repo_root: Path) -> None:
+    text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
+
+    assert _components_only_through_a_local(text) == []
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("planted", [
+    'locals {\n  planted = "http://${aws_service_discovery_service.payments_svc.name}"\n}\n',
+    'locals {\n  planted = local.planted_host\n  planted_host = aws_service_discovery_service.payments_svc.name\n}\n',
+], ids=["one-local", "chain-of-locals"])
+def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: str) -> None:
+    text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
+    wired = _service_url("payments_svc")
+    assert wired in text
+
+    violations = _components_only_through_a_local(text.replace(wired, "local.planted") + "\n" + planted)
+
+    assert violations == ["aws_ecs_task_definition.api -> payments-svc"]

@@ -1,0 +1,167 @@
+"""`adapters.terraform`: which Components and Declared Dependencies a plan holds (AD-14)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from recoverable.adapters.terraform import TerraformPlanError, read_plan
+from recoverable.core.model.graph import Snapshot
+from tests.support import plans
+from tests.support.plans import configured, plan, resource
+from tests.support.repo_guards import fixture_leaks
+
+
+def _read(tmp_path: Path, document: object) -> Snapshot:
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return read_plan(path)
+
+
+def _edges(snapshot: Snapshot) -> set[tuple[str, str]]:
+    return {(edge.source, edge.target) for edge in snapshot.declared_edges if edge.source != edge.target}
+
+
+def _flags(snapshot: Snapshot) -> dict[str, tuple[bool, bool]]:
+    return {c.id: (c.third_party, c.entry_point) for c in snapshot.components}
+
+
+@pytest.mark.p1
+def test_components_come_from_tags_and_platform_is_excluded(tmp_path: Path) -> None:
+    default_only = resource("aws_vpc.demo")
+    default_only["values"] = {"tags": None, "tags_all": {"recoverable:component": "_platform"}}
+    snapshot = _read(tmp_path, plan(
+        [
+            resource("aws_ecs_service.api", "api", entry_point="true"),
+            resource("aws_ecs_task_definition.api", "api"),
+            resource("aws_ecr_repository.card_network", "card-network", third_party="true"),
+            resource("aws_ecs_cluster.demo", "_platform"),
+            resource("aws_iam_role.execution"),
+            default_only,
+        ],
+        [],
+    ))
+
+    assert _flags(snapshot) == {"api": (False, True), "card-network": (True, False)}
+
+
+@pytest.mark.p1
+def test_only_ecs_expressions_declare_a_dependency(tmp_path: Path) -> None:
+    snapshot = _read(tmp_path, plan(
+        [
+            resource("aws_ecs_task_definition.api", "api"),
+            resource("aws_security_group.redis", "redis"),
+            resource("aws_security_group.api", "api"),
+            resource("aws_ssm_parameter.database_url", "postgres"),
+        ],
+        [
+            configured("aws_ecs_task_definition.api", depends_on=["aws_ssm_parameter.database_url"]),
+            # Points from callee to caller.
+            configured("aws_security_group.redis", "aws_security_group.api.id"),
+        ],
+    ))
+
+    assert _edges(snapshot) == set()
+
+
+@pytest.mark.p1
+def test_indexed_references_and_nested_blocks_are_followed(tmp_path: Path) -> None:
+    service = configured("aws_ecs_service.api", "local.url", "data.aws_x.y.arn", "var.z")
+    service["expressions"]["network_configuration"] = [
+        {"security_groups": {"references": ['aws_elasticache_cluster.redis.cache_nodes[0].address']}}
+    ]
+    service["expressions"]["service_registries"] = [
+        {"deeper": [{"registry_arn": {"references": ['aws_service_discovery_service.ledger_svc["a.b"].arn']}}]}
+    ]
+    service["expressions"]["name"] = {"constant_value": {"references": ["aws_db_instance.postgres"]}}
+
+    snapshot = _read(tmp_path, plan(
+        [
+            resource("aws_ecs_service.api[0]", "api"),
+            resource("aws_elasticache_cluster.redis", "redis"),
+            resource('aws_service_discovery_service.ledger_svc["a.b"]', "ledger-svc"),
+            resource("aws_db_instance.postgres", "postgres"),
+        ],
+        [service],
+    ))
+
+    assert _edges(snapshot) == {("api", "redis"), ("api", "ledger-svc")}
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("tag", ["Payments_Svc", "", "api ", "_internal"])
+def test_a_bad_component_tag_is_refused(tmp_path: Path, tag: str) -> None:
+    with pytest.raises(TerraformPlanError, match=r"aws_ecs_service\.api: recoverable:component tag"):
+        _read(tmp_path, plan([resource("aws_ecs_service.api", tag)], []))
+
+
+def _without(key: str) -> dict[str, Any]:
+    document = plans.two_service_plan()
+    del document[key]
+    return document
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("document", "problem"),
+    [
+        (_without("configuration"), "configuration: Field required"),
+        (_without("planned_values"), "planned_values: Field required"),
+        ([], "document: "),
+        ({"configuration": {}, "planned_values": {}}, "root_module: Field required"),
+    ],
+    ids=["no-configuration", "no-planned-values", "not-an-object", "no-root-module"],
+)
+def test_a_document_that_is_not_a_plan_is_refused(tmp_path: Path, document: object, problem: str) -> None:
+    with pytest.raises(TerraformPlanError, match=problem):
+        _read(tmp_path, document)
+
+
+@pytest.mark.p1
+def test_bad_json_is_refused_and_a_missing_file_is_an_os_error(tmp_path: Path) -> None:
+    path = tmp_path / "plan.json"
+    with pytest.raises(FileNotFoundError):
+        read_plan(path)
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(TerraformPlanError, match="not JSON"):
+        read_plan(path)
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("section", ["configuration", "planned_values"])
+def test_child_modules_are_refused(tmp_path: Path, section: str) -> None:
+    document = plans.two_service_plan()
+    key = {"configuration": "module_calls", "planned_values": "child_modules"}[section]
+    document[section]["root_module"][key] = {"data": {}} if key == "module_calls" else [{"resources": []}]
+
+    with pytest.raises(TerraformPlanError, match="child modules"):
+        _read(tmp_path, document)
+
+
+@pytest.mark.p0
+@plans.needs_committed_plan
+def test_the_committed_plan_holds_the_estates_components_and_dependencies() -> None:
+    snapshot = read_plan(plans.COMMITTED_PLAN)
+
+    assert _flags(snapshot) == {
+        "api": (False, True),
+        "card-network": (True, False),
+        "ledger-svc": (False, False),
+        "payments-svc": (False, False),
+        "postgres": (False, False),
+        "redis": (False, False),
+    }
+    assert _edges(snapshot) == set(plans.COMMITTED_EDGES)
+
+
+@pytest.mark.p1
+@plans.needs_committed_plan
+def test_the_committed_plan_is_scrubbed() -> None:
+    text = plans.COMMITTED_PLAN.read_text(encoding="utf-8")
+
+    assert "prior_state" not in json.loads(text)
+    assert [leak for leak in fixture_leaks(plans.COMMITTED_PLAN.parent) if leak.startswith("plan.json")] == []
+    assert ":assumed-role/" not in text and ":user/" not in text
