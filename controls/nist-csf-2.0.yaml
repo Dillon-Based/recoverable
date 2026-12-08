@@ -1,0 +1,8 @@
+framework_id: nist-csf-2.0
+allowlist:
+  - nist-csf-2.0:ID.AM
+links:
+  - record_kind: discovery
+    control: nist-csf-2.0:ID.AM
+    rationale: A Discovery Record shows the Component inventory and Dependencies were derived at a point in time.
+    citation: NIST CSWP 29, The NIST Cybersecurity Framework (CSF) 2.0, Appendix A, Asset Management (ID.AM)

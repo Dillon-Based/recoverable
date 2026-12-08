@@ -6,6 +6,8 @@ requires-python = ">=3.12,<3.13"
 # Runtime dependencies (pydantic, networkx, jinja2, boto3, ...) are added by
 # the epics that first need them; see architecture-recoverable.md § Stack.
 dependencies = [
+    "pydantic>=2.14,<3",
+    "python-ulid>=4.2,<5",
     "pyyaml>=6.0.2,<7",
 ]
 
@@ -68,6 +70,8 @@ skip_empty = true
 [tool.importlinter]
 root_package = "recoverable"
 include_external_packages = true
+# Type-only imports build and write nothing, so annotations stay allowed.
+exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
 name = "core is pure: no adapters, cli, AWS, HTTP, subprocess or id generation (AD-1)"
@@ -91,3 +95,18 @@ layers = [
   "recoverable.adapters",
   "recoverable.core",
 ]
+
+# AD-6: who builds records and who writes them, as seen in the import graph. These
+# contracts cannot see a module that hand-rolls its own serialization and open(),
+# or one that reaches a protected module by attribute access on a parent package.
+[[tool.importlinter.contracts]]
+name = "only core.evidence builds records (AD-6)"
+type = "protected"
+protected_modules = ["recoverable.core.model.record"]
+allowed_importers = ["recoverable.core.evidence"]
+
+[[tool.importlinter.contracts]]
+name = "only adapters.ledger_store writes records (AD-6)"
+type = "protected"
+protected_modules = ["recoverable.core.model.ledger_format"]
+allowed_importers = ["recoverable.adapters.ledger_store"]

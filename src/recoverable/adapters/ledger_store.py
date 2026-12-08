@@ -1,0 +1,46 @@
+"""The Evidence Ledger on disk: one create-only file per record (AD-6)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ulid import ULID
+
+from recoverable.core import evidence
+
+# Private alias: only this module may reach the ledger format.
+from recoverable.core.model import ledger_format as _ledger_format
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import DiscoveryRecord
+
+
+def mint_ulid() -> str:
+    """A new ULID for a `record_id` or `run_id`; the core only receives them."""
+    return str(ULID())
+
+
+def write_record(ledger_root: Path, record: DiscoveryRecord) -> Path:
+    """Write the record to its own new file; raise FileExistsError if it is there."""
+    path = ledger_root / _ledger_format.relative_path(record)
+    data = _ledger_format.canonical_bytes(record)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as stream:
+        stream.write(data)
+    return path
+
+
+def load_records(ledger_root: Path) -> list[DiscoveryRecord]:
+    """Every record below the root, ordered by relative path; [] if there is no ledger."""
+    paths = sorted(
+        ledger_root.rglob("*.jsonl"),
+        key=lambda path: path.relative_to(ledger_root).as_posix(),
+    )
+    records = []
+    for path in paths:
+        try:
+            records.append(evidence.parse_record(path.read_bytes()))
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from error
+    return records
