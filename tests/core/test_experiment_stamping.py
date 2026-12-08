@@ -18,8 +18,9 @@ from tests import builders
 pytestmark = pytest.mark.p0
 
 TESTING = ("dora:Art.24", "dora:Art.25")
-THIRD_PARTY = (*TESTING, "dora:Art.28", "nist-csf-2.0:RC.RP")
-OTHER = (*TESTING, "nist-csf-2.0:RC.RP")
+RECOVERY = ("nist-csf-2.0:RC.RP", "pra-fca:PRA-OR-5.1", "pra-fca:SYSC-15A.5.3")
+THIRD_PARTY = (*TESTING, "dora:Art.28", *RECOVERY)
+OTHER = (*TESTING, *RECOVERY)
 
 
 def _result(business_service: str, component: str = "redis", **overrides) -> dict:
@@ -86,7 +87,13 @@ def test_discovery_record_gains_no_experiment_controls(graph_json, control_map, 
         graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=control_map
     )
 
-    assert record.controls == ("nist-csf-2.0:ID.AM",)
+    assert record.controls == (
+        "nist-csf-2.0:ID.AM",
+        "pra-fca:PRA-OR-2.1",
+        "pra-fca:PRA-OR-4.1",
+        "pra-fca:SYSC-15A.2.1",
+        "pra-fca:SYSC-15A.4.1",
+    )
 
 
 @pytest.mark.parametrize(("target", "control"), [("card-network", "fw:T"), ("redis", "fw:F")])

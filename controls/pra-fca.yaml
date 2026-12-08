@@ -1,0 +1,33 @@
+framework_id: pra-fca
+allowlist:
+  - pra-fca:PRA-OR-2.1
+  - pra-fca:PRA-OR-4.1
+  - pra-fca:PRA-OR-5.1
+  - pra-fca:SYSC-15A.2.1
+  - pra-fca:SYSC-15A.4.1
+  - pra-fca:SYSC-15A.5.3
+links:
+  - record_kind: discovery
+    control: pra-fca:PRA-OR-2.1
+    rationale: A Discovery Record fixes, by hash, the graph of the declared Business Services; it does not show why each was judged important.
+    citation: PRA Rulebook, Operational Resilience Part, 2.1
+  - record_kind: discovery
+    control: pra-fca:PRA-OR-4.1
+    rationale: A Discovery Record fixes, by hash, a graph mapping the declared Business Services to technology Components only, not to people, processes, facilities or information.
+    citation: PRA Rulebook, Operational Resilience Part, 4.1 (Mapping)
+  - record_kind: experiment
+    control: pra-fca:PRA-OR-5.1
+    rationale: An Experiment Record shows one fault scenario, with each Result's Impact Tolerance and whether it passed (an aborted Result never passes); it does not show a testing plan or that the range of scenarios is severe but plausible.
+    citation: PRA Rulebook, Operational Resilience Part, 5.1 (Scenario Testing)
+  - record_kind: discovery
+    control: pra-fca:SYSC-15A.2.1
+    rationale: A Discovery Record fixes, by hash, the graph of the declared Business Services; it does not show why each was judged important.
+    citation: FCA Handbook, SYSC 15A.2.1R
+  - record_kind: discovery
+    control: pra-fca:SYSC-15A.4.1
+    rationale: A Discovery Record fixes, by hash, a graph mapping the declared Business Services to technology Components only, not to people, processes, facilities or information.
+    citation: FCA Handbook, SYSC 15A.4.1R (Mapping)
+  - record_kind: experiment
+    control: pra-fca:SYSC-15A.5.3
+    rationale: An Experiment Record shows one fault scenario, with each Result's Impact Tolerance and whether it passed (an aborted Result never passes); it does not show a testing plan or that the range of scenarios is severe but plausible.
+    citation: FCA Handbook, SYSC 15A.5.3R (Scenario testing)

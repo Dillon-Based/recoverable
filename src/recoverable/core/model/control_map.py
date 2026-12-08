@@ -1,6 +1,6 @@
 """The Control Map: which record kinds evidence which Controls, and why."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -9,6 +9,7 @@ from pydantic import (
     StringConstraints,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 Text = Annotated[str, StringConstraints(pattern=r"\S")]
@@ -47,6 +48,18 @@ class Framework(_Frozen):
     framework_id: Text
     allowlist: tuple[Text, ...]
     links: tuple[ControlLink, ...]
+
+    # Records are immutable, so a bad id must be refused before it can be stamped.
+    @model_validator(mode="after")
+    def _control_ids_are_qualified_and_allowlisted(self) -> Self:
+        prefix = f"{self.framework_id}:"
+        for control in self.allowlist:
+            if not (control.startswith(prefix) and control.removeprefix(prefix).strip()):
+                raise ValueError(f"allowlist: {control!r} is not '{prefix}<local id>'")
+        for link in self.links:
+            if link.control not in self.allowlist:
+                raise ValueError(f"links: control {link.control!r} is not in the allowlist")
+        return self
 
 
 class ControlMap(_Frozen):

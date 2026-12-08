@@ -29,7 +29,7 @@ def control_map() -> ControlMap:
     links = (_link("fw:B"), _link("fw:A"), _link("fw:B"), _link("fw:C", "experiment"))
     return ControlMap(
         version="a" * 40,
-        frameworks=(Framework(framework_id="fw", allowlist=("fw:A",), links=links),),
+        frameworks=(Framework(framework_id="fw", allowlist=("fw:A", "fw:B", "fw:C"), links=links),),
     )
 
 

@@ -63,7 +63,13 @@ def test_record_lands_as_one_canonical_file_and_loads_back(
         "kind": "discovery",
         "recorded_at": "2026-12-07T12:00:00Z",
         "run_id": record.run_id,
-        "controls": ["nist-csf-2.0:ID.AM"],
+        "controls": [
+            "nist-csf-2.0:ID.AM",
+            "pra-fca:PRA-OR-2.1",
+            "pra-fca:PRA-OR-4.1",
+            "pra-fca:SYSC-15A.2.1",
+            "pra-fca:SYSC-15A.4.1",
+        ],
         "control_map_version": load_control_map(repo_root / "controls").version,
         "body": {
             "basis": "state",
