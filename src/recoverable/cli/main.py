@@ -13,8 +13,8 @@ from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.adapters.terraform import read_plan
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import validate_catalog
-from recoverable.core.graph import build
+from recoverable.core.catalog import business_services, validate_catalog
+from recoverable.core.graph import EntryPointNotFound, build, concentration_risks
 from recoverable.core.model.types import UtcDatetime
 from recoverable.core.schemas import schema_files
 
@@ -74,11 +74,30 @@ def _rfc_3339(value: str) -> datetime:
         raise argparse.ArgumentTypeError(f"{value!r} is not a UTC RFC 3339 timestamp with Z") from None
 
 
-def _discover(plan: Path, as_of: datetime | None, output: Path = Path("state/graph.json")) -> None:
+def _valid_catalog(path: Path) -> dict:
+    """The parsed catalog at `path`; otherwise say why on stderr and exit 1."""
+    try:
+        data = load_catalog(path)
+    except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
+        print(f"{path}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
+    errors = validate_catalog(data)
+    if errors:
+        for error in errors:
+            print(f"{path}: {error}", file=sys.stderr)
+        raise SystemExit(1)
+    return data
+
+
+def _discover(plan: Path, catalog: Path, as_of: datetime | None, output: Path = Path("state/graph.json")) -> None:
     # The run's start time (AD-5), taken before any input is read.
     as_of = as_of or datetime.now(UTC).replace(microsecond=0)
+    services = business_services(_valid_catalog(catalog))
     try:
-        graph = build(read_plan(plan), "plan", as_of)
+        graph = build(read_plan(plan), "plan", as_of, services)
+    except EntryPointNotFound as exc:
+        print(f"{catalog}: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
     except (OSError, ValueError) as exc:
         print(f"{plan}: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
@@ -88,7 +107,11 @@ def _discover(plan: Path, as_of: datetime | None, output: Path = Path("state/gra
     except OSError as exc:
         print(f"{output}: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
-    print(f"{output}: {len(graph.components)} Components, {len(graph.edges)} edges")
+    print(
+        f"{output}: {len(graph.components)} Components, {len(graph.edges)} edges, "
+        f"{len(graph.dependencies)} Dependencies, "
+        f"Concentration Risks: {', '.join(concentration_risks(graph)) or 'none'}"
+    )
 
 
 def main() -> None:
@@ -109,25 +132,17 @@ def main() -> None:
     schemas.add_argument("--check", action="store_true", help="fail if a committed schema is missing or differs")
     discover = commands.add_parser("discover", help="write state/graph.json from a Terraform plan")
     discover.add_argument("--plan", required=True, type=Path, help="`terraform show -json` output of a plan")
+    discover.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     discover.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     args = parser.parse_args()
     if args.command == "discover":
-        _discover(args.plan, args.as_of)
+        _discover(args.plan, args.catalog, args.as_of)
     if args.command == "ledger-guard":
         _ledger_guard(args.base)
     if args.command == "schemas":
         _schemas(args.check)
     if args.command == "validate":
-        try:
-            data = load_catalog(args.path)
-        except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
-            print(f"{args.path}: {exc}", file=sys.stderr)
-            raise SystemExit(1) from None
-        errors = validate_catalog(data)
-        if errors:
-            for error in errors:
-                print(f"{args.path}: {error}", file=sys.stderr)
-            raise SystemExit(1)
+        _valid_catalog(args.path)
         print(f"{args.path}: catalog is valid")
     if args.command == "probe":
         try:

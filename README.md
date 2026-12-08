@@ -180,6 +180,13 @@ make demo-down
 
 Run `uv run recoverable validate` from the checkout root to validate `services.yaml`, or pass a catalog path as an argument. The command checks the catalog without AWS credentials and reports invalid fields with the service ID and file name. CI runs this check independently of the test job. The balance Probe uses the public endpoint; validation does not check that endpoints are live.
 
+The catalog does not list a Business Service's Dependencies. `uv run recoverable discover --plan PLAN.json` reads it (`--catalog PATH`, default `services.yaml`) and derives them as every Component reachable from the entry point in the plan, all critical ([ADR 0001](docs/adr/0001-dependencies-critical-by-default.md)). Two optional maps per Business Service adjust that:
+
+- `does_not_call`: Component id to a reason. Reachability never enters that Component, so what is reachable only through it is left out too. It cannot name the entry point or a Component also in `dependencies`.
+- `dependencies`: marks a reachable Component non-critical with `{critical: false, noncritical_reason: ...}`. It never adds or removes a Dependency.
+
+`discover` writes `state/graph.json` and prints the Dependency count and the Concentration Risks. It writes nothing and exits 1 if the catalog is invalid or an entry point is not in the plan.
+
 
 ### Account balances and synthetic payments
 

@@ -1,3 +1,5 @@
 # Dependencies are critical by default
 
 Every Dependency reachable from a Business Service's entry point counts as a Critical Dependency unless the service catalog marks it non-critical with a written reason. We chose this over declaring critical Dependencies explicitly because an opt-in list silently leaves new Dependencies untested. With an opt-out, every new Dependency appears as an Untested Dependency until someone tests it or justifies excluding it, and that justification becomes evidence in its own right.
+
+Reachability follows every call from the entry point, so two Business Services that share an entry point would share every Dependency, including ones that one of them never uses. The catalog therefore lets a Business Service name, under `does_not_call`, a Component it does not call, with a reason; reachability never enters that Component. This is not a dependency list: it names only what is left out, so a new Component behind the entry point still becomes a Critical Dependency of every Business Service that has not opted out of the path to it. The `dependencies` map only marks a Dependency non-critical; it never adds or removes one.

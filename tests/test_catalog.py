@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters.catalog import load_catalog
-from recoverable.core.catalog import validate_catalog
+from recoverable.core.catalog import business_services, validate_catalog
 
 
 @pytest.fixture
@@ -13,10 +13,12 @@ def catalog():
     return load_catalog(Path("services.yaml"))
 
 
+@pytest.mark.p1
 def test_committed_catalog(catalog):
     assert validate_catalog(catalog) == []
     assert 202 in catalog["services"]["make-a-payment"]["probe"]["expect_status"]
-    assert set(catalog["services"]["view-balance"]["dependencies"]) == {"api", "ledger-svc", "postgres"}
+    assert set(catalog["services"]["view-balance"]["does_not_call"]) == {"payments-svc"}
+    assert not any("dependencies" in service for service in catalog["services"].values())
 
 
 @pytest.mark.parametrize("field,value,expected", [
@@ -36,11 +38,42 @@ def test_invalid_service_fields(catalog, field, value, expected):
     assert any("make-a-payment" in error and expected in error for error in errors)
 
 
+@pytest.mark.p1
 def test_noncritical_reason(catalog):
-    catalog["services"]["make-a-payment"]["dependencies"]["redis"] = {
-        "critical": False, "noncritical_reason": "Fallback available"
+    catalog["services"]["make-a-payment"]["dependencies"] = {
+        "redis": {"critical": False, "noncritical_reason": "Fallback available"},
+        "postgres": {"critical": True, "noncritical_reason": "Ignored while critical"},
     }
     assert validate_catalog(catalog) == []
+    inputs = {service.id: service for service in business_services(catalog)}
+    assert inputs["make-a-payment"].noncritical_reasons == {"redis": "Fallback available"}
+    assert inputs["make-a-payment"].does_not_call == frozenset()
+    assert inputs["view-balance"].does_not_call == {"payments-svc"}
+    assert inputs["view-balance"].entry_point == "api"
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("opt_out,component", [
+    ({"payments-svc": ""}, "payments-svc"),
+    ({"payments-svc": None}, "payments-svc"),
+    ({"missing": "Not used"}, "missing"),
+    ({"api": "Not used"}, "api"),
+    ({"redis": "Not used"}, "redis"),
+], ids=["empty-reason", "no-reason", "unknown", "entry-point", "also-a-dependency"])
+def test_invalid_does_not_call(catalog, opt_out, component):
+    service = catalog["services"]["view-balance"]
+    service["does_not_call"] = opt_out
+    service["dependencies"] = {"redis": {}}
+    errors = validate_catalog(catalog)
+    assert [error.split(": ")[0] for error in errors] == [f"services.view-balance.does_not_call.{component}"]
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("field", ["does_not_call", "dependencies"])
+@pytest.mark.parametrize("value", [None, [], "payments-svc"])
+def test_optional_maps_must_be_mappings(catalog, field, value):
+    catalog["services"]["view-balance"][field] = value
+    assert validate_catalog(catalog) == [f"services.view-balance.{field}: must be a mapping"]
 
 
 @pytest.mark.parametrize("data", [None, [], {}, {"components": [], "services": []}])

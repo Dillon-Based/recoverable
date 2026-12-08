@@ -18,13 +18,6 @@ services:
     impact_tolerance:
       seconds: 180
       label: scaled for the demo
-    dependencies:
-      api: {}
-      payments-svc: {}
-      ledger-svc: {}
-      postgres: {}
-      redis: {}
-      card-network: {}
   view-balance:
     name: View balance
     entry_point: api
@@ -36,7 +29,5 @@ services:
     impact_tolerance:
       seconds: 180
       label: scaled for the demo
-    dependencies:
-      api: {}
-      ledger-svc: {}
-      postgres: {}
+    does_not_call:
+      payments-svc: GET /balance goes from api straight to ledger-svc; payments-svc only serves payments.
