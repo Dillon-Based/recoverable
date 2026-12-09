@@ -333,9 +333,16 @@ def _state_file(directory: Path, document: object | None = None) -> str:
     return str(path)
 
 
+def _offline_resources(cwd: Path, listing: object = ()) -> tuple[str, ...]:
+    """Arguments that read `listing` instead of Resource Explorer, with the committed exclusion list."""
+    path = cwd / "resources.json"
+    path.write_text(json.dumps(listing), encoding="utf-8")
+    return "--resources", str(path), "--exclusions", str(COMMITTED_CATALOG.parent / "unmanaged-exclusions.yaml")
+
+
 def _discover_live(cwd: Path, *args: str, state: object | None = None) -> subprocess.CompletedProcess[str]:
     return _discover_fixtures(
-        cwd, "--state", _state_file(cwd, state), "--controls", str(CONTROLS), *args,
+        cwd, "--state", _state_file(cwd, state), "--controls", str(CONTROLS), *_offline_resources(cwd), *args,
     )
 
 
@@ -400,7 +407,8 @@ def test_a_missing_state_file_is_named(tmp_path: Path) -> None:
 def test_an_unusable_control_map_exits_1_and_writes_nothing(tmp_path: Path) -> None:
     # `controls/` is not in the run's directory, so the default is missing.
     result = _discover_fixtures(
-        tmp_path, "--state", _state_file(tmp_path), "--traces", str(FIXTURES / "traces")
+        tmp_path, "--state", _state_file(tmp_path), "--traces", str(FIXTURES / "traces"),
+        *_offline_resources(tmp_path),
     )
 
     assert result.returncode == 1
@@ -467,3 +475,94 @@ def test_the_real_export_gives_the_expected_graph(tmp_path: Path) -> None:
     expected = json.loads((FIXTURES / "graph.json").read_bytes())
     # The estate traces no call outside its Components, unlike the hand-written fixtures.
     assert json.loads((tmp_path / "state/graph.json").read_bytes()) == {**expected, "unmapped_peers": []}
+
+
+def _arn(name: str, kind: str = "sqs", account: str = "123456789012") -> dict[str, object]:
+    return {"arn": f"arn:aws:{kind}:us-east-1:{account}:{name}", "type": f"{kind}:queue"}
+
+
+@pytest.mark.p0
+def test_a_hand_made_resource_is_listed_in_the_graph_and_counted_in_the_record(tmp_path: Path) -> None:
+    listing = [_arn("recoverable-console-check"), *json.loads((FIXTURES / "live-resources.json").read_bytes())]
+    result = _discover_fixtures(
+        tmp_path, "--state", _state_file(tmp_path), "--controls", str(CONTROLS), "--traces", str(FIXTURES / "traces"),
+        *_offline_resources(tmp_path, listing),
+    )
+
+    assert result.returncode == 0, result.stderr
+    graph = (tmp_path / "state/graph.json").read_bytes()
+    assert json.loads(graph)["unmanaged_resources"] == [{"id": "recoverable-console-check", "type": "sqs:queue"}]
+    assert b"123456789012" not in graph
+    [record] = load_records(tmp_path / "evidence/ledger")
+    assert record.body.unmanaged_resource_count == 1
+    assert "Unmanaged Resources: sqs:queue recoverable-console-check" in result.stdout
+
+
+@pytest.mark.p0
+def test_a_resource_in_state_or_excluded_is_not_listed(tmp_path: Path) -> None:
+    state = plans.state_of(json.loads((FIXTURES / "plan.json").read_bytes()))
+    state["values"]["root_module"]["resources"][0]["values"]["arn"] = "arn:aws:sqs:us-east-1:123456789012:in-state"
+    result = _discover_fixtures(
+        tmp_path, "--state", _state_file(tmp_path, state), "--controls", str(CONTROLS),
+        "--traces", str(FIXTURES / "traces"), *_offline_resources(tmp_path, [_arn("in-state")]),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads((tmp_path / "state/graph.json").read_bytes())["unmanaged_resources"] == []
+
+
+@pytest.mark.p1
+def test_unusable_resources_exit_1_and_write_nothing(tmp_path: Path) -> None:
+    for resources, exclusions, source in [
+        ("absent.json", None, "absent.json: "),
+        (None, "absent.yaml", "absent.yaml: "),
+        (None, "bad", "unmanaged-exclusions.yaml: "),
+    ]:
+        args = list(_offline_resources(tmp_path))
+        if resources:
+            args[1] = str(tmp_path / resources)
+        if exclusions == "bad":
+            bad = tmp_path / "unmanaged-exclusions.yaml"
+            bad.write_text("exclusions: [{type: x}]", encoding="utf-8")
+            args[3] = str(bad)
+        elif exclusions:
+            args[3] = str(tmp_path / exclusions)
+        result = _discover_fixtures(
+            tmp_path, "--state", _state_file(tmp_path), "--controls", str(CONTROLS),
+            "--traces", str(FIXTURES / "traces"), *args,
+        )
+
+        assert result.returncode == 1 and source in result.stderr, result.stderr
+        assert "Traceback" not in result.stderr
+        assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+def test_resources_need_a_state_run(tmp_path: Path) -> None:
+    result = _discover_fixtures(tmp_path, "--resources", str(tmp_path / "r.json"))
+
+    assert result.returncode == 2
+    assert "--resources needs --state" in result.stderr
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+def test_a_search_failure_names_resource_explorer_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def denied(*args: object, **kwargs: object) -> object:
+        raise NoCredentialsError()
+
+    monkeypatch.setattr("boto3.client", denied)
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(SystemExit) as exit_:
+        discover.discover(
+            FIXTURES / "plan.json", COMMITTED_CATALOG, datetime(2026, 12, 8, tzinfo=UTC),
+            str(FIXTURES / "traces"), None, 15, Path(_state_file(tmp_path)), CONTROLS,
+            COMMITTED_CATALOG.parent / "unmanaged-exclusions.yaml", None,
+        )
+
+    assert exit_.value.code == 1
+    assert capsys.readouterr().err == "Resource Explorer: Unable to locate credentials\n"
+    assert _wrote_nothing(tmp_path)

@@ -19,6 +19,7 @@ from recoverable.core.model.graph import (
     ObservedEdge,
     Snapshot,
     Span,
+    UnmanagedResource,
     UnmappedPeer,
 )
 
@@ -105,6 +106,7 @@ def build(
     as_of: datetime,
     business_services: Iterable[BusinessService],
     observed: Observed | None = None,
+    unmanaged: Iterable[UnmanagedResource] = (),
 ) -> Graph:
     """The graph of `snapshot` and `observed`: no repeats, no self-edges, every list sorted by id.
 
@@ -127,7 +129,7 @@ def build(
         components=tuple(components[component_id] for component_id in sorted(components)),
         edges=tuple(_edge(pair, pair in declared, pair in seen) for pair in edges),
         dependencies=_dependencies(business_services, set(components), edges),
-        unmanaged_resources=(),
+        unmanaged_resources=tuple(unmanaged),
         unmapped_peers=_unmapped_peers(
             (peer.source, peer.peer) for peer in (observed.unmapped_peers if observed else ())
         ),

@@ -250,3 +250,21 @@ def test_unusable_state_is_refused(tmp_path: Path, state: object, problem: str) 
 def test_a_bad_plan_beside_good_state_is_the_plans_fault(tmp_path: Path) -> None:
     with pytest.raises(TerraformPlanError, match="not JSON"):
         _read_state(tmp_path, plans.state_of(plans.two_service_plan()), "{")
+
+
+@pytest.mark.p1
+def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them(tmp_path: Path) -> None:
+    document = plans.state_of(plans.two_service_plan())
+    resources = document["values"]["root_module"]["resources"]
+    resources[0]["values"]["arn"] = "arn:aws:ecs:us-east-1:1:task-definition/api:1"
+    resources[1]["values"]["id"] = "arn:aws:ecs:us-east-1:1:service/c/api"
+    resources[2]["values"]["id"] = "srv-not-an-arn"
+    resources.append({**plans.resource("aws_vpc.demo"), "values": {"default_security_group_id": "sg-0abc", "main_route_table_id": "rtb-0abc"}})
+    state, plan_path = tmp_path / "state.json", tmp_path / "plan.json"
+    state.write_text(json.dumps(document), encoding="utf-8")
+    plan_path.write_text(json.dumps(plans.two_service_plan()), encoding="utf-8")
+
+    snapshot = read_state(state, plan_path)
+
+    assert snapshot.managed_arns == {"arn:aws:ecs:us-east-1:1:task-definition/api:1", "arn:aws:ecs:us-east-1:1:service/c/api"}
+    assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc"}
