@@ -1,0 +1,148 @@
+"""Offline contracts and operator-run trace export verification."""
+import json
+import re
+import subprocess
+import time
+import uuid
+
+import pytest
+
+from tests.support.sample_app import REPO_ROOT, load, running
+
+telemetry = load("telemetry")
+common = load("common")
+
+
+def test_peer_omits_url_secrets():
+    assert telemetry.peer("http://user:password@db.example:5432/path?account=secret") == {
+        "server.address": "db.example", "server.port": 5432,
+    }
+
+
+def test_http_tracing_propagates_without_sensitive_attributes(monkeypatch):
+    pytest.importorskip("opentelemetry.sdk")
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+
+    class Handler(common.JsonHandler):
+        def do_GET(self):
+            self.send_json(200, {})
+
+    with running(Handler) as url:
+        assert common.HttpClient().request("GET", url + "/secret?token=password")[0] == 200
+    spans = exporter.get_finished_spans()
+    client = next(s for s in spans if s.kind == telemetry.SpanKind.CLIENT)
+    server = next(s for s in spans if s.kind == telemetry.SpanKind.SERVER)
+    assert server.parent.span_id == client.context.span_id
+    assert server.context.trace_id == client.context.trace_id
+    assert "secret" not in str([(s.name, dict(s.attributes)) for s in spans])
+    assert "password" not in str([(s.name, dict(s.attributes)) for s in spans])
+
+
+def test_unavailable_collector_does_not_change_request(monkeypatch):
+    from opentelemetry import trace
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from tests.support.sample_app import closed_port_url
+
+    provider = TracerProvider()
+    provider.add_span_processor(BatchSpanProcessor(
+        OTLPSpanExporter(endpoint=closed_port_url() + "/v1/traces", timeout=0.2),
+        schedule_delay_millis=100, export_timeout_millis=500,
+    ))
+    monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+
+    class Handler(common.JsonHandler):
+        def do_GET(self):
+            self.send_json(200, {"business": "ok"})
+
+    try:
+        with running(Handler) as url:
+            assert common.HttpClient().request("GET", url) == (200, {"business": "ok"})
+        provider.force_flush(timeout_millis=3000)
+    finally:
+        provider.shutdown()
+
+
+def _peer_addresses(output):
+    return {item["component"]: item["address"] for item in json.loads(output)}
+
+
+def _trace_key(key):
+    return bool(re.fullmatch(r"traces/year=\d{4}/month=\d{2}/day=\d{2}/hour=\d{2}/minute=\d{2}/.+", key))
+
+
+def test_live_input_shapes():
+    # terraform output -json NAME emits the value itself, not an output envelope.
+    peers = '[{"address":"db.example","component":"postgres"},{"address":"cache.example","component":"redis"}]'
+    assert _peer_addresses(peers) == {"postgres": "db.example", "redis": "cache.example"}
+    assert _trace_key("traces/year=2026/month=12/day=08/hour=12/minute=34/trace.json")
+    assert not _trace_key("traces/2026/12/08/trace.json")
+
+
+def test_terraform_trace_configuration():
+    tracing = (REPO_ROOT / "infra/estate/tracing.tf").read_text()
+    assert 'force_destroy = true' in tracing
+    assert '"s3:PutObject"' in tracing and '${aws_s3_bucket.traces.arn}/*' in tracing
+    assert '"127.0.0.1:4318"' in tracing and '"otlp_json"' in tracing
+    assert 's3_partition_timezone = "UTC"' in tracing
+    assert 's3_partition_format = "year=%Y/month=%m/day=%d/hour=%H/minute=%M"' in tracing
+    assert all(f'aws_iam_role.{role}_task.name' in tracing for role in ('api', 'payments_svc', 'ledger_svc', 'card_network'))
+    assert sum((REPO_ROOT / f'infra/estate/{name}').read_text().count('merge(local.collector,') for name in ('main.tf', 'payments.tf')) == 4
+
+
+@pytest.mark.live
+@pytest.mark.p1
+@pytest.mark.timeout(120)
+def test_live_exported_trace_edges():
+    import boto3
+    from tests.test_sample_payments import _deployed_api_url, call
+
+    def output(name):
+        return subprocess.run(["terraform", f"-chdir={REPO_ROOT / 'infra/estate'}", "output", "-json", name], check=True, capture_output=True, text=True).stdout
+
+    bucket = json.loads(output("trace_bucket_name"))
+    peers = _peer_addresses(output("data_peer_components"))
+    s3 = boto3.client("s3", region_name="us-east-1")
+    start = time.time()
+    url = _deployed_api_url()
+    while time.time() - start < 60:
+        key = str(uuid.uuid4())
+        body = {"from_account": "synthetic-trace-a", "to_account": "synthetic-trace-b", "amount_cents": 1}
+        status, _ = call(url + "/payments", "POST", body, key, synthetic="true")
+        assert status in (201, 202)
+        assert call(url + "/balance?account=synthetic-trace-a")[0] == 200
+        time.sleep(2)
+    time.sleep(10)
+    resources = []
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="traces/"):
+        for item in page.get("Contents", []):
+            if item["LastModified"].timestamp() < start:
+                continue
+            assert _trace_key(item["Key"])
+            payload = json.loads(s3.get_object(Bucket=bucket, Key=item["Key"])["Body"].read())
+            resources.extend(payload.get("resourceSpans", []))
+    by_service = {}
+    for resource in resources:
+        attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
+        spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])]
+        by_service.setdefault(attrs.get("service.name"), []).extend(spans)
+    assert {"api", "payments-svc", "ledger-svc", "card-network"} <= by_service.keys()
+    for service, component in (("payments-svc", "postgres"), ("payments-svc", "redis"), ("ledger-svc", "postgres")):
+        addresses = [a.get("value", {}).get("stringValue") for span in by_service[service] for a in span.get("attributes", []) if a["key"] == "server.address"]
+        assert peers[component] in addresses
+
+    for source, destination in (("api", "payments-svc"), ("api", "ledger-svc"),
+                                ("payments-svc", "ledger-svc"), ("payments-svc", "card-network")):
+        clients = [span for span in by_service[source] if span.get("kind") in (3, "SPAN_KIND_CLIENT")]
+        servers = [span for span in by_service[destination] if span.get("kind") in (2, "SPAN_KIND_SERVER")]
+        assert any(server.get("traceId") == client.get("traceId") and server.get("parentSpanId") == client.get("spanId")
+                   for client in clients for server in servers), (source, destination)

@@ -197,6 +197,16 @@ resource "aws_ecs_task_definition" "api" {
         }
       }
     },
+    merge(local.collector, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.api.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "otel-collector"
+        }
+      }
+    }),
     merge(local.fis_sidecar, {
       logConfiguration = {
         logDriver = "awslogs"

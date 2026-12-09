@@ -211,6 +211,16 @@ resource "aws_ecs_task_definition" "payments_svc" {
         }
       }
     },
+    merge(local.collector, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.payments_svc.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "otel-collector"
+        }
+      }
+    }),
     merge(local.fis_sidecar, {
       logConfiguration = {
         logDriver = "awslogs"
@@ -280,6 +290,16 @@ resource "aws_ecs_task_definition" "ledger_svc" {
         }
       }
     },
+    merge(local.collector, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.ledger_svc.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "otel-collector"
+        }
+      }
+    }),
     merge(local.fis_sidecar, {
       logConfiguration = {
         logDriver = "awslogs"
@@ -428,6 +448,16 @@ resource "aws_ecs_task_definition" "card_network" {
         }
       }
     },
+    merge(local.collector, {
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.card_network.name
+          awslogs-region        = "us-east-1"
+          awslogs-stream-prefix = "otel-collector"
+        }
+      }
+    }),
     merge(local.fis_sidecar, {
       logConfiguration = {
         logDriver = "awslogs"

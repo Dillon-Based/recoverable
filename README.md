@@ -250,3 +250,20 @@ make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_catalog_probes_preserve_ordinary_balance
 make demo-down
 ```
+
+### Trace export verification
+
+During the shared live session, run the following from the checkout containing this branch. The live test sends synthetic payment and balance traffic for one minute, then reads the disposable trace bucket and checks service identities, UTC partitions and datastore peer addresses, including the planted payments-to-postgres connection.
+
+```sh
+cd /Users/dillonheffernan/.codex/worktrees/5ed3/recoverable
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
+make demo-up
+RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
+# Keep the estate up for other live checks in this session.
+make demo-down
+```
+
+The collector writes OTLP JSON to the private, disposable bucket named by `terraform -chdir=infra/estate output -raw trace_bucket_name`. Collector errors appear in each service's CloudWatch log group under the `otel-collector` stream prefix. Teardown removes the objects and bucket; the existing teardown check runs afterward.

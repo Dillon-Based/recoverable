@@ -1,6 +1,7 @@
 """`api`: the estate's public edge. Serves /health for the ALB and Probes and
 forwards the payment path to `payments-svc`."""
 import os
+import telemetry
 from urllib.parse import urlsplit
 
 from common import DownstreamError, HttpClient, JsonHandler, payment_id_from_path, serve
@@ -52,6 +53,7 @@ def make_handler(payments_url, client, ledger_url=None):
 
 
 def main():
+    telemetry.initialize("api")
     payments_url = os.environ["PAYMENTS_URL"]
     serve(make_handler(payments_url, HttpClient(timeout=15.0), os.environ["LEDGER_URL"]))
 
