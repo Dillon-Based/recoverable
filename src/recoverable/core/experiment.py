@@ -78,7 +78,7 @@ class Clock(Protocol):
     def sleep(self, seconds: float) -> None: ...
 
 
-_FIELDS = {"fault_type", "mechanism", "adapter", "fault_duration_s", "resources"}
+_FIELDS = {"fault_type", "mechanism", "adapter", "fault_duration_s", "resources", "component"}
 
 
 def parse_experiments(data: object) -> dict[str, ExperimentSpec]:
@@ -99,6 +99,9 @@ def parse_experiments(data: object) -> dict[str, ExperimentSpec]:
             value = entry.get(key)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{path}.{key}: must be a non-empty string")
+        component = entry.get("component", name)
+        if not isinstance(component, str) or not component.strip():
+            raise ValueError(f"{path}.component: must be a non-empty string")
         duration = entry.get("fault_duration_s")
         if (
             isinstance(duration, bool)
@@ -117,7 +120,7 @@ def parse_experiments(data: object) -> dict[str, ExperimentSpec]:
             raise ValueError(f"{path}.resources: must be a non-empty list of strings")
         specs[name] = ExperimentSpec(
             name=name,
-            target_component=name,
+            target_component=component,
             fault_type=entry["fault_type"],
             mechanism=entry["mechanism"],
             adapter=entry["adapter"],

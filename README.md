@@ -132,6 +132,8 @@ The script waits for the task's SSM sidecar to be `Online`, posts payments once 
 
 Logs and AWS responses are saved under `test-results/fis-spike/<run>/` (gitignored). Judge a saved run again with `uv run python scripts/fis_spike_verdict.py test-results/fis-spike/<run>`.
 
+`infra/estate/fis_experiments.tf` adds one tagged FIS template per `adapter: fis` entry in `experiments.yaml` (stop one task, force a Postgres failover, and the redis blackhole at 4 minutes and as an 8-minute forced-abort variant). They reuse the same role and are not run by any script yet.
+
 ## Local checks
 
 `make ci-local` runs the credential-free checks; gitleaks runs locally when installed. `make test-live` is reserved for operator-run live tests. Terraform formatting and validation can be checked with `terraform fmt -check -recursive` and `terraform validate` in each initialized layer.

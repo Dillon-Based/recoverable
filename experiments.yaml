@@ -1,4 +1,13 @@
-# One entry per Experiment, named for its target Component.
+# One entry per Experiment, named for its target Component unless `component` says
+# otherwise (the forced-abort variant targets redis).
+#
+# `resources` lists what the mechanism acts on, as `<service>:<name>` strings, so the
+# runner can refuse unless each carries recoverable:demo=true:
+#   ecs:service/recoverable-demo/recoverable-<name>
+#   rds:db/recoverable-postgres
+#   fis:experiment-template/<entry name>
+# Each FIS template (infra/estate/fis_experiments.tf) is tagged
+# recoverable:experiment=<entry name> and recoverable:demo=true.
 card-network:
   fault_type: third-party-outage
   mechanism: stub-switch
@@ -6,3 +15,52 @@ card-network:
   fault_duration_s: 60
   resources:
     - /recoverable/card-network/mode
+api:
+  fault_type: task-stop
+  mechanism: fis-stop-task
+  adapter: fis
+  fault_duration_s: 60
+  resources:
+    - ecs:service/recoverable-demo/recoverable-api
+    - fis:experiment-template/api
+payments-svc:
+  fault_type: task-stop
+  mechanism: fis-stop-task
+  adapter: fis
+  fault_duration_s: 60
+  resources:
+    - ecs:service/recoverable-demo/recoverable-payments-svc
+    - fis:experiment-template/payments-svc
+ledger-svc:
+  fault_type: task-stop
+  mechanism: fis-stop-task
+  adapter: fis
+  fault_duration_s: 60
+  resources:
+    - ecs:service/recoverable-demo/recoverable-ledger-svc
+    - fis:experiment-template/ledger-svc
+postgres:
+  fault_type: failover
+  mechanism: fis-rds-reboot-failover
+  adapter: fis
+  fault_duration_s: 120
+  resources:
+    - rds:db/recoverable-postgres
+    - fis:experiment-template/postgres
+redis:
+  fault_type: network-blackhole
+  mechanism: fis-blackhole-port
+  adapter: fis
+  fault_duration_s: 240
+  resources:
+    - ecs:service/recoverable-demo/recoverable-payments-svc
+    - fis:experiment-template/redis
+redis-forced-abort:
+  component: redis
+  fault_type: network-blackhole
+  mechanism: fis-blackhole-port
+  adapter: fis
+  fault_duration_s: 480
+  resources:
+    - ecs:service/recoverable-demo/recoverable-payments-svc
+    - fis:experiment-template/redis-forced-abort

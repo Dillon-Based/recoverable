@@ -222,6 +222,20 @@ def test_parse_rejects(repo_root, change, field) -> None:
         parse_experiments(data)
 
 
+def test_component_defaults_to_the_entry_name_and_can_be_set(repo_root) -> None:
+    specs = parse_experiments(load_catalog(repo_root / "experiments.yaml"))
+    assert specs["card-network"].target_component == "card-network"
+    assert specs["redis-forced-abort"].target_component == "redis"
+
+
+@pytest.mark.parametrize("component", ["", "  ", 3, None])
+def test_parse_rejects_bad_component(repo_root, component) -> None:
+    data = load_catalog(repo_root / "experiments.yaml")
+    data["card-network"]["component"] = component
+    with pytest.raises(ValueError, match="component"):
+        parse_experiments(data)
+
+
 def test_fault_stops_at_its_duration_not_after_recovery(run) -> None:
     run(BASELINE + "S" * 5 + "F" * 80 + "S")
     start, stop = run.injector.times
