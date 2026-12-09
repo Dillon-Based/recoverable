@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from recoverable.adapters.terraform import TerraformPlanError, read_plan
+from recoverable.adapters.terraform import TerraformPlanError, TerraformStateError, read_plan, read_state
 from recoverable.core.model.graph import Snapshot
 from tests.support import plans
 from tests.support.plans import configured, plan, resource
@@ -202,3 +202,51 @@ def test_an_absent_or_unknown_peer_table_is_none(tmp_path: Path) -> None:
 def test_a_peer_table_of_another_shape_is_refused(tmp_path: Path, value: object) -> None:
     with pytest.raises(TerraformPlanError, match="data_peer_components"):
         _read(tmp_path, _with_peers({"value": value}))
+
+
+def _read_state(tmp_path: Path, state: object, plan: object) -> Snapshot:
+    state_path, plan_path = tmp_path / "state.json", tmp_path / "plan.json"
+    for path, document in ((state_path, state), (plan_path, plan)):
+        path.write_text(document if isinstance(document, str) else json.dumps(document), encoding="utf-8")
+    return read_state(state_path, plan_path)
+
+
+@pytest.mark.p0
+def test_state_gives_components_and_peers_and_the_plan_gives_declared_edges(tmp_path: Path) -> None:
+    peers = [{"address": "db.example", "component": "ledger-svc"}]
+    deployed = plans.state_of(plans.two_service_plan())
+    deployed["values"]["outputs"] = {"data_peer_components": {"value": peers}}
+    proposed = plans.two_service_plan()
+    proposed["planned_values"]["root_module"]["resources"].append(
+        plans.resource("aws_ecs_service.config_svc", "config-svc")
+    )
+
+    snapshot = _read_state(tmp_path, deployed, proposed)
+
+    assert _flags(snapshot) == {"api": (False, True), "ledger-svc": (False, False)}
+    assert _edges(snapshot) == {("api", "ledger-svc")}
+    assert [(p.address, p.component) for p in snapshot.peers] == [("db.example", "ledger-svc")]
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("state", "problem"),
+    [
+        ("{", "not JSON"),
+        ({}, "format_version"),
+        (plans.two_service_plan(), "is a plan"),
+        ({"format_version": "1.0"}, "is the estate up"),
+        ({"format_version": "1.0", "values": {"root_module": {}}}, "is the estate up"),
+        ({"format_version": "1.0", "values": {"root_module": {"child_modules": [{}]}}}, "child modules"),
+    ],
+    ids=["not-json", "not-state", "a-plan", "destroyed", "no-resources", "child-modules"],
+)
+def test_unusable_state_is_refused(tmp_path: Path, state: object, problem: str) -> None:
+    with pytest.raises(TerraformStateError, match=problem):
+        _read_state(tmp_path, state, plans.two_service_plan())
+
+
+@pytest.mark.p1
+def test_a_bad_plan_beside_good_state_is_the_plans_fault(tmp_path: Path) -> None:
+    with pytest.raises(TerraformPlanError, match="not JSON"):
+        _read_state(tmp_path, plans.state_of(plans.two_service_plan()), "{")

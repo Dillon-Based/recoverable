@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import datetime, timedelta
 
 from pydantic.json_schema import GenerateJsonSchema
@@ -35,11 +35,24 @@ class NoSpansInWindow(ValueError):
     """No CLIENT span starts in the window, so the traces show no calls either way."""
 
 
-def observe(spans: Iterable[Span], snapshot: Snapshot, as_of: datetime, window: timedelta) -> Observed:
+class IdleEntryPoint(ValueError):
+    """An entry point made no call in the window, so the traces show only background calls from it."""
+
+
+def observe(
+    spans: Iterable[Span],
+    snapshot: Snapshot,
+    as_of: datetime,
+    window: timedelta,
+    *,
+    entry_points: Collection[str] = (),
+) -> Observed:
     """The calls of the CLIENT spans that start in the `window` up to `as_of`, in Component ids.
 
     A CLIENT span calls the service of each SERVER span that is its child, whenever that
-    started, else the Component that owns its peer address. Raises NoPeerTable and NoSpansInWindow.
+    started, else the Component that owns its peer address. Each of `entry_points` must have
+    made one of those calls: a service's own workers call others with no request to serve.
+    Raises NoPeerTable, NoSpansInWindow and IdleEntryPoint.
     """
     if snapshot.peers is None:
         raise NoPeerTable("no table of peer addresses to Components")
@@ -48,6 +61,9 @@ def observe(spans: Iterable[Span], snapshot: Snapshot, as_of: datetime, window: 
     calls = [span for span in spans if span.kind == "client" and since <= span.start <= as_of]
     if not calls:
         raise NoSpansInWindow(f"no CLIENT spans start in the {window} before {as_of.isoformat()}")
+    idle = set(entry_points) - {span.service for span in calls}
+    if idle:
+        raise IdleEntryPoint(", ".join(sorted(idle)))
 
     served: dict[tuple[str, str], set[str]] = {}  # (trace, parent span) to the services that served it
     for span in spans:

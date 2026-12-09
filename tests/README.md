@@ -208,8 +208,8 @@ output is known, two OTLP JSON traces (a synthetic balance Probe, and a payment
 with the planted `payments-svc -> postgres` coupling and one unknown peer) and
 the `graph.json` they must give with the committed `services.yaml` at
 `--as-of 2026-12-08T00:00:00Z`. The spans start five minutes before that.
-The estate exports no traces yet (story 1.9), so the span shapes are an
-assumption to check against a real export.
+No real export has been captured yet, so the span shapes are an
+assumption to check in the first live Discovery session (README, Live Discovery).
 
 ### Card network and pending settlement
 

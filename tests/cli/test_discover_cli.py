@@ -1,7 +1,8 @@
-"""`recoverable discover --plan`: the file it writes, exit codes and messages."""
+"""`recoverable discover`: the files it writes, exit codes and messages."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 from botocore.exceptions import NoCredentialsError
 
+from recoverable.adapters.ledger_store import load_records
 from recoverable.cli import discover
 from tests.builders import PROBE_TIMEOUT_S, STARTING_IMPACT_TOLERANCE_S
 from tests.support import otlp, plans
@@ -19,6 +21,7 @@ from tests.support import otlp, plans
 AS_OF = "2026-12-08T00:00:00Z"
 COMMITTED_CATALOG = Path(__file__).resolve().parents[2] / "services.yaml"
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/discovery"
+CONTROLS = COMMITTED_CATALOG.parent / "controls"
 
 
 def _catalog(entry_point: str = "api") -> str:
@@ -319,3 +322,137 @@ def test_a_bucket_error_names_the_source_and_writes_nothing(
     assert exit_.value.code == 1
     assert capsys.readouterr().err == "s3://bucket/traces: Unable to locate credentials\n"
     assert not (tmp_path / "state").exists()
+
+
+def _state_file(directory: Path, document: object | None = None) -> str:
+    """The deployed state of the discovery fixtures' plan, or `document`."""
+    if document is None:
+        document = plans.state_of(json.loads((FIXTURES / "plan.json").read_bytes()))
+    path = directory / "state.json"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return str(path)
+
+
+def _discover_live(cwd: Path, *args: str, state: object | None = None) -> subprocess.CompletedProcess[str]:
+    return _discover_fixtures(
+        cwd, "--state", _state_file(cwd, state), "--controls", str(CONTROLS), *args,
+    )
+
+
+def _wrote_nothing(cwd: Path) -> bool:
+    return not (cwd / "state").exists() and not (cwd / "evidence").exists()
+
+
+@pytest.mark.p0
+def test_a_live_run_writes_the_state_graph_and_one_stamped_record(tmp_path: Path) -> None:
+    result = _discover_live(tmp_path, "--traces", str(FIXTURES / "traces"))
+
+    assert result.returncode == 0, result.stderr
+    graph = (tmp_path / "state/graph.json").read_bytes()
+    expected = json.loads((FIXTURES / "graph.json").read_bytes())
+    assert json.loads(graph) == {**expected, "basis": "state"}
+    assert (tmp_path / "state/observed.json").is_file()
+    [record] = load_records(tmp_path / "evidence/ledger")
+    assert "nist-csf-2.0:ID.AM" in record.controls
+    assert record.recorded_at == datetime(2026, 12, 8, tzinfo=UTC)
+    assert record.body.basis == "state"
+    assert record.body.graph_sha256 == hashlib.sha256(graph).hexdigest()
+    assert record.body.component_count == 6
+    [written] = (tmp_path / "evidence/ledger").rglob("*.jsonl")
+    assert f"{written.relative_to(tmp_path)}: Discovery Record" in result.stdout
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("observations", [(), ("--observed", "observed.json")], ids=["neither", "observed"])
+def test_state_without_traces_is_a_usage_error(tmp_path: Path, observations: tuple[str, ...]) -> None:
+    result = _discover_live(tmp_path, *observations)
+
+    assert result.returncode == 2
+    assert "--state needs --traces" in result.stderr
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("state", "problem"),
+    [({"format_version": "1.0"}, "is the estate up"), (plans.two_service_plan(), "is a plan")],
+    ids=["estate-down", "a-plan"],
+)
+def test_unusable_state_exits_1_and_writes_nothing(tmp_path: Path, state: object, problem: str) -> None:
+    result = _discover_live(tmp_path, "--traces", str(FIXTURES / "traces"), state=state)
+
+    assert result.returncode == 1
+    assert result.stderr.startswith(f"{tmp_path / 'state.json'}: ") and problem in result.stderr
+    assert "Traceback" not in result.stderr
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+def test_a_missing_state_file_is_named(tmp_path: Path) -> None:
+    result = _discover_fixtures(tmp_path, "--state", "absent.json", "--traces", str(FIXTURES / "traces"))
+
+    assert result.returncode == 1
+    assert result.stderr.startswith("absent.json: ")
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+def test_an_unusable_control_map_exits_1_and_writes_nothing(tmp_path: Path) -> None:
+    # `controls/` is not in the run's directory, so the default is missing.
+    result = _discover_fixtures(
+        tmp_path, "--state", _state_file(tmp_path), "--traces", str(FIXTURES / "traces")
+    )
+
+    assert result.returncode == 1
+    assert result.stderr.startswith("controls: ") and "does not exist" in result.stderr
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("callers", "problem"),
+    [((), "no calls (CLIENT spans)"), (("payments-svc",), "no calls from entry point api")],
+    ids=["no-spans", "background-calls-only"],
+)
+def test_an_unprobed_estate_writes_no_files_and_no_record(
+    tmp_path: Path, callers: tuple[str, ...], problem: str
+) -> None:
+    """A deployed estate is never silent: `payments-svc` polls `card-network` on its own."""
+    traces = tmp_path / "unprobed"
+    traces.mkdir()
+    started = datetime(2026, 12, 7, 23, 55, tzinfo=UTC)
+    for caller in callers:
+        call = otlp.span(started, server__address="card-network.recoverable.local")
+        (traces / f"{caller}.json").write_text(json.dumps(otlp.export(caller, call)), encoding="utf-8")
+
+    result = _discover_live(tmp_path, "--traces", str(traces))
+
+    assert result.returncode == 1
+    assert problem in result.stderr and "Traceback" not in result.stderr
+    assert _wrote_nothing(tmp_path)
+
+
+@pytest.mark.p1
+def test_a_plan_run_writes_no_record(tmp_path: Path) -> None:
+    result = _discover_fixtures(tmp_path, "--traces", str(FIXTURES / "traces"))
+
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "evidence").exists()
+
+
+@pytest.mark.p0
+def test_the_committed_plan_agrees_with_the_expected_graph(tmp_path: Path) -> None:
+    """A live run is judged against the expected graph, so the real plan must not disagree with it."""
+    result = _run(
+        tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF,
+        catalog=None,
+    )
+
+    assert result.returncode == 0, result.stderr
+    declared = json.loads((tmp_path / "state/graph.json").read_bytes())
+    expected = json.loads((FIXTURES / "graph.json").read_bytes())
+    assert declared["components"] == expected["components"]
+    assert declared["dependencies"] == expected["dependencies"]
+    assert [(e["from"], e["to"]) for e in declared["edges"]] == [
+        (e["from"], e["to"]) for e in expected["edges"] if not e["hidden_coupling"]
+    ]
