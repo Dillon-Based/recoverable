@@ -1,6 +1,7 @@
 """Command-line entry point."""
 import argparse
 import json
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -76,6 +77,13 @@ def _rfc_3339(value: str) -> datetime:
         raise argparse.ArgumentTypeError(f"{value!r} is not a UTC RFC 3339 timestamp with Z") from None
 
 
+def _pull_request(value: str) -> tuple[str, int]:
+    match = re.fullmatch(r"([\w.-]+/[\w.-]+)#([1-9][0-9]*)", value)
+    if not match:
+        raise argparse.ArgumentTypeError(f"{value!r} is not OWNER/REPO#NUMBER")
+    return match[1], int(match[2])
+
+
 def _minutes(value: str) -> int:
     if not value.isdecimal() or not 1 <= int(value) <= _MOST_MINUTES:
         raise argparse.ArgumentTypeError(f"{value!r} is not a whole number of minutes from 1 to {_MOST_MINUTES}")
@@ -145,6 +153,7 @@ def main() -> None:
     check.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     check.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     check.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+    check.add_argument("--post-to", type=_pull_request, metavar="OWNER/REPO#N", help="also create or update the one comment on this pull request; needs GITHUB_TOKEN (API root: GITHUB_API_URL)")
     experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
     experiment.add_argument("component", help="the Component to disrupt")
     experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
@@ -167,7 +176,7 @@ def main() -> None:
             parser.error("--observed needs --base-plan and --head-plan")
         run_check(args.base_graph, args.head_graph, args.catalog, args.ledger,
                   args.as_of or datetime.now(UTC).replace(microsecond=0),
-                  args.base_plan, args.head_plan, args.observed)
+                  args.base_plan, args.head_plan, args.observed, args.post_to)
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")

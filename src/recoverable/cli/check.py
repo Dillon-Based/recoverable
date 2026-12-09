@@ -1,8 +1,9 @@
 """The Resilience Check wiring: with the plans, the only module besides `cli.discover` that reads Terraform (AD-2, AD-8).
 
-Reads two graphs, or two plans and the observed edges, plus the catalog and the ledger; prints the comment, writes nothing.
+Reads two graphs, or two plans and the observed edges, plus the catalog and the ledger; prints the comment, writes nothing; with `--post-to` it also posts it.
 """
 
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,7 @@ import yaml
 from jinja2 import TemplateError
 
 from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.terraform import read_plan
 from recoverable.cli.discover import _fail
@@ -61,12 +63,18 @@ def check(
     base_plan: Path | None = None,
     head_plan: Path | None = None,
     observed: Path | None = None,
+    post_to: tuple[str, int] | None = None,
 ) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
     The graphs come from `base_graph` and `head_graph`, or from `base_plan` and `head_plan` with the
-    `observed` edges of the base commit; both use `as_of`. A missing `ledger` means every Dependency is Untested.
+    `observed` edges of the base commit; both use `as_of`. With `post_to` (repository, pull request number) the comment is
+    also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A missing `ledger` means every Dependency is Untested.
     """
+    token = os.environ.get("GITHUB_TOKEN")
+    if post_to is not None and not token:
+        print("GITHUB_TOKEN is not set; nothing was posted", file=sys.stderr)
+        raise SystemExit(1)
     data = _catalog(catalog)
     if base_plan is not None:
         try:
@@ -93,3 +101,10 @@ def check(
     except TemplateError as exc:
         _fail(Path("templates/runbook"), exc)
     print(comment, end="")
+    if post_to is not None:
+        repo, number = post_to
+        try:
+            upsert_comment(repo, number, comment, token, os.environ.get("GITHUB_API_URL") or "https://api.github.com")
+        except GithubError as exc:
+            print(f"could not post the comment to {repo}#{number}: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
