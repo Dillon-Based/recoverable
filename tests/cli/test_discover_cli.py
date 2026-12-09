@@ -456,3 +456,14 @@ def test_the_committed_plan_agrees_with_the_expected_graph(tmp_path: Path) -> No
     assert [(e["from"], e["to"]) for e in declared["edges"]] == [
         (e["from"], e["to"]) for e in expected["edges"] if not e["hidden_coupling"]
     ]
+
+
+@pytest.mark.p0
+def test_the_real_export_gives_the_expected_graph(tmp_path: Path) -> None:
+    """Four traces captured from the deployed estate: a payment, a balance read and both worker polls."""
+    result = _discover_fixtures(tmp_path, "--traces", str(FIXTURES / "real-export"))
+
+    assert result.returncode == 0, result.stderr
+    expected = json.loads((FIXTURES / "graph.json").read_bytes())
+    # The estate traces no call outside its Components, unlike the hand-written fixtures.
+    assert json.loads((tmp_path / "state/graph.json").read_bytes()) == {**expected, "unmapped_peers": []}
