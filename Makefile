@@ -45,3 +45,9 @@ discover:
 # Operator only: needs the deployed estate and AWS credentials; reads shared state only.
 fixtures:
 	./scripts/plan-fixture.sh
+
+.PHONY: experiment
+
+# Operator only, on a deployed estate with AWS credentials. Never commits or pushes.
+experiment:
+	./scripts/experiment.sh

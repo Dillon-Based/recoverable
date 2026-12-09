@@ -135,7 +135,14 @@ def main() -> None:
     runbooks.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     runbooks.add_argument("--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files")
     runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
+    experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
+    experiment.add_argument("component", help="the Component to disrupt")
+    experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
     args = parser.parse_args()
+    if args.command == "experiment":
+        from recoverable.cli.experiment import experiment as run_experiment_command
+
+        run_experiment_command(args.component, args.variant)
     if args.command == "runbooks":
         run_runbooks(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
                      ledger=args.ledger, base_graph=args.base_graph)
