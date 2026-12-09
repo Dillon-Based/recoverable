@@ -9,8 +9,17 @@ from pydantic import ValidationError
 from recoverable.adapters.ledger_store import load_records
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.core.model.graph import Graph
-from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR, MissingDependencies, render
+from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR, MissingDependencies, diff, render
 from recoverable.core.status import dependency_statuses
+
+
+def _load_graph(path: Path) -> Graph:
+    try:
+        return Graph.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError) as exc:
+        _fail(path, exc)
+    except ValidationError as exc:
+        _fail(path, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}")
 
 
 def runbooks(
@@ -20,18 +29,16 @@ def runbooks(
     out: Path,
     templates: Path = Path("templates/runbook"),
     ledger: Path = Path("evidence/ledger"),
+    base_graph: Path | None = None,
 ) -> None:
     """Write one `<id>.md` per catalog Business Service into `out`; nothing unless every input is usable.
 
-    A missing `ledger` is an empty one: every Critical Dependency is Untested.
+    A missing `ledger` is an empty one: every Critical Dependency is Untested. With `base_graph`,
+    `graph` is the proposed graph: print each changed Runbook's diff and write no files.
     """
     data = valid_catalog(catalog)
-    try:
-        parsed = Graph.model_validate_json(graph.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError) as exc:
-        _fail(graph, exc)
-    except ValidationError as exc:
-        _fail(graph, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}")
+    parsed = _load_graph(graph)
+    base = None if base_graph is None else _load_graph(base_graph)
     try:
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
@@ -48,6 +55,10 @@ def runbooks(
     if GENERIC_RECOVERY not in sources:
         _fail(templates, f"no {GENERIC_RECOVERY} template")
     try:
+        if base is not None:
+            for text in diff(base, parsed, data, sources, as_of, records).values():
+                print(text, end="")
+            return
         rendered = render(parsed, data, sources, as_of, records)
     except MissingDependencies as exc:
         _fail(graph, exc)

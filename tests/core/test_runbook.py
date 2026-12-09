@@ -133,3 +133,41 @@ def test_unknown_component_gets_the_generic_recovery_steps():
     text = render(_graph(dependencies=rows, components=components), CATALOG, TEMPLATES, AS_OF)["view-balance"]
     assert "No recovery steps are written for `config-svc` yet." in "\n".join(_recovery_of(text, "config-svc"))
     assert "No recovery steps are written" not in "\n".join(_recovery_of(text, "postgres"))
+
+
+def _with_config_svc(graph: Graph, services: tuple[str, ...]) -> Graph:
+    rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
+    rows += [
+        {"business_service": s, "component": "config-svc", "critical": True, "noncritical_reason": None}
+        for s in services
+    ]
+    comps = [c.model_dump(mode="json") for c in graph.components]
+    comps.append({"id": "config-svc", "third_party": False, "entry_point": False})
+    return _graph(dependencies=rows, components=comps)
+
+
+def test_diff_names_config_svc_untested_for_both_services():
+    from recoverable.core.runbook import diff
+
+    proposed = _with_config_svc(_graph(), ("make-a-payment", "view-balance"))
+    diffs = diff(_graph(), proposed, CATALOG, TEMPLATES, AS_OF)
+    assert set(diffs) == {"make-a-payment", "view-balance"}
+    for text in diffs.values():
+        assert "+- `config-svc`" in text
+        assert "+  - Dependency Status: Untested" in text
+    assert diff(_graph(), proposed, CATALOG, TEMPLATES, AS_OF) == diffs
+
+
+def test_diff_of_identical_graphs_is_empty_and_ignores_graph_header():
+    from recoverable.core.runbook import diff
+
+    later = _graph(as_of="2026-12-09T00:00:00Z")
+    assert diff(_graph(), _graph(), CATALOG, TEMPLATES, AS_OF) == {}
+    assert diff(_graph(), later, CATALOG, TEMPLATES, AS_OF) == {}
+
+
+def test_diff_for_a_change_reaching_one_service_has_one_entry():
+    from recoverable.core.runbook import diff
+
+    proposed = _with_config_svc(_graph(), ("make-a-payment",))
+    assert set(diff(_graph(), proposed, CATALOG, TEMPLATES, AS_OF)) == {"make-a-payment"}

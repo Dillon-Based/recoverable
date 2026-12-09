@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -98,3 +99,36 @@ def render(
             coverage=str(report.coverage(service_id)),
         )
     return runbooks
+
+
+def diff(
+    base: Graph,
+    proposed: Graph,
+    catalog: dict,
+    templates: dict[str, str],
+    as_of: datetime,
+    records: Iterable[Record] = (),
+) -> dict[str, str]:
+    """Business Service id to the unified diff of its Runbook from `base` to `proposed`.
+
+    Both sides use the same catalog, templates, ledger and `as_of`, and the proposed graph is
+    stamped with the base graph's own `basis` and `as_of`, so only Dependencies show as changes.
+    A Business Service whose Runbook is unchanged is left out.
+    """
+    records = tuple(records)
+    proposed = proposed.model_copy(update={"basis": base.basis, "as_of": base.as_of})
+    before = render(base, catalog, templates, as_of, records)
+    after = render(proposed, catalog, templates, as_of, records)
+    diffs: dict[str, str] = {}
+    for service_id in sorted(before):
+        if before[service_id] == after[service_id]:
+            continue
+        diffs[service_id] = "".join(
+            difflib.unified_diff(
+                before[service_id].splitlines(keepends=True),
+                after[service_id].splitlines(keepends=True),
+                fromfile=f"base/{service_id}.md",
+                tofile=f"proposed/{service_id}.md",
+            )
+        )
+    return diffs

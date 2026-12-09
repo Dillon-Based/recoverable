@@ -125,11 +125,12 @@ def main() -> None:
     runbooks.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     runbooks.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     runbooks.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
+    runbooks.add_argument("--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files")
     runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
     args = parser.parse_args()
     if args.command == "runbooks":
         run_runbooks(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
-                     ledger=args.ledger)
+                     ledger=args.ledger, base_graph=args.base_graph)
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")

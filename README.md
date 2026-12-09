@@ -312,6 +312,8 @@ The collector writes OTLP JSON to the private, disposable bucket named by `terra
 
 `uv run recoverable runbooks` writes one Markdown Runbook per Business Service in the catalog, `<id>.md`, from the graph and the templates in `templates/runbook/`. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--ledger evidence/ledger`, `--out runbooks`, and `--as-of` the run's start time (UTC RFC 3339 with `Z`). The same graph, catalog, templates and `--as-of` give byte-identical files.
 
+With `--base-graph PATH`, `--graph` is the proposed graph: the command prints a unified diff for each Business Service whose Runbook changes, writes no files, and prints nothing when none does. Both sides use the same catalog, templates, ledger and `--as-of`; the same function, `core.runbook.diff`, is what the Resilience Check calls.
+
 Each Runbook shows its Coverage and, for every Critical Dependency, its Dependency Status with the date, Disruption Duration and record id of the latest Result in the Evidence Ledger. The status comes from the latest Result recorded at or before `--as-of`: Passing or Failing, or Stale if that record is more than 90 days old (even a failed one); an aborted Result is Failing, and no Result is Untested. A missing `--ledger` means every Critical Dependency is Untested. The command prints the overall Coverage when it finishes.
 
 Each Critical Dependency also carries that Component's recovery steps, from `templates/runbook/recovery/<component>.md.j2` (api, payments-svc, ledger-svc, postgres, redis, card-network), or `generic.md.j2` for any other Component. The steps describe only behavior the estate and sample app have; a missing `recovery/generic.md.j2` exits 1.
