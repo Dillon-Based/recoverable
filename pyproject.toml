@@ -23,6 +23,9 @@ dev = [
   "pytest-timeout>=2.4",
   "import-linter>=2.17,<3",
   "jsonschema>=4.23,<5",
+  "opentelemetry-sdk==1.36.0",
+  "opentelemetry-exporter-otlp-proto-http==1.36.0",
+  "boto3==1.44.20",
 ]
 
 [build-system]

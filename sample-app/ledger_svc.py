@@ -1,6 +1,7 @@
 """`ledger-svc`: the only declared writer of payments. Owns the `payments`
 table in `postgres`, creates it on start, inserts and reads payments."""
 import os
+import telemetry
 import sys
 import time
 import uuid
@@ -67,13 +68,19 @@ class PostgresStore:
     def __init__(self, dsn):
         self.dsn = dsn
 
+    def _peer(self):
+        from psycopg.conninfo import conninfo_to_dict
+        peer = conninfo_to_dict(self.dsn)
+        return peer.get("host", "localhost"), peer.get("port", 5432)
+
     def _run(self, sql, params=()):
         import psycopg
 
         try:
-            with psycopg.connect(self.dsn, connect_timeout=5) as conn:
-                cursor = conn.execute(sql, params)
-                return cursor.fetchone() if cursor.description else None
+            with telemetry.dependency_span("postgresql", *self._peer()):
+                with psycopg.connect(self.dsn, connect_timeout=5) as conn:
+                    cursor = conn.execute(sql, params)
+                    return cursor.fetchone() if cursor.description else None
         except psycopg.Error as error:
             raise StoreError(str(error)) from error
 
@@ -106,8 +113,9 @@ class PostgresStore:
         import psycopg
 
         try:
-            with psycopg.connect(self.dsn, connect_timeout=5) as conn:
-                return [_row(row) for row in conn.execute(f"SELECT {COLUMNS} FROM payments WHERE status = 'pending_authorization' ORDER BY created_at LIMIT 100").fetchall()]
+            with telemetry.dependency_span("postgresql", *self._peer()):
+                with psycopg.connect(self.dsn, connect_timeout=5) as conn:
+                    return [_row(row) for row in conn.execute(f"SELECT {COLUMNS} FROM payments WHERE status = 'pending_authorization' ORDER BY created_at LIMIT 100").fetchall()]
         except psycopg.Error as error:
             raise StoreError(str(error)) from error
 
@@ -230,6 +238,7 @@ def make_handler(store):
 
 
 def main():
+    telemetry.initialize("ledger-svc")
     store = PostgresStore(os.environ["DATABASE_URL"])
     while True:
         try:

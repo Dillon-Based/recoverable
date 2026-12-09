@@ -7,6 +7,7 @@ Terraform ties `payments-svc` to `postgres` (the planted hidden coupling).
 """
 import json
 import os
+import telemetry
 import sys
 import time
 import threading
@@ -217,7 +218,8 @@ class RedisCache:
         import redis
 
         try:
-            return fn(*args, **kwargs)
+            with telemetry.dependency_span("redis", self.client.connection_pool.connection_kwargs.get("host", "localhost"), self.client.connection_pool.connection_kwargs.get("port", 6379)):
+                return fn(*args, **kwargs)
         except redis.RedisError as error:
             raise CacheError(str(error)) from error
 
@@ -240,8 +242,11 @@ def postgres_daily_total(dsn):
         import psycopg
 
         try:
-            with psycopg.connect(dsn, connect_timeout=5) as conn:
-                return int(conn.execute(DAILY_TOTAL, (account,)).fetchone()[0])
+            from psycopg.conninfo import conninfo_to_dict
+            peer = conninfo_to_dict(dsn)
+            with telemetry.dependency_span("postgresql", peer.get("host", "localhost"), peer.get("port", 5432)):
+                with psycopg.connect(dsn, connect_timeout=5) as conn:
+                    return int(conn.execute(DAILY_TOTAL, (account,)).fetchone()[0])
         except psycopg.Error as error:
             raise LimitError(str(error)) from error
 
@@ -262,6 +267,7 @@ def fetch_dsn():
 
 
 def main():
+    telemetry.initialize("payments-svc")
     import redis
 
     client = redis.Redis(

@@ -1,5 +1,6 @@
 """Switchable card-network availability stub."""
 import os
+import telemetry
 import threading
 import time
 
@@ -57,6 +58,7 @@ def make_handler(poller):
 
 
 def main():
+    telemetry.initialize("card-network")
     import boto3
     from botocore.config import Config
 

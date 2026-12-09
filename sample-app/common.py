@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import telemetry
+
 PORT = 8080
 
 
@@ -25,6 +27,12 @@ class HttpClient:
         self.timeout = timeout
 
     def request(self, method, url, body=None, headers=None):
+        with telemetry.client_span(method, url):
+            propagated = dict(headers or {})
+            telemetry.inject(propagated)
+            return self._request(method, url, body, propagated)
+
+    def _request(self, method, url, body=None, headers=None):
         data = None if body is None else json.dumps(body).encode()
         request = Request(url, data=data, method=method, headers=dict(headers or {}))
         if data is not None:
@@ -58,6 +66,16 @@ class JsonHandler(BaseHTTPRequestHandler):
     """Base handler: JSON responses, JSON request bodies and a /health route.
     Answers HTTP/1.0 (one request per connection), so an unread request body
     can never be parsed as the next request."""
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for method in ("GET", "POST"):
+            handler = cls.__dict__.get(f"do_{method}")
+            if handler is not None:
+                def wrapped(self, _handler=handler, _method=method):
+                    with telemetry.server_span(_method, self.headers):
+                        return _handler(self)
+                setattr(cls, f"do_{method}", wrapped)
 
     def send_json(self, status, payload):
         body = (json.dumps(payload, separators=(",", ":")) + "\n").encode()
