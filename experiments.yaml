@@ -43,7 +43,7 @@ postgres:
   fault_type: failover
   mechanism: fis-rds-reboot-failover
   adapter: fis
-  fault_duration_s: 120
+  fault_duration_s: 90
   resources:
     - rds:db/recoverable-postgres
     - fis:experiment-template/postgres

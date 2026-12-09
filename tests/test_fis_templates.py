@@ -65,7 +65,7 @@ def test_no_template_carries_a_component_tag(planned_templates) -> None:
 
 
 def test_fault_durations(specs) -> None:
-    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 120,
+    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 90,
                 "redis": 60, "redis-forced-abort": 480}
     assert {n: specs[n].fault_duration_s for n in expected} == expected
 
