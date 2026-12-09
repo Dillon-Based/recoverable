@@ -32,5 +32,10 @@ Set up once, for `aws-oidc.yml`:
 - [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_EXPERIMENT_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw experiment_role_arn`
 - [ ] After merge: Actions → `aws-oidc` → **Run workflow** on `main`. It prints the assumed `recoverable-experiment` role
 
+Set up once more, for `experiment.yml` (it reuses the environment and the variable above):
+
+- [ ] `main` must let `github-actions[bot]` push directly. If `main` is branch-protected, add the bot to the bypass list, or the workflow cannot commit the record
+- [ ] After merge, with the estate up: Actions → `experiment` → **Run workflow** on `main` with `component` = `card-network`. One `evidence/ledger/*-experiment-*.jsonl` and the affected Runbooks appear on `main`
+
 The ARN contains the account id. It is not a credential, but a variable is not
 masked, so it can show in this public repository's run logs.
