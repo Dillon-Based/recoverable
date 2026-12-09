@@ -1,0 +1,113 @@
+"""The manually triggered Experiment workflow (epic-experiments R1, R4; spine AD-12, AD-13).
+
+Static: it reads the YAML as text, like `test_workflows.py`, and runs nothing. A planted
+change to the trigger, the environment, the concurrency group or the guard-before-push
+order must fail here, because no CI run exercises this workflow.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tests.test_workflows import _child, _jobs, _steps, workflow_violations
+
+NAME = "experiment.yml"
+
+
+def _lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line and not line.lstrip().startswith("#")]
+
+
+def _job(text: str) -> list[str]:
+    jobs = _jobs(_lines(text))
+    assert list(jobs) == ["experiment"]
+    return jobs["experiment"]
+
+
+def _runs(step: str) -> str:
+    """The shell of a step: its `run:` value and the block under it."""
+    match = re.search(r"^[ -]*run:(.*(?:\n(?:[ ]{10,}.*|))*)", step, re.MULTILINE)
+    return match[1] if match else ""
+
+
+@pytest.fixture
+def text(repo_root: Path) -> str:
+    return (repo_root / ".github/workflows" / NAME).read_text()
+
+
+@pytest.mark.p1
+def test_the_only_trigger_is_manual(text: str) -> None:
+    on = _child(_lines(text), "on", 0)
+
+    assert re.findall(r"^\s{2}(\w+):", on, re.MULTILINE) == ["workflow_dispatch"]
+
+
+@pytest.mark.p1
+def test_it_runs_in_the_experiments_environment_with_the_experiment_role(text: str) -> None:
+    job = _job(text)
+
+    assert _child(job, "environment", 4).strip() == "experiments"
+    assert re.search(r"role-to-assume:\s*\$\{\{\s*vars\.AWS_EXPERIMENT_ROLE_ARN\s*\}\}", text)
+    assert _child(_lines(text), "permissions", 0).strip() == "{}"
+    own = _child(job, "permissions", 4)
+    assert re.search(r"id-token:\s*write", own) and re.search(r"contents:\s*write", own)
+
+
+@pytest.mark.p1
+def test_writers_share_one_concurrency_group_and_never_cancel(text: str) -> None:
+    concurrency = _child(_job(text), "concurrency", 4)
+
+    assert re.search(r"group:\s*repo-writer\s*$", concurrency, re.MULTILINE)
+    assert re.search(r"cancel-in-progress:\s*false", concurrency)
+
+
+@pytest.mark.p1
+def test_the_guard_runs_before_the_push_and_before_every_push_attempt(text: str) -> None:
+    steps = _steps(_job(text))
+    guard = next(i for i, s in enumerate(steps) if "ledger-guard" in _runs(s))
+    push = next(i for i, s in enumerate(steps) if "git push" in _runs(s))
+    experiment = next(i for i, s in enumerate(steps) if "recoverable experiment" in _runs(s))
+    shell = _runs(steps[push])
+
+    assert experiment < guard < push
+    assert shell.index("ledger-guard") < shell.index("git push")
+    assert "for attempt in" in shell and "git rebase" in shell and "git rebase --abort" in shell
+
+
+@pytest.mark.p1
+def test_it_stages_only_the_ledger_and_the_runbooks_and_never_forces(text: str) -> None:
+    shell = "\n".join(_runs(s) for s in _steps(_job(text)))
+
+    assert re.findall(r"git add (.*)", shell) == ["evidence/ledger runbooks"]
+    assert not re.search(r"--force|--force-with-lease|push\s+(-\w*f|\+)", shell)
+    assert "git push origin HEAD:main" in shell
+
+
+@pytest.mark.p1
+def test_inputs_reach_the_shell_only_through_env(text: str) -> None:
+    steps = _steps(_job(text))
+
+    assert [s for s in steps if "${{" in _runs(s)] == []
+    assert any("COMPONENT: ${{ inputs.component }}" in s for s in steps)
+    check = next(s for s in steps if "must be lowercase" in s)
+    assert "[a-z0-9-]+" in check and check.index("exit 1") < text.index("configure-aws-credentials")
+
+
+@pytest.mark.p1
+def test_a_failed_run_still_pushes_its_record_and_then_fails_the_job(text: str) -> None:
+    steps = _steps(_job(text))
+    run = next(s for s in steps if "recoverable experiment" in _runs(s))
+
+    assert "|| rc=$?" in run and 'echo "rc=$rc" >> "$GITHUB_OUTPUT"' in run
+    assert "steps.run.outputs.rc" in steps[-1] and 'exit "$RC"' in steps[-1]
+    assert "git diff --cached --quiet" in text
+
+
+@pytest.mark.p1
+def test_it_passes_the_oidc_and_pinning_checks(text: str) -> None:
+    assert workflow_violations(NAME, text) == []
+    assert [r for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
+            if not re.search(r"@[0-9a-f]{40}$", r)] == []

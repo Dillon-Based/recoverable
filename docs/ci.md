@@ -5,7 +5,7 @@ and on manual dispatch. It holds no AWS credentials and needs no secrets
 (epic-sample-estate R11; PRD §7 "testable without AWS"). Experiments never run
 in CI (PRD §5).
 
-The one workflow that reaches AWS today is `aws-oidc.yml` (below).
+The workflows that reach AWS today are `aws-oidc.yml` and `experiment.yml` (below).
 
 ## Jobs
 
@@ -126,6 +126,19 @@ the logs can show the account id. Setup is in `ci-secrets-checklist.md`.
 every AWS step after an OIDC role assumption in its own job, actions pinned to
 commit SHAs, and no AWS access in `test.yml`.
 
+## `experiment.yml`: one Experiment from GitHub
+
+Manual (`workflow_dispatch`) only, with inputs `component` and optional `variant`
+(the same as `make experiment`). It runs in the `experiments` environment, assumes
+`recoverable-experiment`, runs the Experiment, runs the ledger guard, then commits
+`evidence/ledger` and `runbooks` and pushes to `main` with rebase-and-retry. It
+shares the `repo-writer` concurrency group with every other writer of generated
+files (AD-13) and never cancels a run in progress. A run that fails after writing
+a record still pushes the record, then fails the job. `tests/test_experiment_workflow.py`
+pins the trigger, the environment, the group and the guard-before-push order.
+Setup is in `ci-secrets-checklist.md`. The Pages rebuild AD-13 calls after a
+push is not wired: no Pages workflow exists yet.
+
 ## Running it locally
 
 ```bash
@@ -136,7 +149,7 @@ make ci-local      # same commands, same order; gitleaks runs if installed (brew
 
 - **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
 - **`conftest verify` (P2-012)** becomes a step of this workflow when `policies/` exists.
-- **More workflows that reach AWS** (the Resilience Check, the Experiment workflow) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
+- **More workflows that reach AWS** (the Resilience Check) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
 
 ## Troubleshooting
 
