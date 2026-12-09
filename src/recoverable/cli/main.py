@@ -12,6 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
+from recoverable.cli.check import check as run_check
 from recoverable.cli.runbooks import runbooks as run_runbooks
 from recoverable.cli.discover import discover as run_discovery, valid_catalog
 from recoverable.core.model.types import UtcDatetime
@@ -135,6 +136,12 @@ def main() -> None:
     runbooks.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     runbooks.add_argument("--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files")
     runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
+    check = commands.add_parser("check", help="print the Resilience Check comment for a change from a base to a head graph")
+    check.add_argument("--base-graph", required=True, type=Path, help="graph.json before the change")
+    check.add_argument("--head-graph", required=True, type=Path, help="graph.json with the change")
+    check.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    check.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
+    check.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
     experiment.add_argument("component", help="the Component to disrupt")
     experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
@@ -146,6 +153,9 @@ def main() -> None:
     if args.command == "runbooks":
         run_runbooks(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
                      ledger=args.ledger, base_graph=args.base_graph)
+    if args.command == "check":
+        run_check(args.base_graph, args.head_graph, args.catalog, args.ledger,
+                  args.as_of or datetime.now(UTC).replace(microsecond=0))
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")

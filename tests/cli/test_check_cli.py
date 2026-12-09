@@ -1,0 +1,91 @@
+"""`recoverable check`: the comment, determinism, no writes and failures."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
+LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
+CATALOG = ROOT / "tests/fixtures/services-180.yaml"
+AS_OF = "2026-12-07T12:00:00Z"
+MARKER = "<!-- recoverable:resilience-check -->"
+
+pytestmark = pytest.mark.p1
+
+
+def _run(*, base: Path = GRAPH, head: Path = GRAPH, ledger: Path = LEDGER, catalog: Path = CATALOG) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
+         "--base-graph", str(base), "--head-graph", str(head), "--ledger", str(ledger),
+         "--catalog", str(catalog), "--as-of", AS_OF],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+
+
+def _head(tmp_path: Path) -> Path:
+    data = json.loads(GRAPH.read_text(encoding="utf-8"))
+    data["components"].append({"id": "config-svc", "third_party": False, "entry_point": False})
+    for service in ("make-a-payment", "view-balance"):
+        data["dependencies"].append(
+            {"business_service": service, "component": "config-svc", "critical": True, "noncritical_reason": None}
+        )
+    path = tmp_path / "head.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def _status() -> str:
+    return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_path):
+    head = _head(tmp_path)
+    before = _status()
+    first = _run(head=head)
+    assert first.returncode == 0, first.stderr
+    assert first.stdout.startswith(f"{MARKER}\n")
+    assert first.stdout.splitlines().count("- `config-svc`") == 2 and "- `config-svc`: `make-a-payment`, `view-balance`" in first.stdout
+    assert first.stdout.count("```diff") == 2
+    assert _run(head=head).stdout == first.stdout
+    assert _status() == before
+
+
+def test_identical_graphs_say_there_is_no_change():
+    result = _run()
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(MARKER) and "No change" in result.stdout and "##" not in result.stdout
+
+
+def test_missing_ledger_means_everything_is_untested(tmp_path):
+    result = _run(ledger=tmp_path / "none")
+    assert result.returncode == 0 and "## Untested Dependencies" in result.stdout
+
+
+@pytest.mark.parametrize("which", ["missing-base", "bad-head", "missing-catalog", "bad-ledger", "service-absent"])
+def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not valid", encoding="utf-8")
+    broken_ledger = tmp_path / "ledger"
+    (broken_ledger / "2026").mkdir(parents=True)
+    (broken_ledger / "2026/x.jsonl").write_text("{not valid", encoding="utf-8")
+    thin = tmp_path / "thin.json"
+    data = json.loads(GRAPH.read_text(encoding="utf-8"))
+    data["dependencies"] = [d for d in data["dependencies"] if d["business_service"] != "view-balance"]
+    thin.write_text(json.dumps(data), encoding="utf-8")
+    kwargs, culprit = {
+        "missing-base": ({"base": tmp_path / "nope.json"}, tmp_path / "nope.json"),
+        "bad-head": ({"head": bad}, bad),
+        "missing-catalog": ({"catalog": tmp_path / "nope.yaml"}, tmp_path / "nope.yaml"),
+        "bad-ledger": ({"ledger": broken_ledger}, broken_ledger),
+        "service-absent": ({"head": thin}, thin),
+    }[which]
+    result = _run(**kwargs)
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert str(culprit) in result.stderr and "Traceback" not in result.stderr

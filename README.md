@@ -325,6 +325,12 @@ Each Critical Dependency also carries that Component's recovery steps, from `tem
 
 It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
 
+## Resilience Check
+
+`uv run recoverable check --base-graph PATH --head-graph PATH [--ledger DIR] [--catalog PATH] [--as-of TIME]` prints the Resilience Check comment for a change to stdout and writes no file. It starts with the marker `<!-- recoverable:resilience-check -->` and lists titled sections, each left out when empty: Runbook Diffs (one `diff` block per changed Business Service), Untested Dependencies (per Business Service, from the head graph) and Concentration Risks that are in the head graph and not in the base. With nothing to report it prints the marker and one no-change line. Defaults match `runbooks`: `--catalog services.yaml`, `--ledger evidence/ledger` (missing means all Untested), `--as-of` now. A missing or invalid graph, catalog or ledger, or a catalog Business Service absent from a graph, names the path on stderr and exits 1 with nothing on stdout.
+
+The import contracts are unchanged: `recoverable.core.check` is pure, and only `cli.discover` reads Terraform plans.
+
 ### Run an Experiment
 
 Operator only, on the deployed estate with exported AWS credentials: `make experiment COMPONENT=card-network [VARIANT=redis-forced-abort]` (the guarded wrapper around `uv run recoverable experiment COMPONENT [--variant NAME]`). The entry is `--variant` if given, else COMPONENT, and its `target_component` must be COMPONENT. The command reads the API address (the load balancer `recoverable-demo`) and every tag from AWS, refuses unless the Component and each resource of the entry carry `recoverable:demo=true`, runs the Experiment, writes one record to `evidence/ledger`, and regenerates the Runbooks of the Business Services in the Blast Radius. A Failed Result still exits 0; refusal, a missed baseline and AWS errors exit 1, and an interrupt or SIGTERM rolls the fault back and exits 130 with no record. If only the Runbook step fails (or is interrupted) the record is kept: run `recoverable runbooks`. Nothing is committed or pushed.
