@@ -1,0 +1,22 @@
+{
+  "body": {
+    "as_of": "2026-12-09T03:42:33Z",
+    "basis": "state",
+    "component_count": 6,
+    "graph_sha256": "edd8a3b193aff8bb9aa1921c84b849cffc5d3bb08ab7dc87c47bf982c92b36e2",
+    "unmanaged_resource_count": 0
+  },
+  "control_map_version": "d02814c72217be984b6c01a4997de89477ef0208",
+  "controls": [
+    "nist-csf-2.0:ID.AM",
+    "pra-fca:PRA-OR-2.1",
+    "pra-fca:PRA-OR-4.1",
+    "pra-fca:SYSC-15A.2.1",
+    "pra-fca:SYSC-15A.4.1"
+  ],
+  "kind": "discovery",
+  "record_id": "01M9CEDAG9EF5GD7WQDQSF9D2F",
+  "recorded_at": "2026-12-09T03:42:33Z",
+  "run_id": "01M9CEDAG9EF5GD7WQDQSF9D2G",
+  "schema_version": 1
+}

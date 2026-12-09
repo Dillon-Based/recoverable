@@ -1,0 +1,308 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "redis"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "redis.fixture.use1.cache.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "6379"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700021720032",
+              "flags": 256,
+              "kind": 3,
+              "name": "redis",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "2170cb233e78d06b",
+              "startTimeUnixNano": "1796687700015378270",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700048135533",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "b84bdbeceff884cf",
+              "startTimeUnixNano": "1796687700021949035",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "postgresql"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "postgres.fixture.us-east-1.rds.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "5432"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700435156474",
+              "flags": 256,
+              "kind": 3,
+              "name": "postgresql",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "21e90e762825ab44",
+              "startTimeUnixNano": "1796687700324479605",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700437472349",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "47a7a370651a4eb8",
+              "startTimeUnixNano": "1796687700435376865",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700468099343",
+              "flags": 256,
+              "kind": 3,
+              "name": "POST",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "166d9a1b811f0c7b",
+              "startTimeUnixNano": "1796687700437675784",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "redis"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "redis.fixture.use1.cache.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "6379"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700469270543",
+              "flags": 256,
+              "kind": 3,
+              "name": "redis",
+              "parentSpanId": "0346c4f866c78f31",
+              "spanId": "f3581d7928e16bf4",
+              "startTimeUnixNano": "1796687700468304013",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700469559054",
+              "flags": 768,
+              "kind": 2,
+              "name": "POST",
+              "parentSpanId": "d7e9fd53b05a9b51",
+              "spanId": "0346c4f866c78f31",
+              "startTimeUnixNano": "1796687700015251940",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700102017748",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "44935a535255f3f2",
+              "startTimeUnixNano": "1796687700000000000",
+              "status": {},
+              "traceId": "9df1b75f36640beaf5e005cf700faafe"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700108189575",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "8693e636401a290e",
+              "startTimeUnixNano": "1796687700000000000",
+              "status": {},
+              "traceId": "6a057feff01fcc6af7a685d88962efc7"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

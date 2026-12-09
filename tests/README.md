@@ -211,7 +211,15 @@ output is known, two OTLP JSON traces (a synthetic balance Probe, and a payment
 with the planted `payments-svc -> postgres` coupling and one unknown peer) and
 the `graph.json` they must give with the committed `services.yaml` at
 `--as-of 2026-12-08T00:00:00Z`. The spans start five minutes before that.
-The captured OTLP export is a separate fixture; hand-written traces remain stable.
+`traces/` follows the shape of the estate's real export but keeps cases the
+estate does not produce, such as the unknown peer.
+
+`real-export/` is captured: four traces from the deployed estate (a payment, a
+balance read and both `payments-svc` worker polls), one file per service. The
+database and cache hostnames are replaced with the fixture plan's, and each
+trace is moved to five minutes before the same `--as-of`.
+
+The estate corpus produced by `make fixtures` has its own OTLP export.
 
 ### Card network and pending settlement
 

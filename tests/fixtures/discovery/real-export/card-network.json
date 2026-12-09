@@ -1,0 +1,81 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "card-network"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700437091726",
+              "flags": 768,
+              "kind": 2,
+              "name": "GET",
+              "parentSpanId": "47a7a370651a4eb8",
+              "spanId": "137e801c212cdff8",
+              "startTimeUnixNano": "1796687700436904592",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700101528388",
+              "flags": 768,
+              "kind": 2,
+              "name": "GET",
+              "parentSpanId": "44935a535255f3f2",
+              "spanId": "f7a05cbeb3538a8a",
+              "startTimeUnixNano": "1796687700101244783",
+              "status": {},
+              "traceId": "9df1b75f36640beaf5e005cf700faafe"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

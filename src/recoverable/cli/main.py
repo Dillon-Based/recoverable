@@ -99,8 +99,15 @@ def main() -> None:
     guard.add_argument("--base", required=True, help="the commit the push goes on top of, for example origin/main")
     schemas = commands.add_parser("schemas", help="generate the JSON Schemas into schemas/")
     schemas.add_argument("--check", action="store_true", help="fail if a committed schema is missing or differs")
-    discover = commands.add_parser("discover", help="write state/graph.json from a Terraform plan")
+    discover = commands.add_parser("discover", help="write state/graph.json from a Terraform plan, or from the deployed estate")
     discover.add_argument("--plan", required=True, type=Path, help="`terraform show -json` output of a plan")
+    discover.add_argument(
+        "--state", type=Path,
+        help="`terraform show -json` output of the deployed state; needs --traces and appends a Discovery Record",
+    )
+    discover.add_argument(
+        "--controls", type=Path, default=Path("controls"), help="Control Map directory (default: controls)"
+    )
     discover.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     discover.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     observations = discover.add_mutually_exclusive_group()
@@ -114,7 +121,12 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.command == "discover":
-        run_discovery(args.plan, args.catalog, args.as_of, args.traces, args.observed, args.trace_window)
+        if args.state is not None and args.traces is None:
+            parser.error("--state needs --traces: a live run records what it observed")
+        run_discovery(
+            args.plan, args.catalog, args.as_of, args.traces, args.observed, args.trace_window,
+            args.state, args.controls,
+        )
     if args.command == "ledger-guard":
         _ledger_guard(args.base)
     if args.command == "schemas":

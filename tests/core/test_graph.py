@@ -20,6 +20,7 @@ from recoverable.core.graph import (
     concentration_risks,
     graph_schema,
     NoPeerTable,
+    IdleEntryPoint,
     NoSpansInWindow,
     observe,
     observed_schema,
@@ -397,3 +398,15 @@ def test_declared_and_observed_edges_merge_and_every_edge_is_reachable(as_of: da
     assert [p.peer for p in graph.unmapped_peers] == ["a", "z"]
     assert graph.as_of == as_of
     Draft202012Validator(observed_schema()).validate(observed.model_dump(mode="json", by_alias=True))
+
+
+@pytest.mark.p1
+def test_background_calls_do_not_stand_in_for_an_entry_point(as_of: datetime) -> None:
+    worker = _span("payments-svc", "client", as_of, "c1", peer="card.host")
+    stale = _span("api", "client", as_of - WINDOW - timedelta(seconds=1), "c2", peer="ledger.host")
+    request = _span("api", "client", as_of, "c3", peer="ledger.host")
+
+    with pytest.raises(IdleEntryPoint, match="api"):
+        observe([worker, stale], _traced_estate(), as_of, WINDOW, entry_points={"api"})
+
+    observe([worker, request], _traced_estate(), as_of, WINDOW, entry_points={"api"})

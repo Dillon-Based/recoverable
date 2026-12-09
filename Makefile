@@ -34,6 +34,12 @@ demo-down:
 teardown-check:
 	uv run python scripts/teardown_check.py
 
+.PHONY: discover
+
+# Operator only, on a deployed estate with recent Probe traffic. Never commits or pushes.
+discover:
+	./scripts/discover.sh
+
 .PHONY: fixtures
 
 # Operator only: needs the deployed estate and AWS credentials; reads shared state only.

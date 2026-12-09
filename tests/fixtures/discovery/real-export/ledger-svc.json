@@ -1,0 +1,243 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "ledger-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "postgresql"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "postgres.fixture.us-east-1.rds.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "5432"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700467349043",
+              "flags": 256,
+              "kind": 3,
+              "name": "postgresql",
+              "parentSpanId": "a5f6d9ad3455a36d",
+              "spanId": "504c87c5fd37f96f",
+              "startTimeUnixNano": "1796687700439576183",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700467657572",
+              "flags": 768,
+              "kind": 2,
+              "name": "POST",
+              "parentSpanId": "166d9a1b811f0c7b",
+              "spanId": "a5f6d9ad3455a36d",
+              "startTimeUnixNano": "1796687700439303807",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "postgresql"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "postgres.fixture.us-east-1.rds.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "5432"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700047467192",
+              "flags": 256,
+              "kind": 3,
+              "name": "postgresql",
+              "parentSpanId": "7e9f31ebe9153651",
+              "spanId": "9d46babf745d69b5",
+              "startTimeUnixNano": "1796687700023973082",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700047712442",
+              "flags": 768,
+              "kind": 2,
+              "name": "GET",
+              "parentSpanId": "b84bdbeceff884cf",
+              "spanId": "7e9f31ebe9153651",
+              "startTimeUnixNano": "1796687700023704516",
+              "status": {},
+              "traceId": "ad623990ae5168ade3909b01c9e795f3"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "postgresql"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "postgres.fixture.us-east-1.rds.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "5432"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700029398143",
+              "flags": 256,
+              "kind": 3,
+              "name": "postgresql",
+              "parentSpanId": "6fe8c19fa9d74464",
+              "spanId": "72d33f36edc2f382",
+              "startTimeUnixNano": "1796687700004604838",
+              "status": {},
+              "traceId": "0bfa65b999a4e9a374e452cb13d9310c"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700029705885",
+              "flags": 768,
+              "kind": 2,
+              "name": "GET",
+              "parentSpanId": "17b9bc2fa9b6f1a4",
+              "spanId": "6fe8c19fa9d74464",
+              "startTimeUnixNano": "1796687700004399244",
+              "status": {},
+              "traceId": "0bfa65b999a4e9a374e452cb13d9310c"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "db.system.name",
+                  "value": {
+                    "stringValue": "postgresql"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "postgres.fixture.us-east-1.rds.amazonaws.com"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "5432"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700106487206",
+              "flags": 256,
+              "kind": 3,
+              "name": "postgresql",
+              "parentSpanId": "1f104fb234e01ddb",
+              "spanId": "3994fa9a04b9834b",
+              "startTimeUnixNano": "1796687700006308401",
+              "status": {},
+              "traceId": "6a057feff01fcc6af7a685d88962efc7"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796687700107194463",
+              "flags": 768,
+              "kind": 2,
+              "name": "GET",
+              "parentSpanId": "8693e636401a290e",
+              "spanId": "1f104fb234e01ddb",
+              "startTimeUnixNano": "1796687700006141000",
+              "status": {},
+              "traceId": "6a057feff01fcc6af7a685d88962efc7"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

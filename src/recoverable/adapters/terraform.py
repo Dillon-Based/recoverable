@@ -1,4 +1,4 @@
-"""Read `terraform show -json` plan output into a graph snapshot (AD-14)."""
+"""Read `terraform show -json` plan and state output into a graph snapshot (AD-14)."""
 
 from __future__ import annotations
 
@@ -24,10 +24,15 @@ _RESOURCE = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 _COMPONENT_ID = TypeAdapter(KebabId)
 PEER_OUTPUT = "data_peer_components"
 _PEERS = TypeAdapter(list[PeerComponent])
+_CHILD_MODULES = "has child modules, which Discovery does not read"
 
 
 class TerraformPlanError(ValueError):
     """The input is not a plan this adapter can read in full."""
+
+
+class TerraformStateError(ValueError):
+    """The input is not the state of a deployed estate."""
 
 
 class _Resource(BaseModel):
@@ -70,33 +75,85 @@ class _Plan(BaseModel):
     errored: bool = False
 
 
+class _StateValues(BaseModel):
+    root_module: _PlannedModule = _PlannedModule()  # state lists resources in the same shape
+    outputs: dict[str, dict[str, Any]] = {}
+
+
+class _State(BaseModel):
+    format_version: str
+    values: _StateValues = _StateValues()  # absent once everything is destroyed
+
+
 def read_plan(path: Path) -> Snapshot:
     """Components, Declared Dependencies and peer addresses of the plan JSON at `path`.
 
     Raises OSError if the file cannot be read and TerraformPlanError if it cannot be used.
     """
+    plan = _plan(path)
+    planned = plan.planned_values.root_module
+    if planned.child_modules:
+        raise TerraformPlanError(_CHILD_MODULES)
+    flags, owners = _components(planned.resources, TerraformPlanError)
+    return _snapshot(flags, owners, plan, _peers(plan.planned_values.outputs, TerraformPlanError))
+
+
+def read_state(state_path: Path, plan_path: Path) -> Snapshot:
+    """The deployed estate: Components and peer addresses from state, Declared Dependencies from the plan.
+
+    State JSON carries no references, so they come from the plan's `configuration`.
+    Raises OSError, TerraformStateError for the state and TerraformPlanError for the plan.
+    """
+    document = _json(state_path, TerraformStateError)
+    if isinstance(document, dict) and "planned_values" in document:
+        raise TerraformStateError("is a plan; --state needs `terraform show -json` with no plan file")
     try:
-        document = json.loads(path.read_bytes())
+        state = _State.model_validate(document)
+    except ValidationError as exc:
+        raise TerraformStateError(f"not `terraform show -json` state output: {_problems(exc)}") from None
+    deployed = state.values.root_module
+    if deployed.child_modules:
+        raise TerraformStateError(_CHILD_MODULES)
+    if not any(resource.mode == "managed" for resource in deployed.resources):
+        raise TerraformStateError("holds no resources; is the estate up?")
+    flags, owners = _components(deployed.resources, TerraformStateError)
+    peers = _peers(state.values.outputs, TerraformStateError)
+    return _snapshot(flags, owners, _plan(plan_path), peers)
+
+
+def _json(path: Path, error: type[ValueError]) -> Any:
+    try:
+        return json.loads(path.read_bytes())
     except (ValueError, RecursionError) as exc:
-        raise TerraformPlanError(f"not JSON: {exc}") from None
+        raise error(f"not JSON: {exc}") from None
+
+
+def _problems(exc: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'document'}: {e['msg']}" for e in exc.errors())
+
+
+def _plan(path: Path) -> _Plan:
+    document = _json(path, TerraformPlanError)
     try:
         plan = _Plan.model_validate(document)
     except ValidationError as exc:
-        problems = "; ".join(
-            f"{'.'.join(map(str, error['loc'])) or 'document'}: {error['msg']}" for error in exc.errors()
-        )
-        raise TerraformPlanError(f"not `terraform show -json` plan output: {problems}") from None
+        raise TerraformPlanError(f"not `terraform show -json` plan output: {_problems(exc)}") from None
     if plan.errored:
         raise TerraformPlanError("is from a plan that errored, so it may be partial")
     if not plan.complete:
         raise TerraformPlanError("is an incomplete plan, such as a targeted one")
-    planned, configured = plan.planned_values.root_module, plan.configuration.root_module
-    if configured.module_calls or planned.child_modules:
-        raise TerraformPlanError("has child modules, which Discovery does not read")
+    if plan.configuration.root_module.module_calls:
+        raise TerraformPlanError(_CHILD_MODULES)
+    return plan
 
-    flags: dict[str, set[str]] = {}  # Component id to the flag tags set on any of its resources
-    owners: dict[str, set[str]] = {}  # `type.name` to Component ids, over all its instances
-    for resource in planned.resources:
+
+def _components(
+    resources: list[_PlannedResource], error: type[ValueError]
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """The flag tags set on any resource of each Component, and the Components of each `type.name`."""
+    flags: dict[str, set[str]] = {}
+    owners: dict[str, set[str]] = {}  # over all instances of a resource
+    for resource in resources:
         if resource.mode != "managed":
             continue
         address = f"{resource.type}.{resource.name}"
@@ -107,16 +164,23 @@ def read_plan(path: Path) -> Snapshot:
         try:
             _COMPONENT_ID.validate_python(component, strict=True)
         except ValidationError:
-            raise TerraformPlanError(
-                f"{address}: {_COMPONENT_TAG} tag {component!r} is not a kebab-case Component id"
-            ) from None
+            raise error(f"{address}: {_COMPONENT_TAG} tag {component!r} is not a kebab-case Component id") from None
         owners.setdefault(address, set()).add(component)
         flags.setdefault(component, set()).update(
             tag for tag in (_THIRD_PARTY_TAG, _ENTRY_POINT_TAG) if tags.get(tag) == "true"
         )
+    return flags, owners
 
+
+def _snapshot(
+    flags: dict[str, set[str]],
+    owners: dict[str, set[str]],
+    plan: _Plan,
+    peers: tuple[PeerComponent, ...] | None,
+) -> Snapshot:
+    """The Components of `owners` and the references between them in the plan's `configuration`."""
     edges: list[DeclaredEdge] = []
-    for resource in configured.resources:
+    for resource in plan.configuration.root_module.resources:
         if resource.mode != "managed" or resource.type not in _CALLER_TYPES:
             continue
         callers = owners.get(f"{resource.type}.{resource.name}", set())
@@ -131,19 +195,19 @@ def read_plan(path: Path) -> Snapshot:
             for component, set_tags in flags.items()
         ),
         declared_edges=tuple(edges),
-        peers=_peers(plan.planned_values.outputs),
+        peers=peers,
     )
 
 
-def _peers(outputs: dict[str, dict[str, Any]]) -> tuple[PeerComponent, ...] | None:
-    """The peer table, or None when the plan lacks it: Terraform omits an unknown output's value."""
+def _peers(outputs: dict[str, dict[str, Any]], error: type[ValueError]) -> tuple[PeerComponent, ...] | None:
+    """The peer table, or None when the input lacks it: Terraform omits an unknown output's value."""
     value = outputs.get(PEER_OUTPUT, {}).get("value")
     if value is None:
         return None
     try:
         return tuple(_PEERS.validate_python(value))
     except ValidationError:
-        raise TerraformPlanError(f"output {PEER_OUTPUT} is not a list of {{address, component}}") from None
+        raise error(f"output {PEER_OUTPUT} is not a list of {{address, component}}") from None
 
 
 def _tags(values: dict[str, Any]) -> dict[str, Any]:
