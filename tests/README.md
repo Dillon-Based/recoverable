@@ -211,6 +211,8 @@ the `graph.json` they must give with the committed `services.yaml` at
 `traces/` follows the shape of the estate's real export but keeps cases the
 estate does not produce, such as the unknown peer.
 
+`live-resources.json` is a hand-written Resource Explorer listing with one resource for each line of `unmanaged-exclusions.yaml`, under the scrubbed account id. A test fails if a line has no resource here or a resource is left unmanaged.
+
 `real-export/` is captured: four traces from the deployed estate (a payment, a
 balance read and both `payments-svc` worker polls), one file per service. The
 database and cache hostnames are replaced with the fixture plan's, and each

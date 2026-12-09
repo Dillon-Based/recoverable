@@ -224,7 +224,10 @@ make discover                       # a few seconds after the Probes, within 15 
 The target reads the deployed state and a plan into a temporary directory that is removed on exit (both hold the database password), and the last 15 minutes of traces from the estate's bucket. It runs `recoverable discover --state` and `recoverable ledger-guard --base origin/main`, so the branch must contain `origin/main`. It writes:
 
 - `state/graph.json` with `basis: state` (Components and peer addresses from state, Declared Dependencies from the plan) and `state/observed.json`;
-- one new Discovery Record under `evidence/ledger`, stamped with the Controls in `controls/`. Only a `--state` run writes one.
+- `unmanaged_resources` in `graph.json`: every resource of the `us-east-1` Resource Explorer index whose ARN is not in state and that no line of `unmanaged-exclusions.yaml` excludes. Each is `{id, type}`, `id` being the ARN after the account id. The run needs `resource-explorer-2:Search`; with no credentials it writes nothing and exits 1;
+- one new Discovery Record under `evidence/ledger`, stamped with the Controls in `controls/`, counting them. Only a `--state` run writes one.
+
+`unmanaged-exclusions.yaml` is plain data, one reason per line: the bootstrap layer, other projects' resources, the account's defaults and what AWS makes for a managed resource. Name a resource by id rather than excluding a whole type, or a hand-made resource of that type is hidden. To check it end to end, create an SQS queue named `recoverable-console-check` in the console, wait until `aws resource-explorer-2 search --region us-east-1 --query-string 'service:sqs'` shows it, run `make discover`, and delete the queue. A deleted resource stays listed until the index catches up.
 
 It never commits or pushes. Inspect the files, then commit them: a committed ledger file can never be changed or removed. Each run adds another record.
 

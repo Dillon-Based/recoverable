@@ -1,0 +1,40 @@
+# What Discovery never reports as an Unmanaged Resource, one line per class with its reason.
+# A resource in Terraform state is already left out. A line matches when every field it names
+# matches: `type` (Resource Explorer's), `resource` (a full-match regex on the ARN after the
+# account id) and `tag`. Name a resource by id, never a whole type, unless AWS makes that type.
+exclusions:
+  - reason: bootstrap layer, which outlives the estate
+    tag: {key: "recoverable:layer", value: bootstrap}
+  - reason: bootstrap identities; Resource Explorer does not show IAM tags
+    resource: 'role/recoverable-(check|experiment|fis-experiment)'
+  - reason: belongs to another project in this account
+    tag: {key: project}
+  - reason: belongs to another project in this account (IAM roles carry no tags in the index)
+    resource: 'role/(heffernan-dev-deploy|ticketscope-deploy|ticketscope-readonly)'
+  - reason: AWS creates a rule for each managed security group
+    type: ec2:security-group-rule
+  - reason: AWS creates a network interface for each managed task and endpoint
+    type: ec2:network-interface
+  - reason: the SSM agent sidecar of a managed task registers itself, tagged with the task
+    type: ssm:managed-instance
+    tag: {key: ECS_TASK_ARN}
+  - reason: running an Experiment from a managed template creates it
+    type: fis:experiment
+  - reason: service-linked role, made by AWS
+    resource: 'role/aws-service-role/.*'
+  - reason: account management role, made by AWS
+    resource: 'role/managed/(AWSManagedBudgetsSpendLimitManagementRole|AWSManagedIdCManagementRole|AWSManagedSettingsAdminRole|AWSManagedSettingsReadOnlyRole|AccountFullAccessRole)'
+  - reason: AWS managed IAM policy
+    resource: 'policy/(AmazonSSMManagedInstanceCore|service-role/AmazonECSTaskExecutionRolePolicy)'
+  - reason: default VPC of the account, with its networking
+    resource: '(vpc/vpc-0d001bce5c1310d0a|internet-gateway/igw-0ed15573c98ec0c24|dhcp-options/dopt-02cfc8afc287da510|route-table/rtb-0bbede15823e3636b|network-acl/acl-0f5d7f3e93af01739|security-group/sg-0eb8c10f57c7d014f)'
+  - reason: default VPC subnet
+    resource: 'subnet/subnet-(0d0897dc74dc19df7|0f6bd6acbc50a862e|052b0a69acbbb38fa|073204485502bbe83|065392497072ea33a|00570bede1825def7)'
+  - reason: default service resource that AWS creates in every account
+    resource: '(datacatalog/AwsDataCatalog|workgroup/primary|event-bus/default|rule/AutoScalingManagedRule|group/Default|sampling-rule/Default|schedule-group/default|storage-lens/default-account-dashboard|autoscalingconfiguration/DefaultConfiguration/1/0+1)'
+  - reason: default parameter, option and user groups that AWS creates in every account
+    resource: '(parametergroup/default\.memorydb-(redis6|redis7|redis7\.search|redis7\.search\.preview|valkey7|valkey7\.search)|acl/open-access|user/default|user:default(\.iam-user)?|usergroup:default\.iam-user-group|og:default:postgres-16|pg:default\.postgres16)'
+  - reason: account-level billing, anomaly detection and sign-in, not part of the estate
+    resource: '(budget/null|budget/sla-\d+/action/(62d17b0b-563e-47be-bf1f-c34f1665eb4b|6afb9b6c-5186-4f71-b364-87cda3bfef3a|d41b0991-f053-41c1-9203-b8be66c5e38b)|anomalymonitor/7caf1f71-23fa-44b8-84da-26745d7e0293|anomalysubscription/3c9c5fd0-1fc2-4412-b04b-0696d6cdc519|mfa/dillonphone)'
+  - reason: account-level DNS, CDN and key, listed in the 2026-12-09 inventory and not part of the estate
+    resource: '(hostedzone/Z07068431ZKXPYHWIZCNF|cache-policy/e967b550-e146-43f3-b4b4-931a562a587e|response-headers-policy/3ccca2f0-50d8-4080-91b2-673dcb4d0262|origin-access-control/E17T2OMI2E9FR8|key/73536f6c-335c-4d05-ac2b-c990fa42c976|key/aa44d502-daa9-4ef7-91b3-c10a802aae13)'

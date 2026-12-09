@@ -9,8 +9,10 @@ import yaml
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.control_map import load_control_map
+from recoverable.adapters.exclusions import ExclusionError, load_exclusions
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.otel_s3 import read_traces
+from recoverable.adapters.resource_explorer import ResourceExplorerError, list_live, read_listing
 from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, read_plan, read_state
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import business_services, validate_catalog
@@ -25,10 +27,12 @@ from recoverable.core.graph import (
     observe,
 )
 from recoverable.core.model.graph import Graph, Observed
+from recoverable.core.unmanaged import find_unmanaged
 
 GRAPH = Path("state/graph.json")
 OBSERVED = Path("state/observed.json")
 LEDGER = Path("evidence/ledger")
+EXCLUSIONS = Path("unmanaged-exclusions.yaml")
 
 
 def _fail(source: object, problem: object) -> NoReturn:
@@ -59,10 +63,13 @@ def discover(
     window_minutes: int,
     state: Path | None = None,
     controls: Path = Path("controls"),
+    exclusions: Path = EXCLUSIONS,
+    resources: Path | None = None,
 ) -> None:
     """Write the graph of the plan, with Observed edges from `traces` or `observed_file` if given.
 
-    With `state` the graph is of the deployed estate, and the run appends one Discovery Record.
+    With `state` the graph is of the deployed estate, lists its Unmanaged Resources from Resource Explorer
+    (or from the saved listing `resources`, less the lines of `exclusions`), and appends one Discovery Record.
     Only `traces` also writes `observed.json`. Nothing is written unless every input is usable.
     """
     # The run's start time (AD-5), taken before any input is read.
@@ -104,8 +111,24 @@ def discover(
         except (OSError, ValueError) as exc:
             _fail(observed_file, exc)
 
+    unmanaged = ()
+    if state is not None:
+        try:
+            rules = load_exclusions(exclusions)
+        except OSError as exc:
+            _fail(exc.filename or exclusions, exc)
+        except ExclusionError as exc:
+            _fail(exclusions, exc)
+        try:
+            live = list_live() if resources is None else read_listing(resources)
+        except OSError as exc:
+            _fail(exc.filename or resources, exc)
+        except ResourceExplorerError as exc:
+            _fail(resources or "Resource Explorer", exc)
+        unmanaged = find_unmanaged(live, snapshot.managed_arns, snapshot.managed_ids, rules)
+
     try:
-        graph = build(snapshot, "plan" if state is None else "state", as_of, services, observed)
+        graph = build(snapshot, "plan" if state is None else "state", as_of, services, observed, unmanaged)
     except EntryPointNotFound as exc:
         _fail(catalog, exc)
     except ValueError as exc:
@@ -141,7 +164,8 @@ def discover(
         f"{len(graph.dependencies)} Dependencies, "
         f"Concentration Risks: {', '.join(concentration_risks(graph)) or 'none'}; "
         f"hidden couplings: {', '.join(hidden) or 'none'}; "
-        f"unmapped peers: {', '.join(unmapped) or 'none'}"
+        f"unmapped peers: {', '.join(unmapped) or 'none'}; "
+        f"Unmanaged Resources: {', '.join(f'{r.type} {r.id}' for r in graph.unmanaged_resources) or 'none'}"
     )
 
 

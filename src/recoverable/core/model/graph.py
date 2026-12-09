@@ -112,3 +112,6 @@ class Snapshot(_Frozen):
     components: tuple[Component, ...]
     declared_edges: tuple[DeclaredEdge, ...]
     peers: tuple[PeerComponent, ...] | None = None  # None: the input does not say
+    # State only: the ARNs of managed resources, and the ids AWS made for them (a VPC's default security group).
+    managed_arns: frozenset[str] = frozenset()
+    managed_ids: frozenset[str] = frozenset()

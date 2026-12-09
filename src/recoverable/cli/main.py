@@ -108,6 +108,14 @@ def main() -> None:
     discover.add_argument(
         "--controls", type=Path, default=Path("controls"), help="Control Map directory (default: controls)"
     )
+    discover.add_argument(
+        "--exclusions", type=Path, default=Path("unmanaged-exclusions.yaml"),
+        help="Unmanaged Resource exclusion list (default: unmanaged-exclusions.yaml)",
+    )
+    discover.add_argument(
+        "--resources", type=Path,
+        help="a saved JSON list of {arn, type, tags}, instead of Resource Explorer; needs --state",
+    )
     discover.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     discover.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     observations = discover.add_mutually_exclusive_group()
@@ -123,9 +131,11 @@ def main() -> None:
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")
+        if args.resources is not None and args.state is None:
+            parser.error("--resources needs --state: only a live run lists Unmanaged Resources")
         run_discovery(
             args.plan, args.catalog, args.as_of, args.traces, args.observed, args.trace_window,
-            args.state, args.controls,
+            args.state, args.controls, args.exclusions, args.resources,
         )
     if args.command == "ledger-guard":
         _ledger_guard(args.base)

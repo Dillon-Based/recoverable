@@ -1,0 +1,108 @@
+[
+  {
+    "arn": "arn:aws:budgets::000000000000:budget/recoverable-monthly",
+    "type": "budgets:budget",
+    "tags": {
+      "recoverable:layer": "bootstrap"
+    }
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:role/recoverable-check",
+    "type": "iam:role",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:s3:::other-projects-bucket",
+    "type": "s3:bucket",
+    "tags": {
+      "project": "other"
+    }
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:role/ticketscope-deploy",
+    "type": "iam:role",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:security-group-rule/sgr-0aaaaaaaaaaaaaaaa",
+    "type": "ec2:security-group-rule",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:network-interface/eni-0aaaaaaaaaaaaaaaa",
+    "type": "ec2:network-interface",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:ssm:us-east-1:000000000000:managed-instance/mi-0aaaaaaaaaaaaaaaa",
+    "type": "ssm:managed-instance",
+    "tags": {
+      "ECS_TASK_ARN": "arn:aws:ecs:us-east-1:000000000000:task/c/1"
+    }
+  },
+  {
+    "arn": "arn:aws:fis:us-east-1:000000000000:experiment/EXPaaaaaaaaaaaaaa",
+    "type": "fis:experiment",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+    "type": "iam:role",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:role/managed/AccountFullAccessRole",
+    "type": "iam:role",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:policy/AmazonSSMManagedInstanceCore",
+    "type": "iam:policy",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:vpc/vpc-0d001bce5c1310d0a",
+    "type": "ec2:vpc",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:subnet/subnet-0d0897dc74dc19df7",
+    "type": "ec2:subnet",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:athena:us-east-1:000000000000:workgroup/primary",
+    "type": "athena:workgroup",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:memorydb:us-east-1:000000000000:parametergroup/default.memorydb-redis7",
+    "type": "memorydb:parametergroup",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:route53::000000000000:hostedzone/Z07068431ZKXPYHWIZCNF",
+    "type": "route53:hostedzone",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:budgets::000000000000:budget/null",
+    "type": "budgets:budget",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:budgets::000000000000:budget/sla-000000000000/action/62d17b0b-563e-47be-bf1f-c34f1665eb4b",
+    "type": "budgets:budget/action",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:iam::000000000000:mfa/dillonphone",
+    "type": "iam:mfa",
+    "tags": {}
+  },
+  {
+    "arn": "arn:aws:kms:us-east-1:000000000000:key/73536f6c-335c-4d05-ac2b-c990fa42c976",
+    "type": "kms:key",
+    "tags": {}
+  }
+]
