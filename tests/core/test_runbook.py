@@ -1,0 +1,72 @@
+"""`core.runbook.render`: Critical Dependencies, Impact Tolerance, determinism."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from recoverable.core.model.graph import Graph
+from recoverable.core.runbook import MissingDependencies, render
+
+ROOT = Path(__file__).resolve().parents[2]
+AS_OF = datetime(2026, 12, 8, tzinfo=UTC)
+TEMPLATES = {"runbook.md.j2": (ROOT / "templates/runbook/runbook.md.j2").read_text(encoding="utf-8")}
+CATALOG = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+
+pytestmark = pytest.mark.p1
+
+
+def _graph(**changes) -> Graph:
+    data = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
+    data.update(changes)
+    return Graph.model_validate_json(json.dumps(data))
+
+
+def _listed(text: str) -> list[str]:
+    return [line[3:-1] for line in text.splitlines() if line.startswith("- `")]
+
+
+def test_fixture_graph_lists_critical_dependencies_in_id_order_with_tolerance():
+    runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
+    assert set(runbooks) == {"make-a-payment", "view-balance"}
+    assert _listed(runbooks["make-a-payment"]) == sorted(_listed(runbooks["make-a-payment"]))
+    assert len(_listed(runbooks["make-a-payment"])) == 6
+    assert len(_listed(runbooks["view-balance"])) == 3
+    for text in runbooks.values():
+        assert "180 seconds (scaled for the demo)" in text
+        assert "As of: 2026-12-08T00:00:00Z" in text
+
+
+def test_non_critical_dependency_is_omitted():
+    graph = _graph()
+    rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
+    for row in rows:
+        if row["business_service"] == "make-a-payment" and row["component"] == "redis":
+            row.update(critical=False, noncritical_reason="cache only")
+    text = render(_graph(dependencies=rows), CATALOG, TEMPLATES, AS_OF)["make-a-payment"]
+    assert "redis" not in _listed(text)
+    assert len(_listed(text)) == 5
+
+
+def test_none_critical_says_so():
+    rows = [
+        {**d.model_dump(mode="json", by_alias=True), "critical": False, "noncritical_reason": "optional"}
+        for d in _graph().dependencies
+    ]
+    text = render(_graph(dependencies=rows), CATALOG, TEMPLATES, AS_OF)["view-balance"]
+    assert _listed(text) == []
+    assert "no Critical Dependencies" in text
+
+
+def test_renders_are_equal():
+    assert render(_graph(), CATALOG, TEMPLATES, AS_OF) == render(_graph(), CATALOG, TEMPLATES, AS_OF)
+
+
+def test_catalog_service_without_dependencies_raises():
+    rows = [d.model_dump(mode="json", by_alias=True) for d in _graph().dependencies if d.business_service != "view-balance"]
+    with pytest.raises(MissingDependencies, match="view-balance"):
+        render(_graph(dependencies=rows), CATALOG, TEMPLATES, AS_OF)

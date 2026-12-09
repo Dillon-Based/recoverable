@@ -1,0 +1,19 @@
+# Runbook: {{ service.name }}
+
+- Business Service: `{{ service.id }}`
+- As of: {{ as_of }}
+- Graph: {{ graph.basis }}, as of {{ graph.as_of }}
+
+## Impact Tolerance
+
+{{ service.impact_tolerance.seconds }} seconds ({{ service.impact_tolerance.label }})
+
+## Critical Dependencies
+
+{% if dependencies %}
+{% for dependency in dependencies %}
+- `{{ dependency.component }}`
+{% endfor %}
+{% else %}
+This Business Service has no Critical Dependencies.
+{% endif %}

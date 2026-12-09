@@ -12,6 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
+from recoverable.cli.runbooks import runbooks as run_runbooks
 from recoverable.cli.discover import discover as run_discovery, valid_catalog
 from recoverable.core.model.types import UtcDatetime
 from recoverable.core.schemas import schema_files
@@ -119,7 +120,14 @@ def main() -> None:
         "--trace-window", type=_minutes, default=15, metavar="MINUTES",
         help="how far before --as-of a call may start (default: 15)",
     )
+    runbooks = commands.add_parser("runbooks", help="write one Runbook per Business Service from state/graph.json")
+    runbooks.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
+    runbooks.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    runbooks.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+    runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
     args = parser.parse_args()
+    if args.command == "runbooks":
+        run_runbooks(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out)
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")

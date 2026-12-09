@@ -307,3 +307,9 @@ make demo-down
 ```
 
 The collector writes OTLP JSON to the private, disposable bucket named by `terraform -chdir=infra/estate output -raw trace_bucket_name`. Collector errors appear in each service's CloudWatch log group under the `otel-collector` stream prefix. Teardown removes the objects and bucket; the existing teardown check runs afterward.
+
+## Runbooks
+
+`uv run recoverable runbooks` writes one Markdown Runbook per Business Service in the catalog, `<id>.md`, from the graph and the templates in `templates/runbook/`. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--out runbooks`, and `--as-of` the run's start time (UTC RFC 3339 with `Z`). The same graph, catalog, templates and `--as-of` give byte-identical files.
+
+It writes nothing unless every input is valid: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).

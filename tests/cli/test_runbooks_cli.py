@@ -1,0 +1,104 @@
+"""`recoverable runbooks`: files written, determinism and failures."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
+AS_OF = "2026-12-08T00:00:00Z"
+
+pytestmark = pytest.mark.p1
+
+
+def _run(*args: str, graph: Path = GRAPH, catalog: Path = ROOT / "services.yaml", cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "runbooks",
+         "--graph", str(graph), "--catalog", str(catalog), *args],
+        cwd=cwd, capture_output=True, text=True,
+    )
+
+
+def _files(out: Path) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in out.glob("*")} if out.exists() else {}
+
+
+def test_writes_both_runbooks_and_repeat_is_byte_identical(tmp_path):
+    out = tmp_path / "out"
+    first = _run("--as-of", AS_OF, "--out", str(out))
+    assert first.returncode == 0, first.stderr
+    files = _files(out)
+    assert set(files) == {"make-a-payment.md", "view-balance.md"}
+    assert files["make-a-payment.md"].count(b"\n- `") == 6
+    assert files["view-balance.md"].count(b"\n- `") == 3
+    assert b"180 seconds" in files["view-balance.md"] and b"\r" not in files["view-balance.md"]
+    assert _run("--as-of", AS_OF, "--out", str(out)).returncode == 0
+    assert _files(out) == files
+
+
+def test_changed_as_of_changes_only_the_as_of_line(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    assert _run("--as-of", AS_OF, "--out", str(a)).returncode == 0
+    assert _run("--as-of", "2026-12-09T01:02:03Z", "--out", str(b)).returncode == 0
+    for name, old in _files(a).items():
+        diff = [(x, y) for x, y in zip(old.decode().splitlines(), _files(b)[name].decode().splitlines()) if x != y]
+        assert diff == [("- As of: 2026-12-08T00:00:00Z", "- As of: 2026-12-09T01:02:03Z")]
+
+
+@pytest.mark.parametrize("which", ["missing-graph", "bad-graph", "missing-catalog", "bad-catalog"])
+def test_bad_input_exits_1_and_writes_nothing(tmp_path, which):
+    out = tmp_path / "out"
+    bad = tmp_path / "bad"
+    bad.write_text("{not valid", encoding="utf-8")
+    kwargs = {
+        "missing-graph": {"graph": tmp_path / "nope.json"},
+        "bad-graph": {"graph": bad},
+        "missing-catalog": {"catalog": tmp_path / "nope.yaml"},
+        "bad-catalog": {"catalog": bad},
+    }[which]
+    result = _run("--as-of", AS_OF, "--out", str(out), **kwargs)
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert result.stderr.count("\n") >= 1 and (str(bad) in result.stderr or "nope" in result.stderr)
+    assert not out.exists()
+
+
+def test_unwritable_out_exits_1_naming_path(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    result = _run("--as-of", AS_OF, "--out", str(blocker / "sub"))
+    assert result.returncode == 1
+    assert str(blocker) in result.stderr and "Traceback" not in result.stderr
+
+
+def test_repo_runbooks_directory_is_not_created():
+    existed = (ROOT / "runbooks").exists()
+    assert _run("--as-of", AS_OF, "--out", str(Path("/nonexistent-root/x"))).returncode == 1
+    assert (ROOT / "runbooks").exists() == existed
+
+
+def test_catalog_service_missing_from_graph_exits_1_and_writes_nothing(tmp_path):
+    graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+    graph["dependencies"] = [d for d in graph["dependencies"] if d["business_service"] != "view-balance"]
+    stale = tmp_path / "graph.json"
+    stale.write_text(json.dumps(graph), encoding="utf-8")
+    out = tmp_path / "out"
+    result = _run("--as-of", AS_OF, "--out", str(out), graph=stale)
+    assert result.returncode == 1
+    assert "view-balance" in result.stderr and "Traceback" not in result.stderr
+    assert not out.exists()
+
+
+def test_missing_template_directory_exits_1_and_writes_nothing(tmp_path):
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    out = tmp_path / "out"
+    result = _run("--as-of", AS_OF, "--out", str(out), cwd=cwd)
+    assert result.returncode == 1
+    assert "templates" in result.stderr and "Traceback" not in result.stderr
+    assert not out.exists()
