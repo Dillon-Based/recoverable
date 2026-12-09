@@ -190,7 +190,7 @@ resource "aws_fis_experiment_template" "postgres" {
 }
 
 resource "aws_fis_experiment_template" "redis" {
-  description = "Blackhole payments-svc egress to redis (6379) for 33 seconds"
+  description = "Blackhole payments-svc egress to redis (6379) for 1 minute"
   role_arn    = aws_iam_role.fis_experiment.arn
   tags = {
     "recoverable:demo"       = "true"
@@ -206,7 +206,7 @@ resource "aws_fis_experiment_template" "redis" {
     action_id = "aws:ecs:task-network-blackhole-port"
     parameter {
       key   = "duration"
-      value = "PT33S"
+      value = "PT1M"
     }
     parameter {
       key   = "port"

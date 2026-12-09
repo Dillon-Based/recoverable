@@ -35,6 +35,12 @@ def test_redis_fault_must_sit_strictly_between_tolerance_and_twice_it(
 
 
 @pytest.mark.p2
+def test_a_fast_estate_is_held_at_the_floor_the_one_minute_redis_fault_needs() -> None:
+    assert suggested_tolerance(15.0) == 50  # 1.5 x 15 s is 30 s: too short for a 60 s fault
+    assert redis_fault_for(50) == 60 and redis_window_holds(50, 60)
+
+
+@pytest.mark.p2
 def test_a_shortened_redis_fault_lands_inside_the_window() -> None:
     for tolerance in (60, 150, 240, 400):
         assert redis_window_holds(tolerance, redis_fault_for(tolerance))

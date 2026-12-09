@@ -51,7 +51,7 @@ redis:
   fault_type: network-blackhole
   mechanism: fis-blackhole-port
   adapter: fis
-  fault_duration_s: 33
+  fault_duration_s: 60
   resources:
     - ecs:service/recoverable-demo/recoverable-payments-svc
     - fis:experiment-template/redis
