@@ -1,0 +1,799 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834527062538159",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "b8275d3e187605aa",
+              "startTimeUnixNano": "1796834527058710901",
+              "status": {},
+              "traceId": "43cf808d2bd0efe03bc9dd947a7b99b9"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834527093160904",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "f9be28e0b646c7b2",
+              "startTimeUnixNano": "1796834527062699007",
+              "status": {},
+              "traceId": "4278f5ff8d2a057147c9cb020c3b172b"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834527595940532",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "b167b34993c2ab20",
+              "startTimeUnixNano": "1796834527593488503",
+              "status": {},
+              "traceId": "e888f0f4c4bbda280477dca7db6fa447"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834527619015963",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "b67f1b60cc6ed4a2",
+              "startTimeUnixNano": "1796834527596132698",
+              "status": {},
+              "traceId": "832b2175437d7042e4d2c951ae3f21f2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834528121964372",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "e8148fe61af62149",
+              "startTimeUnixNano": "1796834528119370832",
+              "status": {},
+              "traceId": "87807935f607e24a4f09b478ce2c20ff"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834528145541254",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "218f715387449a50",
+              "startTimeUnixNano": "1796834528122121149",
+              "status": {},
+              "traceId": "b8701a2d501c99bda77a4e05ae423db7"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834528650719357",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "fc206adf3f59dd1d",
+              "startTimeUnixNano": "1796834528645886689",
+              "status": {},
+              "traceId": "5ae156f51a29ca72cf08d0d931d21bbd"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834528678216608",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "5be3013f5a59cd9d",
+              "startTimeUnixNano": "1796834528650896959",
+              "status": {},
+              "traceId": "cdd7f21c365725ae2c945f0f60bf6605"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834529181180637",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "b92a14ed1ba7e9e3",
+              "startTimeUnixNano": "1796834529178576765",
+              "status": {},
+              "traceId": "c709cf55ffb84dc5abfa2685fc7928c1"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834529206155783",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "33ed2f5fe0d8910f",
+              "startTimeUnixNano": "1796834529181338946",
+              "status": {},
+              "traceId": "0ef7431bc1d95fe92720e424db09cdea"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834529709183553",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "c2c39df71153e379",
+              "startTimeUnixNano": "1796834529706526279",
+              "status": {},
+              "traceId": "7a944e0d4707c8ae36079d51b836c5a0"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834529733144422",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "5530145c8329da73",
+              "startTimeUnixNano": "1796834529709354490",
+              "status": {},
+              "traceId": "236ae2bcb764182cfb44303d2c5a45ec"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834530238227807",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "1925b41e9680f83a",
+              "startTimeUnixNano": "1796834530233502292",
+              "status": {},
+              "traceId": "2485295ef7905401dac470a01ecfabd4"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834530264167015",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "98bfa6688b7efde8",
+              "startTimeUnixNano": "1796834530238391250",
+              "status": {},
+              "traceId": "a5ff4b7ea2ef724ff3100a82079dc807"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834530767228720",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "2c889f3b9dc5159e",
+              "startTimeUnixNano": "1796834530764578862",
+              "status": {},
+              "traceId": "18cf3f87ef8b908a88959bdc9104292f"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834530794507272",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "172be1448d6058b5",
+              "startTimeUnixNano": "1796834530767393872",
+              "status": {},
+              "traceId": "6442354dc774d8be448e490cc84e9fc9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "python"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "1.36.0"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-svc"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "recoverable"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834531297862640",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "9774ac007b0868c1",
+              "startTimeUnixNano": "1796834531294854938",
+              "status": {},
+              "traceId": "9399cb79770b6572e5acb43681b5b0a2"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834531322555212",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "e0b8cc6ed7d285c3",
+              "startTimeUnixNano": "1796834531298026759",
+              "status": {},
+              "traceId": "f3f6c769f8b8510e05f3b271997a403e"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "card-network.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834531825754308",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "08721b2c5a6e16d6",
+              "startTimeUnixNano": "1796834531822918277",
+              "status": {},
+              "traceId": "1a873cc49055f1d83c805fc0b0fb498d"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ledger-svc.recoverable.local"
+                  }
+                },
+                {
+                  "key": "server.port",
+                  "value": {
+                    "intValue": "8080"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1796834531849374499",
+              "flags": 256,
+              "kind": 3,
+              "name": "GET",
+              "spanId": "6429843aab0e1f24",
+              "startTimeUnixNano": "1796834531825925498",
+              "status": {},
+              "traceId": "855dd205329d09f63f7b413f3530ae3e"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -42,6 +42,6 @@ discover:
 
 .PHONY: fixtures
 
-# Operator only: needs AWS credentials, not a deployed estate. Never touches the shared state.
+# Operator only: needs the deployed estate and AWS credentials; reads shared state only.
 fixtures:
 	./scripts/plan-fixture.sh

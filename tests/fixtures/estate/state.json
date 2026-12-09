@@ -1,0 +1,4036 @@
+{
+  "check_results": null,
+  "lineage": "b7f9ee73-5b20-d31e-8046-698f85487b29",
+  "outputs": {
+    "alb_url": {
+      "type": "string",
+      "value": "http://recoverable-demo-737008499.us-east-1.elb.amazonaws.com/health"
+    },
+    "api_repository_url": {
+      "type": "string",
+      "value": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-api"
+    },
+    "api_url": {
+      "type": "string",
+      "value": "http://recoverable-demo-737008499.us-east-1.elb.amazonaws.com"
+    },
+    "card_network_repository_url": {
+      "type": "string",
+      "value": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-card-network"
+    },
+    "data_peer_components": {
+      "type": [
+        "tuple",
+        [
+          [
+            "object",
+            {
+              "address": "string",
+              "component": "string"
+            }
+          ],
+          [
+            "object",
+            {
+              "address": "string",
+              "component": "string"
+            }
+          ]
+        ]
+      ],
+      "value": [
+        {
+          "address": "recoverable-postgres.ca18e004u0qn.us-east-1.rds.amazonaws.com",
+          "component": "postgres"
+        },
+        {
+          "address": "recoverable-redis.2jfomy.0001.use1.cache.amazonaws.com",
+          "component": "redis"
+        }
+      ]
+    },
+    "fis_spike_template_id": {
+      "type": "string",
+      "value": "EXTEhamkeFUs5xxBi"
+    },
+    "ledger_svc_repository_url": {
+      "type": "string",
+      "value": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-ledger-svc"
+    },
+    "payments_svc_repository_url": {
+      "type": "string",
+      "value": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-payments-svc"
+    },
+    "trace_bucket_name": {
+      "type": "string",
+      "value": "recoverable-traces-20261209121933351400000004"
+    }
+  },
+  "resources": [
+    {
+      "instances": [
+        {
+          "attributes": {
+            "all_availability_zones": null,
+            "exclude_names": null,
+            "exclude_zone_ids": null,
+            "filter": null,
+            "group_names": [
+              "us-east-1-zg-1"
+            ],
+            "id": "us-east-1",
+            "names": [
+              "us-east-1a",
+              "us-east-1b",
+              "us-east-1c",
+              "us-east-1d",
+              "us-east-1e",
+              "us-east-1f"
+            ],
+            "state": "available",
+            "timeouts": null,
+            "zone_ids": [
+              "use1-az1",
+              "use1-az2",
+              "use1-az4",
+              "use1-az6",
+              "use1-az3",
+              "use1-az5"
+            ]
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "available",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_availability_zones"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "account_id": "000000000000",
+            "arn": "arn:aws:sts::000000000000:assumed-role/AccountFullAccessRole/74f85488-70f1-7045-ff53-6a2750c937b3",
+            "id": "000000000000",
+            "user_id": "AROA2VBFH4UWOKGX5MPCG:74f85488-70f1-7045-ff53-6a2750c937b3"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "current",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_caller_identity"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "826025088",
+            "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"ssm:GetParameter\",\n      \"Resource\": \"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/card-network/mode\"\n    }\n  ]\n}",
+            "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameter\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/card-network/mode\"}]}",
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "ssm:GetParameter"
+                ],
+                "condition": [],
+                "effect": "Allow",
+                "not_actions": [],
+                "not_principals": [],
+                "not_resources": [],
+                "principals": [],
+                "resources": [
+                  "arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/card-network/mode"
+                ],
+                "sid": ""
+              }
+            ],
+            "version": "2012-10-17"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "card_network_switch",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "3780388162",
+            "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"ssm:GetParameters\",\n      \"Resource\": \"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"\n    }\n  ]\n}",
+            "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameters\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}]}",
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "ssm:GetParameters"
+                ],
+                "condition": [],
+                "effect": "Allow",
+                "not_actions": [],
+                "not_principals": [],
+                "not_resources": [],
+                "principals": [],
+                "resources": [
+                  "arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url"
+                ],
+                "sid": ""
+              }
+            ],
+            "version": "2012-10-17"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "ledger_svc_secrets",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "1790917898",
+            "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"ssm:GetParameter\",\n      \"Resource\": \"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"\n    }\n  ]\n}",
+            "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"ssm:GetParameter\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}]}",
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "ssm:GetParameter"
+                ],
+                "condition": [],
+                "effect": "Allow",
+                "not_actions": [],
+                "not_principals": [],
+                "not_resources": [],
+                "principals": [],
+                "resources": [
+                  "arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url"
+                ],
+                "sid": ""
+              }
+            ],
+            "version": "2012-10-17"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "payments_svc_dsn",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "1077804475",
+            "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"sts:AssumeRole\",\n      \"Principal\": {\n        \"Service\": \"ecs-tasks.amazonaws.com\"\n      }\n    }\n  ]\n}",
+            "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"sts:AssumeRole\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}]}",
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "sts:AssumeRole"
+                ],
+                "condition": [],
+                "effect": "Allow",
+                "not_actions": [],
+                "not_principals": [],
+                "not_resources": [],
+                "principals": [
+                  {
+                    "identifiers": [
+                      "ecs-tasks.amazonaws.com"
+                    ],
+                    "type": "Service"
+                  }
+                ],
+                "resources": [],
+                "sid": ""
+              }
+            ],
+            "version": "2012-10-17"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "task_assume",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "2314537651",
+            "json": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:PutObject\",\n      \"Resource\": \"arn:aws:s3:::recoverable-traces-20261209121933351400000004/*\"\n    }\n  ]\n}",
+            "minified_json": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"s3:PutObject\",\"Resource\":\"arn:aws:s3:::recoverable-traces-20261209121933351400000004/*\"}]}",
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "s3:PutObject"
+                ],
+                "condition": [],
+                "effect": "Allow",
+                "not_actions": [],
+                "not_principals": [],
+                "not_resources": [],
+                "principals": [],
+                "resources": [
+                  "arn:aws:s3:::recoverable-traces-20261209121933351400000004/*"
+                ],
+                "sid": ""
+              }
+            ],
+            "version": "2012-10-17"
+          },
+          "identity_schema_version": 0,
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "data",
+      "name": "trace_export",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:logs:us-east-1:000000000000:log-group:/recoverable/api",
+            "id": "/recoverable/api",
+            "kms_key_id": "",
+            "log_group_class": "STANDARD",
+            "name": "/recoverable/api",
+            "name_prefix": "",
+            "retention_in_days": 7,
+            "skip_destroy": false,
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:logs:us-east-1:000000000000:log-group:/recoverable/card-network",
+            "id": "/recoverable/card-network",
+            "kms_key_id": "",
+            "log_group_class": "STANDARD",
+            "name": "/recoverable/card-network",
+            "name_prefix": "",
+            "retention_in_days": 7,
+            "skip_destroy": false,
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:logs:us-east-1:000000000000:log-group:/recoverable/ledger-svc",
+            "id": "/recoverable/ledger-svc",
+            "kms_key_id": "",
+            "log_group_class": "STANDARD",
+            "name": "/recoverable/ledger-svc",
+            "name_prefix": "",
+            "retention_in_days": 7,
+            "skip_destroy": false,
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:logs:us-east-1:000000000000:log-group:/recoverable/payments-svc",
+            "id": "/recoverable/payments-svc",
+            "kms_key_id": "",
+            "log_group_class": "STANDARD",
+            "name": "/recoverable/payments-svc",
+            "name_prefix": "",
+            "retention_in_days": 7,
+            "skip_destroy": false,
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_cloudwatch_log_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "address": "recoverable-postgres.ca18e004u0qn.us-east-1.rds.amazonaws.com",
+            "allocated_storage": 20,
+            "allow_major_version_upgrade": null,
+            "apply_immediately": true,
+            "arn": "arn:aws:rds:us-east-1:000000000000:db:recoverable-postgres",
+            "auto_minor_version_upgrade": true,
+            "availability_zone": "us-east-1b",
+            "backup_retention_period": 0,
+            "backup_target": "region",
+            "backup_window": "08:38-09:08",
+            "blue_green_update": [],
+            "ca_cert_identifier": "rds-ca-rsa2048-g1",
+            "character_set_name": "",
+            "copy_tags_to_snapshot": false,
+            "custom_iam_instance_profile": "",
+            "customer_owned_ip_enabled": false,
+            "database_insights_mode": "standard",
+            "db_name": "ledger",
+            "db_subnet_group_name": "recoverable-postgres-2026120912194698750000000c",
+            "dedicated_log_volume": false,
+            "delete_automated_backups": true,
+            "deletion_protection": false,
+            "domain": "",
+            "domain_auth_secret_arn": "",
+            "domain_dns_ips": [],
+            "domain_fqdn": "",
+            "domain_iam_role_name": "",
+            "domain_ou": "",
+            "enabled_cloudwatch_logs_exports": [],
+            "endpoint": "recoverable-postgres.ca18e004u0qn.us-east-1.rds.amazonaws.com:5432",
+            "engine": "postgres",
+            "engine_lifecycle_support": "open-source-rds-extended-support",
+            "engine_version": "16",
+            "engine_version_actual": "16.13",
+            "final_snapshot_identifier": null,
+            "hosted_zone_id": "Z2R2ITUGPM61AM",
+            "iam_database_authentication_enabled": false,
+            "id": "db-25FRZJPEDEJETTMOMOABNKAOYM",
+            "identifier": "recoverable-postgres",
+            "identifier_prefix": "",
+            "instance_class": "db.t4g.micro",
+            "iops": 3000,
+            "kms_key_id": "",
+            "latest_restorable_time": "",
+            "license_model": "postgresql-license",
+            "listener_endpoint": [],
+            "maintenance_window": "tue:04:40-tue:05:10",
+            "manage_master_user_password": null,
+            "master_user_secret": [],
+            "master_user_secret_kms_key_id": null,
+            "max_allocated_storage": 0,
+            "monitoring_interval": 0,
+            "monitoring_role_arn": "",
+            "multi_az": true,
+            "nchar_character_set_name": "",
+            "network_type": "IPV4",
+            "option_group_name": "default:postgres-16",
+            "parameter_group_name": "default.postgres16",
+            "password": "[REDACTED]",
+            "password_wo": "[REDACTED]",
+            "password_wo_version": null,
+            "performance_insights_enabled": false,
+            "performance_insights_kms_key_id": "",
+            "performance_insights_retention_period": 0,
+            "port": 5432,
+            "publicly_accessible": false,
+            "replica_mode": "",
+            "replicas": [],
+            "replicate_source_db": "",
+            "resource_id": "db-25FRZJPEDEJETTMOMOABNKAOYM",
+            "restore_to_point_in_time": [],
+            "s3_import": [],
+            "skip_final_snapshot": true,
+            "snapshot_identifier": null,
+            "status": "available",
+            "storage_encrypted": false,
+            "storage_throughput": 125,
+            "storage_type": "gp3",
+            "tags": {
+              "recoverable:component": "postgres"
+            },
+            "tags_all": {
+              "recoverable:component": "postgres",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "timezone": "",
+            "upgrade_storage_config": null,
+            "username": "recoverable",
+            "vpc_security_group_ids": [
+              "sg-04c79897bec95cc2f"
+            ]
+          },
+          "dependencies": [
+            "aws_db_subnet_group.postgres",
+            "aws_security_group.postgres",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "random_password.postgres"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjozMDAwMDAwMDAwMDAwLCJkZWxldGUiOjM2MDAwMDAwMDAwMDAsInVwZGF0ZSI6NDgwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMiJ9",
+          "schema_version": 2,
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "password"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "password_wo"
+              }
+            ]
+          ]
+        }
+      ],
+      "mode": "managed",
+      "name": "postgres",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_db_instance"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:rds:us-east-1:000000000000:subgrp:recoverable-postgres-2026120912194698750000000c",
+            "description": "Managed by Terraform",
+            "id": "recoverable-postgres-2026120912194698750000000c",
+            "name": "recoverable-postgres-2026120912194698750000000c",
+            "name_prefix": "recoverable-postgres-",
+            "subnet_ids": [
+              "subnet-01e81352ce15c3237",
+              "subnet-0585d9687f197e4d9"
+            ],
+            "supported_network_types": [
+              "IPV4"
+            ],
+            "tags": {
+              "recoverable:component": "postgres"
+            },
+            "tags_all": {
+              "recoverable:component": "postgres",
+              "recoverable:demo": "true"
+            },
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "postgres",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_db_subnet_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecr:us-east-1:000000000000:repository/recoverable-api",
+            "encryption_configuration": [
+              {
+                "encryption_type": "AES256",
+                "kms_key": ""
+              }
+            ],
+            "force_delete": true,
+            "id": "recoverable-api",
+            "image_scanning_configuration": [
+              {
+                "scan_on_push": false
+              }
+            ],
+            "image_tag_mutability": "MUTABLE",
+            "name": "recoverable-api",
+            "registry_id": "000000000000",
+            "repository_url": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-api",
+            "tags": {
+              "recoverable:component": "api"
+            },
+            "tags_all": {
+              "recoverable:component": "api",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null
+          },
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiZGVsZXRlIjoxMjAwMDAwMDAwMDAwfX0=",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecr_repository"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecr:us-east-1:000000000000:repository/recoverable-card-network",
+            "encryption_configuration": [
+              {
+                "encryption_type": "AES256",
+                "kms_key": ""
+              }
+            ],
+            "force_delete": true,
+            "id": "recoverable-card-network",
+            "image_scanning_configuration": [
+              {
+                "scan_on_push": false
+              }
+            ],
+            "image_tag_mutability": "MUTABLE",
+            "name": "recoverable-card-network",
+            "registry_id": "000000000000",
+            "repository_url": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-card-network",
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "timeouts": null
+          },
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiZGVsZXRlIjoxMjAwMDAwMDAwMDAwfX0=",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecr_repository"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecr:us-east-1:000000000000:repository/recoverable-ledger-svc",
+            "encryption_configuration": [
+              {
+                "encryption_type": "AES256",
+                "kms_key": ""
+              }
+            ],
+            "force_delete": true,
+            "id": "recoverable-ledger-svc",
+            "image_scanning_configuration": [
+              {
+                "scan_on_push": false
+              }
+            ],
+            "image_tag_mutability": "MUTABLE",
+            "name": "recoverable-ledger-svc",
+            "registry_id": "000000000000",
+            "repository_url": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-ledger-svc",
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "ledger-svc",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null
+          },
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiZGVsZXRlIjoxMjAwMDAwMDAwMDAwfX0=",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecr_repository"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecr:us-east-1:000000000000:repository/recoverable-payments-svc",
+            "encryption_configuration": [
+              {
+                "encryption_type": "AES256",
+                "kms_key": ""
+              }
+            ],
+            "force_delete": true,
+            "id": "recoverable-payments-svc",
+            "image_scanning_configuration": [
+              {
+                "scan_on_push": false
+              }
+            ],
+            "image_tag_mutability": "MUTABLE",
+            "name": "recoverable-payments-svc",
+            "registry_id": "000000000000",
+            "repository_url": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-payments-svc",
+            "tags": {
+              "recoverable:component": "payments-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "payments-svc",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null
+          },
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiZGVsZXRlIjoxMjAwMDAwMDAwMDAwfX0=",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecr_repository"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "configuration": [],
+            "id": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "name": "recoverable-demo",
+            "service_connect_defaults": [],
+            "setting": [
+              {
+                "name": "containerInsights",
+                "value": "disabled"
+              }
+            ],
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "demo",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_cluster"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "alarms": [],
+            "availability_zone_rebalancing": "DISABLED",
+            "capacity_provider_strategy": [],
+            "cluster": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "deployment_circuit_breaker": [
+              {
+                "enable": false,
+                "rollback": false
+              }
+            ],
+            "deployment_controller": [
+              {
+                "type": "ECS"
+              }
+            ],
+            "deployment_maximum_percent": 200,
+            "deployment_minimum_healthy_percent": 100,
+            "desired_count": 2,
+            "enable_ecs_managed_tags": false,
+            "enable_execute_command": false,
+            "force_delete": null,
+            "force_new_deployment": true,
+            "health_check_grace_period_seconds": 60,
+            "iam_role": "/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "id": "arn:aws:ecs:us-east-1:000000000000:service/recoverable-demo/recoverable-api",
+            "launch_type": "FARGATE",
+            "load_balancer": [
+              {
+                "container_name": "api",
+                "container_port": 8080,
+                "elb_name": "",
+                "target_group_arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/recoverable-api/8f4f49431d64550f"
+              }
+            ],
+            "name": "recoverable-api",
+            "network_configuration": [
+              {
+                "assign_public_ip": true,
+                "security_groups": [
+                  "sg-0678dedb35f4db4e8"
+                ],
+                "subnets": [
+                  "subnet-0bfecf3dacd576ae2",
+                  "subnet-0c40a197b837ec9f0"
+                ]
+              }
+            ],
+            "ordered_placement_strategy": [],
+            "placement_constraints": [],
+            "platform_version": "LATEST",
+            "propagate_tags": "SERVICE",
+            "scheduling_strategy": "REPLICA",
+            "service_connect_configuration": [],
+            "service_registries": [],
+            "tags": {
+              "recoverable:component": "api",
+              "recoverable:entry-point": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "api",
+              "recoverable:demo": "true",
+              "recoverable:entry-point": "true"
+            },
+            "task_definition": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-api:7",
+            "timeouts": null,
+            "triggers": {},
+            "volume_configuration": [],
+            "vpc_lattice_configurations": [],
+            "wait_for_steady_state": true
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.api",
+            "aws_ecr_repository.api",
+            "aws_ecs_cluster.demo",
+            "aws_ecs_task_definition.api",
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.api_task",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role_policy.fis_managed_instance_cleanup",
+            "aws_iam_role_policy_attachment.api_fis_sidecar",
+            "aws_iam_role_policy_attachment.execution",
+            "aws_iam_role_policy_attachment.fis_managed_instance_core",
+            "aws_lb.demo",
+            "aws_lb_listener.http",
+            "aws_lb_target_group.api",
+            "aws_s3_bucket.traces",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.ledger_svc",
+            "aws_service_discovery_service.payments_svc",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "alarms": [],
+            "availability_zone_rebalancing": "DISABLED",
+            "capacity_provider_strategy": [],
+            "cluster": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "deployment_circuit_breaker": [
+              {
+                "enable": false,
+                "rollback": false
+              }
+            ],
+            "deployment_controller": [
+              {
+                "type": "ECS"
+              }
+            ],
+            "deployment_maximum_percent": 200,
+            "deployment_minimum_healthy_percent": 100,
+            "desired_count": 1,
+            "enable_ecs_managed_tags": false,
+            "enable_execute_command": false,
+            "force_delete": null,
+            "force_new_deployment": true,
+            "health_check_grace_period_seconds": 0,
+            "iam_role": "/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "id": "arn:aws:ecs:us-east-1:000000000000:service/recoverable-demo/recoverable-card-network",
+            "launch_type": "FARGATE",
+            "load_balancer": [],
+            "name": "recoverable-card-network",
+            "network_configuration": [
+              {
+                "assign_public_ip": true,
+                "security_groups": [
+                  "sg-037e3f5e72ad6b204"
+                ],
+                "subnets": [
+                  "subnet-0bfecf3dacd576ae2",
+                  "subnet-0c40a197b837ec9f0"
+                ]
+              }
+            ],
+            "ordered_placement_strategy": [],
+            "placement_constraints": [],
+            "platform_version": "LATEST",
+            "propagate_tags": "SERVICE",
+            "scheduling_strategy": "REPLICA",
+            "service_connect_configuration": [],
+            "service_registries": [
+              {
+                "container_name": "",
+                "container_port": 0,
+                "port": 0,
+                "registry_arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-3a46yxr5ruadzz6p"
+              }
+            ],
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "task_definition": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-card-network:3",
+            "timeouts": null,
+            "triggers": {},
+            "volume_configuration": [],
+            "vpc_lattice_configurations": [],
+            "wait_for_steady_state": true
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.card_network",
+            "aws_ecr_repository.card_network",
+            "aws_ecs_cluster.demo",
+            "aws_ecs_task_definition.card_network",
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role_policy.card_network_switch",
+            "aws_iam_role_policy.fis_managed_instance_cleanup",
+            "aws_iam_role_policy_attachment.card_network_fis_sidecar",
+            "aws_iam_role_policy_attachment.execution",
+            "aws_iam_role_policy_attachment.fis_managed_instance_core",
+            "aws_s3_bucket.traces",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.card_network",
+            "aws_security_group.payments_svc",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.card_network",
+            "aws_ssm_parameter.card_network_mode",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.card_network_switch",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "alarms": [],
+            "availability_zone_rebalancing": "DISABLED",
+            "capacity_provider_strategy": [],
+            "cluster": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "deployment_circuit_breaker": [
+              {
+                "enable": false,
+                "rollback": false
+              }
+            ],
+            "deployment_controller": [
+              {
+                "type": "ECS"
+              }
+            ],
+            "deployment_maximum_percent": 200,
+            "deployment_minimum_healthy_percent": 100,
+            "desired_count": 2,
+            "enable_ecs_managed_tags": false,
+            "enable_execute_command": false,
+            "force_delete": null,
+            "force_new_deployment": true,
+            "health_check_grace_period_seconds": 0,
+            "iam_role": "/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "id": "arn:aws:ecs:us-east-1:000000000000:service/recoverable-demo/recoverable-ledger-svc",
+            "launch_type": "FARGATE",
+            "load_balancer": [],
+            "name": "recoverable-ledger-svc",
+            "network_configuration": [
+              {
+                "assign_public_ip": true,
+                "security_groups": [
+                  "sg-05203a688f7277a81"
+                ],
+                "subnets": [
+                  "subnet-0bfecf3dacd576ae2",
+                  "subnet-0c40a197b837ec9f0"
+                ]
+              }
+            ],
+            "ordered_placement_strategy": [],
+            "placement_constraints": [],
+            "platform_version": "LATEST",
+            "propagate_tags": "SERVICE",
+            "scheduling_strategy": "REPLICA",
+            "service_connect_configuration": [],
+            "service_registries": [
+              {
+                "container_name": "",
+                "container_port": 0,
+                "port": 0,
+                "registry_arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-dro7p4coetecbyyo"
+              }
+            ],
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "ledger-svc",
+              "recoverable:demo": "true"
+            },
+            "task_definition": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-ledger-svc:5",
+            "timeouts": null,
+            "triggers": {},
+            "volume_configuration": [],
+            "vpc_lattice_configurations": [],
+            "wait_for_steady_state": true
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.ledger_svc",
+            "aws_db_instance.postgres",
+            "aws_db_subnet_group.postgres",
+            "aws_ecr_repository.ledger_svc",
+            "aws_ecs_cluster.demo",
+            "aws_ecs_task_definition.ledger_svc",
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.ledger_svc_execution",
+            "aws_iam_role.ledger_svc_task",
+            "aws_iam_role_policy.fis_managed_instance_cleanup",
+            "aws_iam_role_policy.ledger_svc_secrets",
+            "aws_iam_role_policy_attachment.fis_managed_instance_core",
+            "aws_iam_role_policy_attachment.ledger_svc_execution",
+            "aws_iam_role_policy_attachment.ledger_svc_fis_sidecar",
+            "aws_s3_bucket.traces",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.ledger_svc",
+            "aws_security_group.payments_svc",
+            "aws_security_group.postgres",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.ledger_svc",
+            "aws_ssm_parameter.database_url",
+            "aws_subnet.private",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.ledger_svc_secrets",
+            "data.aws_iam_policy_document.task_assume",
+            "random_password.postgres"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "alarms": [],
+            "availability_zone_rebalancing": "DISABLED",
+            "capacity_provider_strategy": [],
+            "cluster": "arn:aws:ecs:us-east-1:000000000000:cluster/recoverable-demo",
+            "deployment_circuit_breaker": [
+              {
+                "enable": false,
+                "rollback": false
+              }
+            ],
+            "deployment_controller": [
+              {
+                "type": "ECS"
+              }
+            ],
+            "deployment_maximum_percent": 200,
+            "deployment_minimum_healthy_percent": 100,
+            "desired_count": 2,
+            "enable_ecs_managed_tags": false,
+            "enable_execute_command": false,
+            "force_delete": null,
+            "force_new_deployment": true,
+            "health_check_grace_period_seconds": 0,
+            "iam_role": "/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+            "id": "arn:aws:ecs:us-east-1:000000000000:service/recoverable-demo/recoverable-payments-svc",
+            "launch_type": "FARGATE",
+            "load_balancer": [],
+            "name": "recoverable-payments-svc",
+            "network_configuration": [
+              {
+                "assign_public_ip": true,
+                "security_groups": [
+                  "sg-0e9fcdb914f58ab77"
+                ],
+                "subnets": [
+                  "subnet-0bfecf3dacd576ae2",
+                  "subnet-0c40a197b837ec9f0"
+                ]
+              }
+            ],
+            "ordered_placement_strategy": [],
+            "placement_constraints": [],
+            "platform_version": "LATEST",
+            "propagate_tags": "SERVICE",
+            "scheduling_strategy": "REPLICA",
+            "service_connect_configuration": [],
+            "service_registries": [
+              {
+                "container_name": "",
+                "container_port": 0,
+                "port": 0,
+                "registry_arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-3fcu23hjg3ndjpru"
+              }
+            ],
+            "tags": {
+              "recoverable:component": "payments-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "payments-svc",
+              "recoverable:demo": "true"
+            },
+            "task_definition": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-payments-svc:6",
+            "timeouts": null,
+            "triggers": {},
+            "volume_configuration": [],
+            "vpc_lattice_configurations": [],
+            "wait_for_steady_state": true
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.payments_svc",
+            "aws_ecr_repository.payments_svc",
+            "aws_ecs_cluster.demo",
+            "aws_ecs_task_definition.payments_svc",
+            "aws_elasticache_cluster.redis",
+            "aws_elasticache_subnet_group.redis",
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.payments_svc_task",
+            "aws_iam_role_policy.fis_managed_instance_cleanup",
+            "aws_iam_role_policy.payments_svc_dsn",
+            "aws_iam_role_policy_attachment.execution",
+            "aws_iam_role_policy_attachment.fis_managed_instance_core",
+            "aws_iam_role_policy_attachment.payments_svc_fis_sidecar",
+            "aws_s3_bucket.traces",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_security_group.redis",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.card_network",
+            "aws_service_discovery_service.ledger_svc",
+            "aws_service_discovery_service.payments_svc",
+            "aws_subnet.private",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_caller_identity.current",
+            "data.aws_iam_policy_document.payments_svc_dsn",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-api:7",
+            "arn_without_revision": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-api",
+            "container_definitions": "[{\"command\":[\"/bin/bash\",\"-c\",\"#!/usr/bin/env bash\\n# AWS FIS ECS task-action sidecar activation script, verbatim from the\\n# \\\"Reference version of the script\\\" in\\n# https://docs.aws.amazon.com/fis/latest/userguide/ecs-task-actions.html\\n# (checked 2026-12-07). Terraform passes it to `bash -c` via file(); it is\\n# not interpolated.\\n\\n# This is the activation script used to register ECS tasks as Managed Instances in SSM\\n# The script retrieves information form the ECS task metadata endpoint to add three tags to the Managed Instance\\n#  - ECS_TASK_AVAILABILITY_ZONE: To allow customers to target Managed Instances / Tasks in a specific Availability Zone\\n#  - ECS_TASK_ARN: To allow customers to target Managed Instances / Tasks by using the Task ARN\\n#  - FAULT_INJECTION_SIDECAR: To make it clear that the tasks were registered as managed instance for fault injection purposes. Value is always 'true'.\\n# The script will leave the SSM Agent running in the background\\n# When the container running this script receives a SIGTERM or SIGINT signal, it will do the following cleanup:\\n#  - Delete SSM activation\\n#  - Deregister SSM managed instance\\n\\nset -e # stop execution instantly as a query exits while having a non-zero\\n\\ndnf upgrade -y\\ndnf install jq procps awscli -y\\n\\nterm_handler() {\\n  echo \\\"Deleting SSM activation $ACTIVATION_ID\\\"\\n  if ! aws ssm delete-activation --activation-id $ACTIVATION_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM activation $ACTIVATION_ID failed to be deleted\\\" 1>&2\\n  fi\\n\\n  MANAGED_INSTANCE_ID=$(jq -e -r .ManagedInstanceID /var/lib/amazon/ssm/registration)\\n  echo \\\"Deregistering SSM Managed Instance $MANAGED_INSTANCE_ID\\\"\\n  if ! aws ssm deregister-managed-instance --instance-id $MANAGED_INSTANCE_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM Managed Instance $MANAGED_INSTANCE_ID failed to be deregistered\\\" 1>&2\\n  fi\\n\\n  kill -SIGTERM $SSM_AGENT_PID\\n}\\ntrap term_handler SIGTERM SIGINT\\n\\n# check if the required IAM role is provided\\nif [[ -z $MANAGED_INSTANCE_ROLE_NAME ]] ; then\\n  echo \\\"Environment variable MANAGED_INSTANCE_ROLE_NAME not set, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\\n# check if the agent is already running (it will be if ECS Exec is enabled)\\nif ! ps ax | grep amazon-ssm-agent | grep -v grep > /dev/null; then\\n\\n  # check if ECS Container Metadata is available\\n  if [[ -n $ECS_CONTAINER_METADATA_URI_V4 ]] ; then\\n\\n    # Retrieve info from ECS task metadata endpoint\\n    echo \\\"Found ECS Container Metadata, running activation with metadata\\\"\\n    TASK_METADATA=$(curl \\\"${ECS_CONTAINER_METADATA_URI_V4}/task\\\")\\n    ECS_TASK_AVAILABILITY_ZONE=$(echo $TASK_METADATA | jq -e -r '.AvailabilityZone')\\n    ECS_TASK_ARN=$(echo $TASK_METADATA | jq -e -r '.TaskARN')\\n    ECS_TASK_REGION=$(echo $ECS_TASK_AVAILABILITY_ZONE | sed 's/.$//')\\n\\n    # validate ECS_TASK_AVAILABILITY_ZONE\\n    ECS_TASK_AVAILABILITY_ZONE_REGEX='^(af|ap|ca|cn|eu|me|sa|us|us-gov)-(central|north|(north(east|west))|south|south(east|west)|east|west)-[0-9]{1}[a-z]{1}$'\\n    if ! [[ $ECS_TASK_AVAILABILITY_ZONE =~ $ECS_TASK_AVAILABILITY_ZONE_REGEX ]] ; then\\n      echo \\\"Error extracting Availability Zone from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # validate ECS_TASK_ARN\\n    ECS_TASK_ARN_REGEX='^arn:(aws|aws-cn|aws-us-gov):ecs:[a-z0-9-]+:[0-9]{12}:task/[a-zA-Z0-9_-]+/[a-zA-Z0-9]+$'\\n    if ! [[ $ECS_TASK_ARN =~ $ECS_TASK_ARN_REGEX ]] ; then\\n      echo \\\"Error extracting Task ARN from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # Create activation tagging with Availability Zone and Task ARN\\n    CREATE_ACTIVATION_OUTPUT=$(aws ssm create-activation \\\\\\n      --iam-role $MANAGED_INSTANCE_ROLE_NAME \\\\\\n      --tags Key=ECS_TASK_AVAILABILITY_ZONE,Value=$ECS_TASK_AVAILABILITY_ZONE Key=ECS_TASK_ARN,Value=$ECS_TASK_ARN Key=FAULT_INJECTION_SIDECAR,Value=true \\\\\\n      --region $ECS_TASK_REGION)\\n\\n    ACTIVATION_CODE=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationCode)\\n    ACTIVATION_ID=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationId)\\n\\n    # Register with AWS Systems Manager (SSM)\\n    if ! amazon-ssm-agent -register -code $ACTIVATION_CODE -id $ACTIVATION_ID -region $ECS_TASK_REGION; then\\n      echo \\\"Failed to register with AWS Systems Manager (SSM), exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # the agent needs to run in the background, otherwise the trapped signal\\n    # won't execute the attached function until this process finishes\\n    amazon-ssm-agent &\\n    SSM_AGENT_PID=$!\\n\\n    # need to keep the script alive, otherwise the container will terminate\\n    wait $SSM_AGENT_PID\\n\\n  else\\n    echo \\\"ECS Container Metadata not found, exiting\\\" 1>&2\\n    exit 1\\n  fi\\n\\nelse\\n  echo \\\"SSM agent is already running, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\"],\"entryPoint\":[],\"environment\":[{\"name\":\"MANAGED_INSTANCE_ROLE_NAME\",\"value\":\"recoverable-fis-ssm-mi-20261209121933347700000001\"}],\"essential\":false,\"image\":\"public.ecr.aws/amazon-ssm-agent/amazon-ssm-agent:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"ssm-agent\",\"awslogs-group\":\"/recoverable/api\"}},\"mountPoints\":[],\"name\":\"amazon-ssm-agent\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]},{\"environment\":[{\"name\":\"LEDGER_URL\",\"value\":\"http://ledger-svc.recoverable.local:8080\"},{\"name\":\"PAYMENTS_URL\",\"value\":\"http://payments-svc.recoverable.local:8080\"}],\"essential\":true,\"image\":\"000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-api:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"api\",\"awslogs-group\":\"/recoverable/api\"}},\"mountPoints\":[],\"name\":\"api\",\"portMappings\":[{\"containerPort\":8080,\"hostPort\":8080,\"protocol\":\"tcp\"}],\"systemControls\":[],\"volumesFrom\":[]},{\"command\":[\"--config=env:OTEL_CONFIG\"],\"environment\":[{\"name\":\"OTEL_CONFIG\",\"value\":\"\\\"exporters\\\":\\n  \\\"awss3\\\":\\n    \\\"marshaler\\\": \\\"otlp_json\\\"\\n    \\\"s3uploader\\\":\\n      \\\"region\\\": \\\"us-east-1\\\"\\n      \\\"s3_bucket\\\": \\\"recoverable-traces-20261209121933351400000004\\\"\\n      \\\"s3_partition_format\\\": \\\"year=%Y/month=%m/day=%d/hour=%H/minute=%M\\\"\\n      \\\"s3_partition_timezone\\\": \\\"UTC\\\"\\n      \\\"s3_prefix\\\": \\\"traces\\\"\\n\\\"processors\\\":\\n  \\\"batch\\\":\\n    \\\"timeout\\\": \\\"5s\\\"\\n\\\"receivers\\\":\\n  \\\"otlp\\\":\\n    \\\"protocols\\\":\\n      \\\"http\\\":\\n        \\\"endpoint\\\": \\\"127.0.0.1:4318\\\"\\n\\\"service\\\":\\n  \\\"pipelines\\\":\\n    \\\"traces\\\":\\n      \\\"exporters\\\":\\n      - \\\"awss3\\\"\\n      \\\"processors\\\":\\n      - \\\"batch\\\"\\n      \\\"receivers\\\":\\n      - \\\"otlp\\\"\\n\"},{\"name\":\"TZ\",\"value\":\"UTC\"}],\"essential\":false,\"image\":\"otel/opentelemetry-collector-contrib:0.140.0\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/api\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"otel-collector\"}},\"mountPoints\":[],\"name\":\"otel-collector\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]}]",
+            "cpu": "256",
+            "enable_fault_injection": true,
+            "ephemeral_storage": [],
+            "execution_role_arn": "arn:aws:iam::000000000000:role/recoverable-ecs-execution-20261209162512573200000008",
+            "family": "recoverable-api",
+            "id": "recoverable-api",
+            "inference_accelerator": [],
+            "ipc_mode": "",
+            "memory": "1024",
+            "network_mode": "awsvpc",
+            "pid_mode": "task",
+            "placement_constraints": [],
+            "proxy_configuration": [],
+            "requires_compatibilities": [
+              "FARGATE"
+            ],
+            "revision": 7,
+            "runtime_platform": [],
+            "skip_destroy": false,
+            "tags": {
+              "recoverable:component": "api"
+            },
+            "tags_all": {
+              "recoverable:component": "api",
+              "recoverable:demo": "true"
+            },
+            "task_role_arn": "arn:aws:iam::000000000000:role/recoverable-api-task-20261209162512158700000002",
+            "track_latest": false,
+            "volume": []
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.api",
+            "aws_ecr_repository.api",
+            "aws_iam_role.api_task",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_s3_bucket.traces",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.ledger_svc",
+            "aws_service_discovery_service.payments_svc",
+            "aws_vpc.demo",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjEifQ==",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_task_definition"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-card-network:3",
+            "arn_without_revision": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-card-network",
+            "container_definitions": "[{\"command\":[\"/bin/bash\",\"-c\",\"#!/usr/bin/env bash\\n# AWS FIS ECS task-action sidecar activation script, verbatim from the\\n# \\\"Reference version of the script\\\" in\\n# https://docs.aws.amazon.com/fis/latest/userguide/ecs-task-actions.html\\n# (checked 2026-12-07). Terraform passes it to `bash -c` via file(); it is\\n# not interpolated.\\n\\n# This is the activation script used to register ECS tasks as Managed Instances in SSM\\n# The script retrieves information form the ECS task metadata endpoint to add three tags to the Managed Instance\\n#  - ECS_TASK_AVAILABILITY_ZONE: To allow customers to target Managed Instances / Tasks in a specific Availability Zone\\n#  - ECS_TASK_ARN: To allow customers to target Managed Instances / Tasks by using the Task ARN\\n#  - FAULT_INJECTION_SIDECAR: To make it clear that the tasks were registered as managed instance for fault injection purposes. Value is always 'true'.\\n# The script will leave the SSM Agent running in the background\\n# When the container running this script receives a SIGTERM or SIGINT signal, it will do the following cleanup:\\n#  - Delete SSM activation\\n#  - Deregister SSM managed instance\\n\\nset -e # stop execution instantly as a query exits while having a non-zero\\n\\ndnf upgrade -y\\ndnf install jq procps awscli -y\\n\\nterm_handler() {\\n  echo \\\"Deleting SSM activation $ACTIVATION_ID\\\"\\n  if ! aws ssm delete-activation --activation-id $ACTIVATION_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM activation $ACTIVATION_ID failed to be deleted\\\" 1>&2\\n  fi\\n\\n  MANAGED_INSTANCE_ID=$(jq -e -r .ManagedInstanceID /var/lib/amazon/ssm/registration)\\n  echo \\\"Deregistering SSM Managed Instance $MANAGED_INSTANCE_ID\\\"\\n  if ! aws ssm deregister-managed-instance --instance-id $MANAGED_INSTANCE_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM Managed Instance $MANAGED_INSTANCE_ID failed to be deregistered\\\" 1>&2\\n  fi\\n\\n  kill -SIGTERM $SSM_AGENT_PID\\n}\\ntrap term_handler SIGTERM SIGINT\\n\\n# check if the required IAM role is provided\\nif [[ -z $MANAGED_INSTANCE_ROLE_NAME ]] ; then\\n  echo \\\"Environment variable MANAGED_INSTANCE_ROLE_NAME not set, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\\n# check if the agent is already running (it will be if ECS Exec is enabled)\\nif ! ps ax | grep amazon-ssm-agent | grep -v grep > /dev/null; then\\n\\n  # check if ECS Container Metadata is available\\n  if [[ -n $ECS_CONTAINER_METADATA_URI_V4 ]] ; then\\n\\n    # Retrieve info from ECS task metadata endpoint\\n    echo \\\"Found ECS Container Metadata, running activation with metadata\\\"\\n    TASK_METADATA=$(curl \\\"${ECS_CONTAINER_METADATA_URI_V4}/task\\\")\\n    ECS_TASK_AVAILABILITY_ZONE=$(echo $TASK_METADATA | jq -e -r '.AvailabilityZone')\\n    ECS_TASK_ARN=$(echo $TASK_METADATA | jq -e -r '.TaskARN')\\n    ECS_TASK_REGION=$(echo $ECS_TASK_AVAILABILITY_ZONE | sed 's/.$//')\\n\\n    # validate ECS_TASK_AVAILABILITY_ZONE\\n    ECS_TASK_AVAILABILITY_ZONE_REGEX='^(af|ap|ca|cn|eu|me|sa|us|us-gov)-(central|north|(north(east|west))|south|south(east|west)|east|west)-[0-9]{1}[a-z]{1}$'\\n    if ! [[ $ECS_TASK_AVAILABILITY_ZONE =~ $ECS_TASK_AVAILABILITY_ZONE_REGEX ]] ; then\\n      echo \\\"Error extracting Availability Zone from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # validate ECS_TASK_ARN\\n    ECS_TASK_ARN_REGEX='^arn:(aws|aws-cn|aws-us-gov):ecs:[a-z0-9-]+:[0-9]{12}:task/[a-zA-Z0-9_-]+/[a-zA-Z0-9]+$'\\n    if ! [[ $ECS_TASK_ARN =~ $ECS_TASK_ARN_REGEX ]] ; then\\n      echo \\\"Error extracting Task ARN from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # Create activation tagging with Availability Zone and Task ARN\\n    CREATE_ACTIVATION_OUTPUT=$(aws ssm create-activation \\\\\\n      --iam-role $MANAGED_INSTANCE_ROLE_NAME \\\\\\n      --tags Key=ECS_TASK_AVAILABILITY_ZONE,Value=$ECS_TASK_AVAILABILITY_ZONE Key=ECS_TASK_ARN,Value=$ECS_TASK_ARN Key=FAULT_INJECTION_SIDECAR,Value=true \\\\\\n      --region $ECS_TASK_REGION)\\n\\n    ACTIVATION_CODE=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationCode)\\n    ACTIVATION_ID=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationId)\\n\\n    # Register with AWS Systems Manager (SSM)\\n    if ! amazon-ssm-agent -register -code $ACTIVATION_CODE -id $ACTIVATION_ID -region $ECS_TASK_REGION; then\\n      echo \\\"Failed to register with AWS Systems Manager (SSM), exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # the agent needs to run in the background, otherwise the trapped signal\\n    # won't execute the attached function until this process finishes\\n    amazon-ssm-agent &\\n    SSM_AGENT_PID=$!\\n\\n    # need to keep the script alive, otherwise the container will terminate\\n    wait $SSM_AGENT_PID\\n\\n  else\\n    echo \\\"ECS Container Metadata not found, exiting\\\" 1>&2\\n    exit 1\\n  fi\\n\\nelse\\n  echo \\\"SSM agent is already running, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\"],\"entryPoint\":[],\"environment\":[{\"name\":\"MANAGED_INSTANCE_ROLE_NAME\",\"value\":\"recoverable-fis-ssm-mi-20261209121933347700000001\"}],\"essential\":false,\"image\":\"public.ecr.aws/amazon-ssm-agent/amazon-ssm-agent:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/card-network\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"ssm-agent\"}},\"mountPoints\":[],\"name\":\"amazon-ssm-agent\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]},{\"environment\":[],\"essential\":true,\"image\":\"000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-card-network:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"card-network\",\"awslogs-group\":\"/recoverable/card-network\"}},\"mountPoints\":[],\"name\":\"card-network\",\"portMappings\":[{\"containerPort\":8080,\"hostPort\":8080,\"protocol\":\"tcp\"}],\"systemControls\":[],\"volumesFrom\":[]},{\"command\":[\"--config=env:OTEL_CONFIG\"],\"environment\":[{\"name\":\"OTEL_CONFIG\",\"value\":\"\\\"exporters\\\":\\n  \\\"awss3\\\":\\n    \\\"marshaler\\\": \\\"otlp_json\\\"\\n    \\\"s3uploader\\\":\\n      \\\"region\\\": \\\"us-east-1\\\"\\n      \\\"s3_bucket\\\": \\\"recoverable-traces-20261209121933351400000004\\\"\\n      \\\"s3_partition_format\\\": \\\"year=%Y/month=%m/day=%d/hour=%H/minute=%M\\\"\\n      \\\"s3_partition_timezone\\\": \\\"UTC\\\"\\n      \\\"s3_prefix\\\": \\\"traces\\\"\\n\\\"processors\\\":\\n  \\\"batch\\\":\\n    \\\"timeout\\\": \\\"5s\\\"\\n\\\"receivers\\\":\\n  \\\"otlp\\\":\\n    \\\"protocols\\\":\\n      \\\"http\\\":\\n        \\\"endpoint\\\": \\\"127.0.0.1:4318\\\"\\n\\\"service\\\":\\n  \\\"pipelines\\\":\\n    \\\"traces\\\":\\n      \\\"exporters\\\":\\n      - \\\"awss3\\\"\\n      \\\"processors\\\":\\n      - \\\"batch\\\"\\n      \\\"receivers\\\":\\n      - \\\"otlp\\\"\\n\"},{\"name\":\"TZ\",\"value\":\"UTC\"}],\"essential\":false,\"image\":\"otel/opentelemetry-collector-contrib:0.140.0\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"otel-collector\",\"awslogs-group\":\"/recoverable/card-network\"}},\"mountPoints\":[],\"name\":\"otel-collector\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]}]",
+            "cpu": "256",
+            "enable_fault_injection": true,
+            "ephemeral_storage": [],
+            "execution_role_arn": "arn:aws:iam::000000000000:role/recoverable-ecs-execution-20261209162512573200000008",
+            "family": "recoverable-card-network",
+            "id": "recoverable-card-network",
+            "inference_accelerator": [],
+            "ipc_mode": "",
+            "memory": "1024",
+            "network_mode": "awsvpc",
+            "pid_mode": "task",
+            "placement_constraints": [],
+            "proxy_configuration": [],
+            "requires_compatibilities": [
+              "FARGATE"
+            ],
+            "revision": 3,
+            "runtime_platform": [],
+            "skip_destroy": false,
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "task_role_arn": "arn:aws:iam::000000000000:role/recoverable-card-task-20261209162512573200000007",
+            "track_latest": false,
+            "volume": []
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.card_network",
+            "aws_ecr_repository.card_network",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjEifQ==",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_task_definition"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-ledger-svc:5",
+            "arn_without_revision": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-ledger-svc",
+            "container_definitions": "[{\"command\":[\"/bin/bash\",\"-c\",\"#!/usr/bin/env bash\\n# AWS FIS ECS task-action sidecar activation script, verbatim from the\\n# \\\"Reference version of the script\\\" in\\n# https://docs.aws.amazon.com/fis/latest/userguide/ecs-task-actions.html\\n# (checked 2026-12-07). Terraform passes it to `bash -c` via file(); it is\\n# not interpolated.\\n\\n# This is the activation script used to register ECS tasks as Managed Instances in SSM\\n# The script retrieves information form the ECS task metadata endpoint to add three tags to the Managed Instance\\n#  - ECS_TASK_AVAILABILITY_ZONE: To allow customers to target Managed Instances / Tasks in a specific Availability Zone\\n#  - ECS_TASK_ARN: To allow customers to target Managed Instances / Tasks by using the Task ARN\\n#  - FAULT_INJECTION_SIDECAR: To make it clear that the tasks were registered as managed instance for fault injection purposes. Value is always 'true'.\\n# The script will leave the SSM Agent running in the background\\n# When the container running this script receives a SIGTERM or SIGINT signal, it will do the following cleanup:\\n#  - Delete SSM activation\\n#  - Deregister SSM managed instance\\n\\nset -e # stop execution instantly as a query exits while having a non-zero\\n\\ndnf upgrade -y\\ndnf install jq procps awscli -y\\n\\nterm_handler() {\\n  echo \\\"Deleting SSM activation $ACTIVATION_ID\\\"\\n  if ! aws ssm delete-activation --activation-id $ACTIVATION_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM activation $ACTIVATION_ID failed to be deleted\\\" 1>&2\\n  fi\\n\\n  MANAGED_INSTANCE_ID=$(jq -e -r .ManagedInstanceID /var/lib/amazon/ssm/registration)\\n  echo \\\"Deregistering SSM Managed Instance $MANAGED_INSTANCE_ID\\\"\\n  if ! aws ssm deregister-managed-instance --instance-id $MANAGED_INSTANCE_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM Managed Instance $MANAGED_INSTANCE_ID failed to be deregistered\\\" 1>&2\\n  fi\\n\\n  kill -SIGTERM $SSM_AGENT_PID\\n}\\ntrap term_handler SIGTERM SIGINT\\n\\n# check if the required IAM role is provided\\nif [[ -z $MANAGED_INSTANCE_ROLE_NAME ]] ; then\\n  echo \\\"Environment variable MANAGED_INSTANCE_ROLE_NAME not set, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\\n# check if the agent is already running (it will be if ECS Exec is enabled)\\nif ! ps ax | grep amazon-ssm-agent | grep -v grep > /dev/null; then\\n\\n  # check if ECS Container Metadata is available\\n  if [[ -n $ECS_CONTAINER_METADATA_URI_V4 ]] ; then\\n\\n    # Retrieve info from ECS task metadata endpoint\\n    echo \\\"Found ECS Container Metadata, running activation with metadata\\\"\\n    TASK_METADATA=$(curl \\\"${ECS_CONTAINER_METADATA_URI_V4}/task\\\")\\n    ECS_TASK_AVAILABILITY_ZONE=$(echo $TASK_METADATA | jq -e -r '.AvailabilityZone')\\n    ECS_TASK_ARN=$(echo $TASK_METADATA | jq -e -r '.TaskARN')\\n    ECS_TASK_REGION=$(echo $ECS_TASK_AVAILABILITY_ZONE | sed 's/.$//')\\n\\n    # validate ECS_TASK_AVAILABILITY_ZONE\\n    ECS_TASK_AVAILABILITY_ZONE_REGEX='^(af|ap|ca|cn|eu|me|sa|us|us-gov)-(central|north|(north(east|west))|south|south(east|west)|east|west)-[0-9]{1}[a-z]{1}$'\\n    if ! [[ $ECS_TASK_AVAILABILITY_ZONE =~ $ECS_TASK_AVAILABILITY_ZONE_REGEX ]] ; then\\n      echo \\\"Error extracting Availability Zone from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # validate ECS_TASK_ARN\\n    ECS_TASK_ARN_REGEX='^arn:(aws|aws-cn|aws-us-gov):ecs:[a-z0-9-]+:[0-9]{12}:task/[a-zA-Z0-9_-]+/[a-zA-Z0-9]+$'\\n    if ! [[ $ECS_TASK_ARN =~ $ECS_TASK_ARN_REGEX ]] ; then\\n      echo \\\"Error extracting Task ARN from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # Create activation tagging with Availability Zone and Task ARN\\n    CREATE_ACTIVATION_OUTPUT=$(aws ssm create-activation \\\\\\n      --iam-role $MANAGED_INSTANCE_ROLE_NAME \\\\\\n      --tags Key=ECS_TASK_AVAILABILITY_ZONE,Value=$ECS_TASK_AVAILABILITY_ZONE Key=ECS_TASK_ARN,Value=$ECS_TASK_ARN Key=FAULT_INJECTION_SIDECAR,Value=true \\\\\\n      --region $ECS_TASK_REGION)\\n\\n    ACTIVATION_CODE=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationCode)\\n    ACTIVATION_ID=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationId)\\n\\n    # Register with AWS Systems Manager (SSM)\\n    if ! amazon-ssm-agent -register -code $ACTIVATION_CODE -id $ACTIVATION_ID -region $ECS_TASK_REGION; then\\n      echo \\\"Failed to register with AWS Systems Manager (SSM), exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # the agent needs to run in the background, otherwise the trapped signal\\n    # won't execute the attached function until this process finishes\\n    amazon-ssm-agent &\\n    SSM_AGENT_PID=$!\\n\\n    # need to keep the script alive, otherwise the container will terminate\\n    wait $SSM_AGENT_PID\\n\\n  else\\n    echo \\\"ECS Container Metadata not found, exiting\\\" 1>&2\\n    exit 1\\n  fi\\n\\nelse\\n  echo \\\"SSM agent is already running, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\"],\"entryPoint\":[],\"environment\":[{\"name\":\"MANAGED_INSTANCE_ROLE_NAME\",\"value\":\"recoverable-fis-ssm-mi-20261209121933347700000001\"}],\"essential\":false,\"image\":\"public.ecr.aws/amazon-ssm-agent/amazon-ssm-agent:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/ledger-svc\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"ssm-agent\"}},\"mountPoints\":[],\"name\":\"amazon-ssm-agent\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]},{\"environment\":[],\"essential\":true,\"image\":\"000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-ledger-svc:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/ledger-svc\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"ledger-svc\"}},\"mountPoints\":[],\"name\":\"ledger-svc\",\"portMappings\":[{\"containerPort\":8080,\"hostPort\":8080,\"protocol\":\"tcp\"}],\"secrets\":[{\"name\":\"DATABASE_URL\",\"valueFrom\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}],\"systemControls\":[],\"volumesFrom\":[]},{\"command\":[\"--config=env:OTEL_CONFIG\"],\"environment\":[{\"name\":\"OTEL_CONFIG\",\"value\":\"\\\"exporters\\\":\\n  \\\"awss3\\\":\\n    \\\"marshaler\\\": \\\"otlp_json\\\"\\n    \\\"s3uploader\\\":\\n      \\\"region\\\": \\\"us-east-1\\\"\\n      \\\"s3_bucket\\\": \\\"recoverable-traces-20261209121933351400000004\\\"\\n      \\\"s3_partition_format\\\": \\\"year=%Y/month=%m/day=%d/hour=%H/minute=%M\\\"\\n      \\\"s3_partition_timezone\\\": \\\"UTC\\\"\\n      \\\"s3_prefix\\\": \\\"traces\\\"\\n\\\"processors\\\":\\n  \\\"batch\\\":\\n    \\\"timeout\\\": \\\"5s\\\"\\n\\\"receivers\\\":\\n  \\\"otlp\\\":\\n    \\\"protocols\\\":\\n      \\\"http\\\":\\n        \\\"endpoint\\\": \\\"127.0.0.1:4318\\\"\\n\\\"service\\\":\\n  \\\"pipelines\\\":\\n    \\\"traces\\\":\\n      \\\"exporters\\\":\\n      - \\\"awss3\\\"\\n      \\\"processors\\\":\\n      - \\\"batch\\\"\\n      \\\"receivers\\\":\\n      - \\\"otlp\\\"\\n\"},{\"name\":\"TZ\",\"value\":\"UTC\"}],\"essential\":false,\"image\":\"otel/opentelemetry-collector-contrib:0.140.0\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-stream-prefix\":\"otel-collector\",\"awslogs-group\":\"/recoverable/ledger-svc\",\"awslogs-region\":\"us-east-1\"}},\"mountPoints\":[],\"name\":\"otel-collector\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]}]",
+            "cpu": "256",
+            "enable_fault_injection": true,
+            "ephemeral_storage": [],
+            "execution_role_arn": "arn:aws:iam::000000000000:role/recoverable-ledger-exec-20261209121933347800000003",
+            "family": "recoverable-ledger-svc",
+            "id": "recoverable-ledger-svc",
+            "inference_accelerator": [],
+            "ipc_mode": "",
+            "memory": "1024",
+            "network_mode": "awsvpc",
+            "pid_mode": "task",
+            "placement_constraints": [],
+            "proxy_configuration": [],
+            "requires_compatibilities": [
+              "FARGATE"
+            ],
+            "revision": 5,
+            "runtime_platform": [],
+            "skip_destroy": false,
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "ledger-svc",
+              "recoverable:demo": "true"
+            },
+            "task_role_arn": "arn:aws:iam::000000000000:role/recoverable-ledger-task-20261209121933347700000002",
+            "track_latest": false,
+            "volume": []
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.ledger_svc",
+            "aws_db_instance.postgres",
+            "aws_db_subnet_group.postgres",
+            "aws_ecr_repository.ledger_svc",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.ledger_svc_execution",
+            "aws_iam_role.ledger_svc_task",
+            "aws_s3_bucket.traces",
+            "aws_security_group.postgres",
+            "aws_ssm_parameter.database_url",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.task_assume",
+            "random_password.postgres"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjEifQ==",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_task_definition"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-payments-svc:6",
+            "arn_without_revision": "arn:aws:ecs:us-east-1:000000000000:task-definition/recoverable-payments-svc",
+            "container_definitions": "[{\"command\":[\"/bin/bash\",\"-c\",\"#!/usr/bin/env bash\\n# AWS FIS ECS task-action sidecar activation script, verbatim from the\\n# \\\"Reference version of the script\\\" in\\n# https://docs.aws.amazon.com/fis/latest/userguide/ecs-task-actions.html\\n# (checked 2026-12-07). Terraform passes it to `bash -c` via file(); it is\\n# not interpolated.\\n\\n# This is the activation script used to register ECS tasks as Managed Instances in SSM\\n# The script retrieves information form the ECS task metadata endpoint to add three tags to the Managed Instance\\n#  - ECS_TASK_AVAILABILITY_ZONE: To allow customers to target Managed Instances / Tasks in a specific Availability Zone\\n#  - ECS_TASK_ARN: To allow customers to target Managed Instances / Tasks by using the Task ARN\\n#  - FAULT_INJECTION_SIDECAR: To make it clear that the tasks were registered as managed instance for fault injection purposes. Value is always 'true'.\\n# The script will leave the SSM Agent running in the background\\n# When the container running this script receives a SIGTERM or SIGINT signal, it will do the following cleanup:\\n#  - Delete SSM activation\\n#  - Deregister SSM managed instance\\n\\nset -e # stop execution instantly as a query exits while having a non-zero\\n\\ndnf upgrade -y\\ndnf install jq procps awscli -y\\n\\nterm_handler() {\\n  echo \\\"Deleting SSM activation $ACTIVATION_ID\\\"\\n  if ! aws ssm delete-activation --activation-id $ACTIVATION_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM activation $ACTIVATION_ID failed to be deleted\\\" 1>&2\\n  fi\\n\\n  MANAGED_INSTANCE_ID=$(jq -e -r .ManagedInstanceID /var/lib/amazon/ssm/registration)\\n  echo \\\"Deregistering SSM Managed Instance $MANAGED_INSTANCE_ID\\\"\\n  if ! aws ssm deregister-managed-instance --instance-id $MANAGED_INSTANCE_ID --region $ECS_TASK_REGION; then\\n    echo \\\"SSM Managed Instance $MANAGED_INSTANCE_ID failed to be deregistered\\\" 1>&2\\n  fi\\n\\n  kill -SIGTERM $SSM_AGENT_PID\\n}\\ntrap term_handler SIGTERM SIGINT\\n\\n# check if the required IAM role is provided\\nif [[ -z $MANAGED_INSTANCE_ROLE_NAME ]] ; then\\n  echo \\\"Environment variable MANAGED_INSTANCE_ROLE_NAME not set, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\\n# check if the agent is already running (it will be if ECS Exec is enabled)\\nif ! ps ax | grep amazon-ssm-agent | grep -v grep > /dev/null; then\\n\\n  # check if ECS Container Metadata is available\\n  if [[ -n $ECS_CONTAINER_METADATA_URI_V4 ]] ; then\\n\\n    # Retrieve info from ECS task metadata endpoint\\n    echo \\\"Found ECS Container Metadata, running activation with metadata\\\"\\n    TASK_METADATA=$(curl \\\"${ECS_CONTAINER_METADATA_URI_V4}/task\\\")\\n    ECS_TASK_AVAILABILITY_ZONE=$(echo $TASK_METADATA | jq -e -r '.AvailabilityZone')\\n    ECS_TASK_ARN=$(echo $TASK_METADATA | jq -e -r '.TaskARN')\\n    ECS_TASK_REGION=$(echo $ECS_TASK_AVAILABILITY_ZONE | sed 's/.$//')\\n\\n    # validate ECS_TASK_AVAILABILITY_ZONE\\n    ECS_TASK_AVAILABILITY_ZONE_REGEX='^(af|ap|ca|cn|eu|me|sa|us|us-gov)-(central|north|(north(east|west))|south|south(east|west)|east|west)-[0-9]{1}[a-z]{1}$'\\n    if ! [[ $ECS_TASK_AVAILABILITY_ZONE =~ $ECS_TASK_AVAILABILITY_ZONE_REGEX ]] ; then\\n      echo \\\"Error extracting Availability Zone from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # validate ECS_TASK_ARN\\n    ECS_TASK_ARN_REGEX='^arn:(aws|aws-cn|aws-us-gov):ecs:[a-z0-9-]+:[0-9]{12}:task/[a-zA-Z0-9_-]+/[a-zA-Z0-9]+$'\\n    if ! [[ $ECS_TASK_ARN =~ $ECS_TASK_ARN_REGEX ]] ; then\\n      echo \\\"Error extracting Task ARN from ECS Container Metadata, exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # Create activation tagging with Availability Zone and Task ARN\\n    CREATE_ACTIVATION_OUTPUT=$(aws ssm create-activation \\\\\\n      --iam-role $MANAGED_INSTANCE_ROLE_NAME \\\\\\n      --tags Key=ECS_TASK_AVAILABILITY_ZONE,Value=$ECS_TASK_AVAILABILITY_ZONE Key=ECS_TASK_ARN,Value=$ECS_TASK_ARN Key=FAULT_INJECTION_SIDECAR,Value=true \\\\\\n      --region $ECS_TASK_REGION)\\n\\n    ACTIVATION_CODE=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationCode)\\n    ACTIVATION_ID=$(echo $CREATE_ACTIVATION_OUTPUT | jq -e -r .ActivationId)\\n\\n    # Register with AWS Systems Manager (SSM)\\n    if ! amazon-ssm-agent -register -code $ACTIVATION_CODE -id $ACTIVATION_ID -region $ECS_TASK_REGION; then\\n      echo \\\"Failed to register with AWS Systems Manager (SSM), exiting\\\" 1>&2\\n      exit 1\\n    fi\\n\\n    # the agent needs to run in the background, otherwise the trapped signal\\n    # won't execute the attached function until this process finishes\\n    amazon-ssm-agent &\\n    SSM_AGENT_PID=$!\\n\\n    # need to keep the script alive, otherwise the container will terminate\\n    wait $SSM_AGENT_PID\\n\\n  else\\n    echo \\\"ECS Container Metadata not found, exiting\\\" 1>&2\\n    exit 1\\n  fi\\n\\nelse\\n  echo \\\"SSM agent is already running, exiting\\\" 1>&2\\n  exit 1\\nfi\\n\"],\"entryPoint\":[],\"environment\":[{\"name\":\"MANAGED_INSTANCE_ROLE_NAME\",\"value\":\"recoverable-fis-ssm-mi-20261209121933347700000001\"}],\"essential\":false,\"image\":\"public.ecr.aws/amazon-ssm-agent/amazon-ssm-agent:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/payments-svc\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"ssm-agent\"}},\"mountPoints\":[],\"name\":\"amazon-ssm-agent\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]},{\"command\":[\"--config=env:OTEL_CONFIG\"],\"environment\":[{\"name\":\"OTEL_CONFIG\",\"value\":\"\\\"exporters\\\":\\n  \\\"awss3\\\":\\n    \\\"marshaler\\\": \\\"otlp_json\\\"\\n    \\\"s3uploader\\\":\\n      \\\"region\\\": \\\"us-east-1\\\"\\n      \\\"s3_bucket\\\": \\\"recoverable-traces-20261209121933351400000004\\\"\\n      \\\"s3_partition_format\\\": \\\"year=%Y/month=%m/day=%d/hour=%H/minute=%M\\\"\\n      \\\"s3_partition_timezone\\\": \\\"UTC\\\"\\n      \\\"s3_prefix\\\": \\\"traces\\\"\\n\\\"processors\\\":\\n  \\\"batch\\\":\\n    \\\"timeout\\\": \\\"5s\\\"\\n\\\"receivers\\\":\\n  \\\"otlp\\\":\\n    \\\"protocols\\\":\\n      \\\"http\\\":\\n        \\\"endpoint\\\": \\\"127.0.0.1:4318\\\"\\n\\\"service\\\":\\n  \\\"pipelines\\\":\\n    \\\"traces\\\":\\n      \\\"exporters\\\":\\n      - \\\"awss3\\\"\\n      \\\"processors\\\":\\n      - \\\"batch\\\"\\n      \\\"receivers\\\":\\n      - \\\"otlp\\\"\\n\"},{\"name\":\"TZ\",\"value\":\"UTC\"}],\"essential\":false,\"image\":\"otel/opentelemetry-collector-contrib:0.140.0\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-group\":\"/recoverable/payments-svc\",\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"otel-collector\"}},\"mountPoints\":[],\"name\":\"otel-collector\",\"portMappings\":[],\"systemControls\":[],\"volumesFrom\":[]},{\"environment\":[{\"name\":\"CARD_NETWORK_URL\",\"value\":\"http://card-network.recoverable.local:8080\"},{\"name\":\"LEDGER_URL\",\"value\":\"http://ledger-svc.recoverable.local:8080\"},{\"name\":\"REDIS_HOST\",\"value\":\"recoverable-redis.2jfomy.0001.use1.cache.amazonaws.com\"},{\"name\":\"REDIS_PORT\",\"value\":\"6379\"}],\"essential\":true,\"image\":\"000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-payments-svc:latest\",\"logConfiguration\":{\"logDriver\":\"awslogs\",\"options\":{\"awslogs-region\":\"us-east-1\",\"awslogs-stream-prefix\":\"payments-svc\",\"awslogs-group\":\"/recoverable/payments-svc\"}},\"mountPoints\":[],\"name\":\"payments-svc\",\"portMappings\":[{\"containerPort\":8080,\"hostPort\":8080,\"protocol\":\"tcp\"}],\"systemControls\":[],\"volumesFrom\":[]}]",
+            "cpu": "256",
+            "enable_fault_injection": true,
+            "ephemeral_storage": [],
+            "execution_role_arn": "arn:aws:iam::000000000000:role/recoverable-ecs-execution-20261209162512573200000008",
+            "family": "recoverable-payments-svc",
+            "id": "recoverable-payments-svc",
+            "inference_accelerator": [],
+            "ipc_mode": "",
+            "memory": "1024",
+            "network_mode": "awsvpc",
+            "pid_mode": "task",
+            "placement_constraints": [],
+            "proxy_configuration": [],
+            "requires_compatibilities": [
+              "FARGATE"
+            ],
+            "revision": 6,
+            "runtime_platform": [],
+            "skip_destroy": false,
+            "tags": {
+              "recoverable:component": "payments-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "payments-svc",
+              "recoverable:demo": "true"
+            },
+            "task_role_arn": "arn:aws:iam::000000000000:role/recoverable-payments-task-20261209162512158800000004",
+            "track_latest": false,
+            "volume": []
+          },
+          "dependencies": [
+            "aws_cloudwatch_log_group.payments_svc",
+            "aws_ecr_repository.payments_svc",
+            "aws_elasticache_cluster.redis",
+            "aws_elasticache_subnet_group.redis",
+            "aws_iam_role.execution",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.payments_svc_task",
+            "aws_s3_bucket.traces",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_security_group.redis",
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_service_discovery_service.card_network",
+            "aws_service_discovery_service.ledger_svc",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjEifQ==",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ecs_task_definition"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "apply_immediately": true,
+            "arn": "arn:aws:elasticache:us-east-1:000000000000:cluster:recoverable-redis",
+            "auto_minor_version_upgrade": "true",
+            "availability_zone": "us-east-1b",
+            "az_mode": "single-az",
+            "cache_nodes": [
+              {
+                "address": "recoverable-redis.2jfomy.0001.use1.cache.amazonaws.com",
+                "availability_zone": "us-east-1b",
+                "id": "0001",
+                "outpost_arn": "",
+                "port": 6379
+              }
+            ],
+            "cluster_address": null,
+            "cluster_id": "recoverable-redis",
+            "configuration_endpoint": null,
+            "engine": "redis",
+            "engine_version": "7.1",
+            "engine_version_actual": "7.1.0",
+            "final_snapshot_identifier": null,
+            "id": "recoverable-redis",
+            "ip_discovery": "ipv4",
+            "log_delivery_configuration": [],
+            "maintenance_window": "sun:03:30-sun:04:30",
+            "network_type": "ipv4",
+            "node_type": "cache.t4g.micro",
+            "notification_topic_arn": null,
+            "num_cache_nodes": 1,
+            "outpost_mode": null,
+            "parameter_group_name": "default.redis7",
+            "port": 6379,
+            "preferred_availability_zones": null,
+            "preferred_outpost_arn": "",
+            "replication_group_id": "",
+            "security_group_ids": [
+              "sg-05510159aeb70ac4e"
+            ],
+            "snapshot_arns": null,
+            "snapshot_name": null,
+            "snapshot_retention_limit": 0,
+            "snapshot_window": "07:00-08:00",
+            "subnet_group_name": "recoverable-redis",
+            "tags": {
+              "recoverable:component": "redis"
+            },
+            "tags_all": {
+              "recoverable:component": "redis",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "transit_encryption_enabled": false
+          },
+          "dependencies": [
+            "aws_elasticache_subnet_group.redis",
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_security_group.redis",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoyNDAwMDAwMDAwMDAwLCJkZWxldGUiOjI0MDAwMDAwMDAwMDAsInVwZGF0ZSI6NDgwMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "redis",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_elasticache_cluster"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:elasticache:us-east-1:000000000000:subnetgroup:recoverable-redis",
+            "description": "Managed by Terraform",
+            "id": "recoverable-redis",
+            "name": "recoverable-redis",
+            "subnet_ids": [
+              "subnet-01e81352ce15c3237",
+              "subnet-0585d9687f197e4d9"
+            ],
+            "tags": {
+              "recoverable:component": "redis"
+            },
+            "tags_all": {
+              "recoverable:component": "redis",
+              "recoverable:demo": "true"
+            },
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "redis",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_elasticache_subnet_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "action": [
+              {
+                "action_id": "aws:ecs:task-network-blackhole-port",
+                "description": "",
+                "name": "blackhole-redis",
+                "parameter": [
+                  {
+                    "key": "duration",
+                    "value": "PT2M"
+                  },
+                  {
+                    "key": "port",
+                    "value": "6379"
+                  },
+                  {
+                    "key": "trafficType",
+                    "value": "egress"
+                  },
+                  {
+                    "key": "useEcsFaultInjectionEndpoints",
+                    "value": "true"
+                  }
+                ],
+                "start_after": [],
+                "target": [
+                  {
+                    "key": "Tasks",
+                    "value": "payments-svc-tasks"
+                  }
+                ]
+              }
+            ],
+            "description": "Spike: blackhole egress to redis (port 6379) from payments-svc",
+            "experiment_options": [
+              {
+                "account_targeting": "single-account",
+                "empty_target_resolution_mode": "fail"
+              }
+            ],
+            "experiment_report_configuration": [],
+            "id": "EXTEhamkeFUs5xxBi",
+            "log_configuration": [],
+            "role_arn": "arn:aws:iam::000000000000:role/recoverable-fis-experiment",
+            "stop_condition": [
+              {
+                "source": "none",
+                "value": ""
+              }
+            ],
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "target": [
+              {
+                "filter": [
+                  {
+                    "path": "LastStatus",
+                    "values": [
+                      "RUNNING"
+                    ]
+                  }
+                ],
+                "name": "payments-svc-tasks",
+                "parameters": null,
+                "resource_arns": [],
+                "resource_tag": [
+                  {
+                    "key": "recoverable:component",
+                    "value": "payments-svc"
+                  },
+                  {
+                    "key": "recoverable:demo",
+                    "value": "true"
+                  }
+                ],
+                "resource_type": "aws:ecs:task",
+                "selection_mode": "ALL"
+              }
+            ],
+            "timeouts": null
+          },
+          "dependencies": [
+            "aws_ecs_cluster.demo",
+            "aws_iam_role.fis_experiment",
+            "aws_iam_role_policy.fis_experiment",
+            "data.aws_caller_identity.current"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxODAwMDAwMDAwMDAwLCJkZWxldGUiOjE4MDAwMDAwMDAwMDAsInVwZGF0ZSI6MTgwMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "redis_blackhole_spike",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_fis_experiment_template"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "attachment_count": 1,
+            "description": "",
+            "id": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "name": "recoverable-fis-sidecar-20261209121933854000000005",
+            "name_prefix": "recoverable-fis-sidecar-",
+            "path": "/",
+            "policy": "{\"Statement\":[{\"Action\":[\"ssm:CreateActivation\",\"ssm:AddTagsToResource\",\"ssm:DeleteActivation\",\"ssm:DeregisterManagedInstance\"],\"Effect\":\"Allow\",\"Resource\":\"*\"},{\"Action\":\"iam:PassRole\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:iam::000000000000:role/recoverable-fis-ssm-mi-20261209121933347700000001\"}],\"Version\":\"2012-10-17\"}",
+            "policy_id": "ANPA2VBFH4UWCMXOFLBBJ",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "dependencies": [
+            "aws_iam_role.fis_managed_instance"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_sidecar",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "attachment_count": 0,
+            "description": "",
+            "id": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "name": "recoverable-trace-export-20261209162512158200000001",
+            "name_prefix": "recoverable-trace-export-",
+            "path": "/",
+            "policy": "{\"Statement\":[{\"Action\":\"s3:PutObject\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::recoverable-traces-20261209121933351400000004/*\"}],\"Version\":\"2012-10-17\"}",
+            "policy_id": "ANPA2VBFH4UWG6H3G3RIX",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "dependencies": [
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.trace_export"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "trace_export",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-api-task-20261209162512158700000002",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T16:25:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-api-task-20261209162512158700000002",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "recoverable-api-task-20261209162512158700000002",
+            "name_prefix": "recoverable-api-task-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWB46KY52R3"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api_task",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-card-task-20261209162512573200000007",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T16:25:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-card-task-20261209162512573200000007",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "recoverable-card-task-20261209162512573200000007",
+            "name_prefix": "recoverable-card-task-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWH66ITAMH7"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network_task",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-ecs-execution-20261209162512573200000008",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T16:25:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-ecs-execution-20261209162512573200000008",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "recoverable-ecs-execution-20261209162512573200000008",
+            "name_prefix": "recoverable-ecs-execution-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWBRDDPP3SM"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "execution",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-fis-experiment",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Condition\":{\"StringEquals\":{\"aws:SourceAccount\":\"000000000000\"}},\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"fis.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T16:25:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-fis-experiment",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "recoverable-fis-experiment",
+            "name_prefix": "",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWLZKJD4PJI"
+          },
+          "dependencies": [
+            "data.aws_caller_identity.current"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_experiment",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-fis-ssm-mi-20261209121933347700000001",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ssm.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T12:19:33Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-fis-ssm-mi-20261209121933347700000001",
+            "inline_policy": [
+              {
+                "name": "sidecar-cleanup",
+                "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":[\"ssm:DeleteActivation\",\"ssm:DeregisterManagedInstance\"],\"Effect\":\"Allow\",\"Resource\":\"*\"}]}"
+              }
+            ],
+            "managed_policy_arns": [
+              "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+            ],
+            "max_session_duration": 3600,
+            "name": "recoverable-fis-ssm-mi-20261209121933347700000001",
+            "name_prefix": "recoverable-fis-ssm-mi-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWCAJS66EKM"
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_managed_instance",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-ledger-exec-20261209121933347800000003",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T12:19:33Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-ledger-exec-20261209121933347800000003",
+            "inline_policy": [
+              {
+                "name": "read-database-url",
+                "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"ssm:GetParameters\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}]}"
+              }
+            ],
+            "managed_policy_arns": [
+              "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
+            ],
+            "max_session_duration": 3600,
+            "name": "recoverable-ledger-exec-20261209121933347800000003",
+            "name_prefix": "recoverable-ledger-exec-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWCJRF2R7FN"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc_execution",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-ledger-task-20261209121933347700000002",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T12:19:33Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-ledger-task-20261209121933347700000002",
+            "inline_policy": [],
+            "managed_policy_arns": [
+              "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005"
+            ],
+            "max_session_duration": 3600,
+            "name": "recoverable-ledger-task-20261209121933347700000002",
+            "name_prefix": "recoverable-ledger-task-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWDFGGBTJN5"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc_task",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:iam::000000000000:role/recoverable-payments-task-20261209162512158800000004",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ecs-tasks.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-12-09T16:25:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "recoverable-payments-task-20261209162512158800000004",
+            "inline_policy": [],
+            "managed_policy_arns": [],
+            "max_session_duration": 3600,
+            "name": "recoverable-payments-task-20261209162512158800000004",
+            "name_prefix": "recoverable-payments-task-",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "unique_id": "AROA2VBFH4UWC4N6BNS5F"
+          },
+          "dependencies": [
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc_task",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-card-task-20261209162512573200000007:read-card-network-switch",
+            "name": "read-card-network-switch",
+            "name_prefix": "",
+            "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"ssm:GetParameter\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/card-network/mode\"}]}",
+            "role": "recoverable-card-task-20261209162512573200000007"
+          },
+          "dependencies": [
+            "aws_iam_role.card_network_task",
+            "aws_ssm_parameter.card_network_mode",
+            "data.aws_iam_policy_document.card_network_switch",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network_switch",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-fis-experiment:blackhole-port-ecs",
+            "name": "blackhole-port-ecs",
+            "name_prefix": "",
+            "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"ecs:DescribeTasks\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ecs:us-east-1:000000000000:task/recoverable-demo/*\"},{\"Action\":[\"tag:GetResources\",\"ssm:ListCommands\",\"ssm:CancelCommand\"],\"Effect\":\"Allow\",\"Resource\":\"*\"},{\"Action\":\"ssm:SendCommand\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1::document/AWSFIS-Run-Network-Blackhole-Port-ECS\"},{\"Action\":\"ssm:SendCommand\",\"Condition\":{\"StringLike\":{\"ssm:resourceTag/ECS_TASK_ARN\":\"arn:aws:ecs:us-east-1:000000000000:task/recoverable-demo/*\"}},\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:managed-instance/*\"}]}",
+            "role": "recoverable-fis-experiment"
+          },
+          "dependencies": [
+            "aws_ecs_cluster.demo",
+            "aws_iam_role.fis_experiment",
+            "data.aws_caller_identity.current"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_experiment",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-fis-ssm-mi-20261209121933347700000001:sidecar-cleanup",
+            "name": "sidecar-cleanup",
+            "name_prefix": "",
+            "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":[\"ssm:DeleteActivation\",\"ssm:DeregisterManagedInstance\"],\"Effect\":\"Allow\",\"Resource\":\"*\"}]}",
+            "role": "recoverable-fis-ssm-mi-20261209121933347700000001"
+          },
+          "dependencies": [
+            "aws_iam_role.fis_managed_instance"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_managed_instance_cleanup",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-ledger-exec-20261209121933347800000003:read-database-url",
+            "name": "read-database-url",
+            "name_prefix": "",
+            "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"ssm:GetParameters\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}]}",
+            "role": "recoverable-ledger-exec-20261209121933347800000003"
+          },
+          "dependencies": [
+            "aws_db_instance.postgres",
+            "aws_db_subnet_group.postgres",
+            "aws_iam_role.ledger_svc_execution",
+            "aws_security_group.postgres",
+            "aws_ssm_parameter.database_url",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "data.aws_iam_policy_document.ledger_svc_secrets",
+            "data.aws_iam_policy_document.task_assume",
+            "random_password.postgres"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc_secrets",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-payments-task-20261209162512158800000004:read-dsn-by-name",
+            "name": "read-dsn-by-name",
+            "name_prefix": "",
+            "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"ssm:GetParameter\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url\"}]}",
+            "role": "recoverable-payments-task-20261209162512158800000004"
+          },
+          "dependencies": [
+            "aws_iam_role.payments_svc_task",
+            "data.aws_caller_identity.current",
+            "data.aws_iam_policy_document.payments_svc_dsn",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc_dsn",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-api-task-20261209162512158700000002-2026120916251308420000000a",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "role": "recoverable-api-task-20261209162512158700000002"
+          },
+          "dependencies": [
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.api_task",
+            "aws_iam_role.fis_managed_instance",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api_fis_sidecar",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-card-task-20261209162512573200000007-2026120916251308430000000b",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "role": "recoverable-card-task-20261209162512573200000007"
+          },
+          "dependencies": [
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.fis_managed_instance",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network_fis_sidecar",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-ecs-execution-20261209162512573200000008-20261209162513290500000011",
+            "policy_arn": "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
+            "role": "recoverable-ecs-execution-20261209162512573200000008"
+          },
+          "dependencies": [
+            "aws_iam_role.execution",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "execution",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-fis-ssm-mi-20261209121933347700000001-20261209121933967300000007",
+            "policy_arn": "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore",
+            "role": "recoverable-fis-ssm-mi-20261209121933347700000001"
+          },
+          "dependencies": [
+            "aws_iam_role.fis_managed_instance"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "fis_managed_instance_core",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-ledger-exec-20261209121933347800000003-20261209121933949500000006",
+            "policy_arn": "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
+            "role": "recoverable-ledger-exec-20261209121933347800000003"
+          },
+          "dependencies": [
+            "aws_iam_role.ledger_svc_execution",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc_execution",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-ledger-task-20261209121933347700000002-20261209121934256900000008",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "role": "recoverable-ledger-task-20261209121933347700000002"
+          },
+          "dependencies": [
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.ledger_svc_task",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc_fis_sidecar",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-payments-task-20261209162512158800000004-2026120916251308500000000c",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-fis-sidecar-20261209121933854000000005",
+            "role": "recoverable-payments-task-20261209162512158800000004"
+          },
+          "dependencies": [
+            "aws_iam_policy.fis_sidecar",
+            "aws_iam_role.fis_managed_instance",
+            "aws_iam_role.payments_svc_task",
+            "data.aws_iam_policy_document.task_assume"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc_fis_sidecar",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "id": "recoverable-api-task-20261209162512158700000002-2026120916251325050000000e",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "role": "recoverable-api-task-20261209162512158700000002"
+          },
+          "dependencies": [
+            "aws_iam_policy.trace_export",
+            "aws_iam_role.api_task",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.ledger_svc_task",
+            "aws_iam_role.payments_svc_task",
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.task_assume",
+            "data.aws_iam_policy_document.trace_export"
+          ],
+          "identity_schema_version": 0,
+          "index_key": "api",
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "id": "recoverable-card-task-20261209162512573200000007-2026120916251327030000000f",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "role": "recoverable-card-task-20261209162512573200000007"
+          },
+          "dependencies": [
+            "aws_iam_policy.trace_export",
+            "aws_iam_role.api_task",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.ledger_svc_task",
+            "aws_iam_role.payments_svc_task",
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.task_assume",
+            "data.aws_iam_policy_document.trace_export"
+          ],
+          "identity_schema_version": 0,
+          "index_key": "card_network",
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "id": "recoverable-ledger-task-20261209121933347700000002-2026120916251324920000000d",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "role": "recoverable-ledger-task-20261209121933347700000002"
+          },
+          "dependencies": [
+            "aws_iam_policy.trace_export",
+            "aws_iam_role.api_task",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.ledger_svc_task",
+            "aws_iam_role.payments_svc_task",
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.task_assume",
+            "data.aws_iam_policy_document.trace_export"
+          ],
+          "identity_schema_version": 0,
+          "index_key": "ledger_svc",
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "id": "recoverable-payments-task-20261209162512158800000004-20261209162513281500000010",
+            "policy_arn": "arn:aws:iam::000000000000:policy/recoverable-trace-export-20261209162512158200000001",
+            "role": "recoverable-payments-task-20261209162512158800000004"
+          },
+          "dependencies": [
+            "aws_iam_policy.trace_export",
+            "aws_iam_role.api_task",
+            "aws_iam_role.card_network_task",
+            "aws_iam_role.ledger_svc_task",
+            "aws_iam_role.payments_svc_task",
+            "aws_s3_bucket.traces",
+            "data.aws_iam_policy_document.task_assume",
+            "data.aws_iam_policy_document.trace_export"
+          ],
+          "identity_schema_version": 0,
+          "index_key": "payments_svc",
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "trace_export",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:internet-gateway/igw-0f7cdf7899211d4b4",
+            "id": "igw-0f7cdf7899211d4b4",
+            "owner_id": "000000000000",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "demo",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_internet_gateway"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "access_logs": [
+              {
+                "bucket": "",
+                "enabled": false,
+                "prefix": ""
+              }
+            ],
+            "arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:loadbalancer/app/recoverable-demo/42e6791d8569cf9a",
+            "arn_suffix": "app/recoverable-demo/42e6791d8569cf9a",
+            "client_keep_alive": 3600,
+            "connection_logs": [
+              {
+                "bucket": "",
+                "enabled": false,
+                "prefix": ""
+              }
+            ],
+            "customer_owned_ipv4_pool": "",
+            "desync_mitigation_mode": "defensive",
+            "dns_name": "recoverable-demo-737008499.us-east-1.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": false,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": true,
+            "enable_tls_version_and_cipher_suite_headers": false,
+            "enable_waf_fail_open": false,
+            "enable_xff_client_port": false,
+            "enable_zonal_shift": false,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "",
+            "id": "arn:aws:elasticloadbalancing:us-east-1:000000000000:loadbalancer/app/recoverable-demo/42e6791d8569cf9a",
+            "idle_timeout": 60,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "application",
+            "minimum_load_balancer_capacity": [],
+            "name": "recoverable-demo",
+            "name_prefix": "",
+            "preserve_host_header": false,
+            "security_groups": [
+              "sg-01e3007c1e04eef2d"
+            ],
+            "subnet_mapping": [
+              {
+                "allocation_id": "",
+                "ipv6_address": "",
+                "outpost_id": "",
+                "private_ipv4_address": "",
+                "subnet_id": "subnet-0bfecf3dacd576ae2"
+              },
+              {
+                "allocation_id": "",
+                "ipv6_address": "",
+                "outpost_id": "",
+                "private_ipv4_address": "",
+                "subnet_id": "subnet-0c40a197b837ec9f0"
+              }
+            ],
+            "subnets": [
+              "subnet-0bfecf3dacd576ae2",
+              "subnet-0c40a197b837ec9f0"
+            ],
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f",
+            "xff_header_processing_mode": "append",
+            "zone_id": "Z35SXDOTRQ7X7K"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6NjAwMDAwMDAwMDAwLCJ1cGRhdGUiOjYwMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "demo",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_lb"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "alpn_policy": null,
+            "arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:listener/app/recoverable-demo/42e6791d8569cf9a/6da4ad2fc5e9c7c1",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 1,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/recoverable-api/8f4f49431d64550f",
+                "type": "forward"
+              }
+            ],
+            "id": "arn:aws:elasticloadbalancing:us-east-1:000000000000:listener/app/recoverable-demo/42e6791d8569cf9a/6da4ad2fc5e9c7c1",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:loadbalancer/app/recoverable-demo/42e6791d8569cf9a",
+            "mutual_authentication": [],
+            "port": 80,
+            "protocol": "HTTP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": null,
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": null,
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": null,
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": null,
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": null,
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": null,
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": null,
+            "routing_http_request_x_amzn_tls_version_header_name": null,
+            "routing_http_response_access_control_allow_credentials_header_value": "",
+            "routing_http_response_access_control_allow_headers_header_value": "",
+            "routing_http_response_access_control_allow_methods_header_value": "",
+            "routing_http_response_access_control_allow_origin_header_value": "",
+            "routing_http_response_access_control_expose_headers_header_value": "",
+            "routing_http_response_access_control_max_age_header_value": "",
+            "routing_http_response_content_security_policy_header_value": "",
+            "routing_http_response_server_enabled": true,
+            "routing_http_response_strict_transport_security_header_value": "",
+            "routing_http_response_x_content_type_options_header_value": "",
+            "routing_http_response_x_frame_options_header_value": "",
+            "ssl_policy": "",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "tcp_idle_timeout_seconds": null,
+            "timeouts": null
+          },
+          "dependencies": [
+            "aws_lb.demo",
+            "aws_lb_target_group.api",
+            "aws_security_group.alb",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjozMDAwMDAwMDAwMDAsInVwZGF0ZSI6MzAwMDAwMDAwMDAwfX0=",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "http",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_lb_listener"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/recoverable-api/8f4f49431d64550f",
+            "arn_suffix": "targetgroup/recoverable-api/8f4f49431d64550f",
+            "connection_termination": null,
+            "deregistration_delay": "300",
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": 3,
+                "interval": 30,
+                "matcher": "200",
+                "path": "/health",
+                "port": "traffic-port",
+                "protocol": "HTTP",
+                "timeout": 5,
+                "unhealthy_threshold": 3
+              }
+            ],
+            "id": "arn:aws:elasticloadbalancing:us-east-1:000000000000:targetgroup/recoverable-api/8f4f49431d64550f",
+            "ip_address_type": "ipv4",
+            "lambda_multi_value_headers_enabled": false,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "round_robin",
+            "load_balancing_anomaly_mitigation": "off",
+            "load_balancing_cross_zone_enabled": "use_load_balancer_configuration",
+            "name": "recoverable-api",
+            "name_prefix": "",
+            "port": 8080,
+            "preserve_client_ip": null,
+            "protocol": "HTTP",
+            "protocol_version": "HTTP1",
+            "proxy_protocol_v2": false,
+            "slow_start": 0,
+            "stickiness": [
+              {
+                "cookie_duration": 86400,
+                "cookie_name": "",
+                "enabled": false,
+                "type": "lb_cookie"
+              }
+            ],
+            "tags": {
+              "recoverable:component": "api"
+            },
+            "tags_all": {
+              "recoverable:component": "api",
+              "recoverable:demo": "true"
+            },
+            "target_failover": [
+              {
+                "on_deregistration": null,
+                "on_unhealthy": null
+              }
+            ],
+            "target_group_health": [
+              {
+                "dns_failover": [
+                  {
+                    "minimum_healthy_targets_count": "1",
+                    "minimum_healthy_targets_percentage": "off"
+                  }
+                ],
+                "unhealthy_state_routing": [
+                  {
+                    "minimum_healthy_targets_count": 1,
+                    "minimum_healthy_targets_percentage": "off"
+                  }
+                ]
+              }
+            ],
+            "target_health_state": [
+              {
+                "enable_unhealthy_connection_termination": null,
+                "unhealthy_draining_interval": null
+              }
+            ],
+            "target_type": "ip",
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_lb_target_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:route-table/rtb-0509b3d01065b7527",
+            "id": "rtb-0509b3d01065b7527",
+            "owner_id": "000000000000",
+            "propagating_vgws": [],
+            "route": [
+              {
+                "carrier_gateway_id": "",
+                "cidr_block": "0.0.0.0/0",
+                "core_network_arn": "",
+                "destination_prefix_list_id": "",
+                "egress_only_gateway_id": "",
+                "gateway_id": "igw-0f7cdf7899211d4b4",
+                "ipv6_cidr_block": "",
+                "local_gateway_id": "",
+                "nat_gateway_id": "",
+                "network_interface_id": "",
+                "transit_gateway_id": "",
+                "vpc_endpoint_id": "",
+                "vpc_peering_connection_id": ""
+              }
+            ],
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_internet_gateway.demo",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjozMDAwMDAwMDAwMDAsImRlbGV0ZSI6MzAwMDAwMDAwMDAwLCJ1cGRhdGUiOjEyMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_route_table"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "gateway_id": "",
+            "id": "rtbassoc-0a37b287e1ec4becf",
+            "route_table_id": "rtb-0509b3d01065b7527",
+            "subnet_id": "subnet-0bfecf3dacd576ae2",
+            "timeouts": null
+          },
+          "dependencies": [
+            "aws_internet_gateway.demo",
+            "aws_route_table.public",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjozMDAwMDAwMDAwMDAsImRlbGV0ZSI6MzAwMDAwMDAwMDAwLCJ1cGRhdGUiOjEyMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "gateway_id": "",
+            "id": "rtbassoc-0037977229706d6ee",
+            "route_table_id": "rtb-0509b3d01065b7527",
+            "subnet_id": "subnet-0c40a197b837ec9f0",
+            "timeouts": null
+          },
+          "dependencies": [
+            "aws_internet_gateway.demo",
+            "aws_route_table.public",
+            "aws_subnet.public",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 1,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjozMDAwMDAwMDAwMDAsImRlbGV0ZSI6MzAwMDAwMDAwMDAwLCJ1cGRhdGUiOjEyMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_route_table_association"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "acceleration_status": "",
+            "acl": null,
+            "arn": "arn:aws:s3:::recoverable-traces-20261209121933351400000004",
+            "bucket": "recoverable-traces-20261209121933351400000004",
+            "bucket_domain_name": "recoverable-traces-20261209121933351400000004.s3.amazonaws.com",
+            "bucket_prefix": "recoverable-traces-",
+            "bucket_regional_domain_name": "recoverable-traces-20261209121933351400000004.s3.us-east-1.amazonaws.com",
+            "cors_rule": [],
+            "force_destroy": true,
+            "grant": [
+              {
+                "id": "7152f896bed65533203f73c16571c8a79f4c68c8ed549ed5f205a15dc187cef5",
+                "permissions": [
+                  "FULL_CONTROL"
+                ],
+                "type": "CanonicalUser",
+                "uri": ""
+              }
+            ],
+            "hosted_zone_id": "Z3AQBSTGFYJSTF",
+            "id": "recoverable-traces-20261209121933351400000004",
+            "lifecycle_rule": [],
+            "logging": [],
+            "object_lock_configuration": [],
+            "object_lock_enabled": false,
+            "policy": "",
+            "region": "us-east-1",
+            "replication_configuration": [],
+            "request_payer": "BucketOwner",
+            "server_side_encryption_configuration": [
+              {
+                "rule": [
+                  {
+                    "apply_server_side_encryption_by_default": [
+                      {
+                        "kms_master_key_id": "",
+                        "sse_algorithm": "AES256"
+                      }
+                    ],
+                    "bucket_key_enabled": false
+                  }
+                ]
+              }
+            ],
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "versioning": [
+              {
+                "enabled": false,
+                "mfa_delete": false
+              }
+            ],
+            "website": [],
+            "website_domain": null,
+            "website_endpoint": null
+          },
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxMjAwMDAwMDAwMDAwLCJkZWxldGUiOjM2MDAwMDAwMDAwMDAsInJlYWQiOjEyMDAwMDAwMDAwMDAsInVwZGF0ZSI6MTIwMDAwMDAwMDAwMH19",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "traces",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_s3_bucket"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "bucket": "recoverable-traces-20261209121933351400000004",
+            "id": "recoverable-traces-20261209121933351400000004",
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
+          },
+          "dependencies": [
+            "aws_s3_bucket.traces"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "traces",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_s3_bucket_public_access_block"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-01e3007c1e04eef2d",
+            "description": "Managed by Terraform",
+            "egress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 0,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "-1",
+                "security_groups": [],
+                "self": false,
+                "to_port": 0
+              }
+            ],
+            "id": "sg-01e3007c1e04eef2d",
+            "ingress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 80,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [],
+                "self": false,
+                "to_port": 80
+              }
+            ],
+            "name": "recoverable-alb-2026120912194598970000000b",
+            "name_prefix": "recoverable-alb-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "alb",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-0678dedb35f4db4e8",
+            "description": "Managed by Terraform",
+            "egress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 0,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "-1",
+                "security_groups": [],
+                "self": false,
+                "to_port": 0
+              }
+            ],
+            "id": "sg-0678dedb35f4db4e8",
+            "ingress": [
+              {
+                "cidr_blocks": [],
+                "description": "",
+                "from_port": 8080,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [
+                  "sg-01e3007c1e04eef2d"
+                ],
+                "self": false,
+                "to_port": 8080
+              }
+            ],
+            "name": "recoverable-api-2026120912194916760000000d",
+            "name_prefix": "recoverable-api-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "api"
+            },
+            "tags_all": {
+              "recoverable:component": "api",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "api",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-037e3f5e72ad6b204",
+            "description": "Managed by Terraform",
+            "egress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 0,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "-1",
+                "security_groups": [],
+                "self": false,
+                "to_port": 0
+              }
+            ],
+            "id": "sg-037e3f5e72ad6b204",
+            "ingress": [
+              {
+                "cidr_blocks": [],
+                "description": "",
+                "from_port": 8080,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [
+                  "sg-0e9fcdb914f58ab77"
+                ],
+                "self": false,
+                "to_port": 8080
+              }
+            ],
+            "name": "recoverable-card-network-20261209162512566400000006",
+            "name_prefix": "recoverable-card-network-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-05203a688f7277a81",
+            "description": "Managed by Terraform",
+            "egress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 0,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "-1",
+                "security_groups": [],
+                "self": false,
+                "to_port": 0
+              }
+            ],
+            "id": "sg-05203a688f7277a81",
+            "ingress": [
+              {
+                "cidr_blocks": [],
+                "description": "",
+                "from_port": 8080,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [
+                  "sg-0678dedb35f4db4e8",
+                  "sg-0e9fcdb914f58ab77"
+                ],
+                "self": false,
+                "to_port": 8080
+              }
+            ],
+            "name": "recoverable-ledger-svc-2026120912195508780000000f",
+            "name_prefix": "recoverable-ledger-svc-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "ledger-svc",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-0e9fcdb914f58ab77",
+            "description": "Managed by Terraform",
+            "egress": [
+              {
+                "cidr_blocks": [
+                  "0.0.0.0/0"
+                ],
+                "description": "",
+                "from_port": 0,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "-1",
+                "security_groups": [],
+                "self": false,
+                "to_port": 0
+              }
+            ],
+            "id": "sg-0e9fcdb914f58ab77",
+            "ingress": [
+              {
+                "cidr_blocks": [],
+                "description": "",
+                "from_port": 8080,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [
+                  "sg-0678dedb35f4db4e8"
+                ],
+                "self": false,
+                "to_port": 8080
+              }
+            ],
+            "name": "recoverable-payments-svc-2026120912195203800000000e",
+            "name_prefix": "recoverable-payments-svc-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "payments-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "payments-svc",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-04c79897bec95cc2f",
+            "description": "Managed by Terraform",
+            "egress": [],
+            "id": "sg-04c79897bec95cc2f",
+            "ingress": [
+              {
+                "cidr_blocks": [
+                  "10.42.0.0/16"
+                ],
+                "description": "",
+                "from_port": 5432,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [],
+                "self": false,
+                "to_port": 5432
+              }
+            ],
+            "name": "recoverable-postgres-2026120912194598780000000a",
+            "name_prefix": "recoverable-postgres-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "postgres"
+            },
+            "tags_all": {
+              "recoverable:component": "postgres",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "postgres",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:security-group/sg-05510159aeb70ac4e",
+            "description": "Managed by Terraform",
+            "egress": [],
+            "id": "sg-05510159aeb70ac4e",
+            "ingress": [
+              {
+                "cidr_blocks": [],
+                "description": "",
+                "from_port": 6379,
+                "ipv6_cidr_blocks": [],
+                "prefix_list_ids": [],
+                "protocol": "tcp",
+                "security_groups": [
+                  "sg-0e9fcdb914f58ab77"
+                ],
+                "self": false,
+                "to_port": 6379
+              }
+            ],
+            "name": "recoverable-redis-20261209162512537200000005",
+            "name_prefix": "recoverable-redis-",
+            "owner_id": "000000000000",
+            "revoke_rules_on_delete": false,
+            "tags": {
+              "recoverable:component": "redis"
+            },
+            "tags_all": {
+              "recoverable:component": "redis",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_security_group.alb",
+            "aws_security_group.api",
+            "aws_security_group.payments_svc",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6OTAwMDAwMDAwMDAwfSwic2NoZW1hX3ZlcnNpb24iOiIxIn0=",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "redis",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_security_group"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:servicediscovery:us-east-1:000000000000:namespace/ns-j6fdtmiihbpq6bd4",
+            "description": "",
+            "hosted_zone": "Z07068431ZKXPYHWIZCNF",
+            "id": "ns-j6fdtmiihbpq6bd4",
+            "name": "recoverable.local",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "vpc": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "demo",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_service_discovery_private_dns_namespace"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-3a46yxr5ruadzz6p",
+            "description": "",
+            "dns_config": [
+              {
+                "dns_records": [
+                  {
+                    "ttl": 5,
+                    "type": "A"
+                  }
+                ],
+                "namespace_id": "ns-j6fdtmiihbpq6bd4",
+                "routing_policy": "MULTIVALUE"
+              }
+            ],
+            "force_destroy": true,
+            "health_check_config": [],
+            "health_check_custom_config": [
+              {
+                "failure_threshold": 1
+              }
+            ],
+            "id": "srv-3a46yxr5ruadzz6p",
+            "name": "card-network",
+            "namespace_id": "ns-j6fdtmiihbpq6bd4",
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "type": "DNS_HTTP"
+          },
+          "dependencies": [
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_service_discovery_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-dro7p4coetecbyyo",
+            "description": "",
+            "dns_config": [
+              {
+                "dns_records": [
+                  {
+                    "ttl": 5,
+                    "type": "A"
+                  }
+                ],
+                "namespace_id": "ns-j6fdtmiihbpq6bd4",
+                "routing_policy": "MULTIVALUE"
+              }
+            ],
+            "force_destroy": true,
+            "health_check_config": [],
+            "health_check_custom_config": [
+              {
+                "failure_threshold": 1
+              }
+            ],
+            "id": "srv-dro7p4coetecbyyo",
+            "name": "ledger-svc",
+            "namespace_id": "ns-j6fdtmiihbpq6bd4",
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "ledger-svc",
+              "recoverable:demo": "true"
+            },
+            "type": "DNS_HTTP"
+          },
+          "dependencies": [
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "ledger_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_service_discovery_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:servicediscovery:us-east-1:000000000000:service/srv-3fcu23hjg3ndjpru",
+            "description": "",
+            "dns_config": [
+              {
+                "dns_records": [
+                  {
+                    "ttl": 5,
+                    "type": "A"
+                  }
+                ],
+                "namespace_id": "ns-j6fdtmiihbpq6bd4",
+                "routing_policy": "MULTIVALUE"
+              }
+            ],
+            "force_destroy": true,
+            "health_check_config": [],
+            "health_check_custom_config": [
+              {
+                "failure_threshold": 1
+              }
+            ],
+            "id": "srv-3fcu23hjg3ndjpru",
+            "name": "payments-svc",
+            "namespace_id": "ns-j6fdtmiihbpq6bd4",
+            "tags": {
+              "recoverable:component": "payments-svc"
+            },
+            "tags_all": {
+              "recoverable:component": "payments-svc",
+              "recoverable:demo": "true"
+            },
+            "type": "DNS_HTTP"
+          },
+          "dependencies": [
+            "aws_service_discovery_private_dns_namespace.demo",
+            "aws_vpc.demo"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "payments_svc",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_service_discovery_service"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "allowed_pattern": "",
+            "arn": "arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/card-network/mode",
+            "data_type": "text",
+            "description": "",
+            "has_value_wo": null,
+            "id": "/recoverable/card-network/mode",
+            "insecure_value": null,
+            "key_id": "",
+            "name": "/recoverable/card-network/mode",
+            "overwrite": null,
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            },
+            "tags_all": {
+              "recoverable:component": "card-network",
+              "recoverable:demo": "true",
+              "recoverable:third-party": "true"
+            },
+            "tier": "Standard",
+            "type": "String",
+            "value": "[REDACTED]",
+            "value_wo": "[REDACTED]",
+            "value_wo_version": null,
+            "version": 1
+          },
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ]
+        }
+      ],
+      "mode": "managed",
+      "name": "card_network_mode",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ssm_parameter"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "allowed_pattern": "",
+            "arn": "arn:aws:ssm:us-east-1:000000000000:parameter/recoverable/postgres/database-url",
+            "data_type": "text",
+            "description": "",
+            "has_value_wo": null,
+            "id": "/recoverable/postgres/database-url",
+            "insecure_value": null,
+            "key_id": "alias/aws/ssm",
+            "name": "/recoverable/postgres/database-url",
+            "overwrite": null,
+            "tags": {
+              "recoverable:component": "postgres"
+            },
+            "tags_all": {
+              "recoverable:component": "postgres",
+              "recoverable:demo": "true"
+            },
+            "tier": "Standard",
+            "type": "SecureString",
+            "value": "[REDACTED]",
+            "value_wo": "[REDACTED]",
+            "value_wo_version": null,
+            "version": 1
+          },
+          "dependencies": [
+            "aws_db_instance.postgres",
+            "aws_db_subnet_group.postgres",
+            "aws_security_group.postgres",
+            "aws_subnet.private",
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available",
+            "random_password.postgres"
+          ],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "schema_version": 0,
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "value"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "value_wo"
+              }
+            ]
+          ]
+        }
+      ],
+      "mode": "managed",
+      "name": "database_url",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_ssm_parameter"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:subnet/subnet-01e81352ce15c3237",
+            "assign_ipv6_address_on_creation": false,
+            "availability_zone": "us-east-1a",
+            "availability_zone_id": "use1-az1",
+            "cidr_block": "10.42.10.0/24",
+            "customer_owned_ipv4_pool": "",
+            "enable_dns64": false,
+            "enable_lni_at_device_index": 0,
+            "enable_resource_name_dns_a_record_on_launch": false,
+            "enable_resource_name_dns_aaaa_record_on_launch": false,
+            "id": "subnet-01e81352ce15c3237",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_association_id": "",
+            "ipv6_native": false,
+            "map_customer_owned_ip_on_launch": false,
+            "map_public_ip_on_launch": false,
+            "outpost_arn": "",
+            "owner_id": "000000000000",
+            "private_dns_hostname_type_on_launch": "ip-name",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:subnet/subnet-0585d9687f197e4d9",
+            "assign_ipv6_address_on_creation": false,
+            "availability_zone": "us-east-1b",
+            "availability_zone_id": "use1-az2",
+            "cidr_block": "10.42.11.0/24",
+            "customer_owned_ipv4_pool": "",
+            "enable_dns64": false,
+            "enable_lni_at_device_index": 0,
+            "enable_resource_name_dns_a_record_on_launch": false,
+            "enable_resource_name_dns_aaaa_record_on_launch": false,
+            "id": "subnet-0585d9687f197e4d9",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_association_id": "",
+            "ipv6_native": false,
+            "map_customer_owned_ip_on_launch": false,
+            "map_public_ip_on_launch": false,
+            "outpost_arn": "",
+            "owner_id": "000000000000",
+            "private_dns_hostname_type_on_launch": "ip-name",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 1,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "private",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_subnet"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:subnet/subnet-0bfecf3dacd576ae2",
+            "assign_ipv6_address_on_creation": false,
+            "availability_zone": "us-east-1a",
+            "availability_zone_id": "use1-az1",
+            "cidr_block": "10.42.0.0/24",
+            "customer_owned_ipv4_pool": "",
+            "enable_dns64": false,
+            "enable_lni_at_device_index": 0,
+            "enable_resource_name_dns_a_record_on_launch": false,
+            "enable_resource_name_dns_aaaa_record_on_launch": false,
+            "id": "subnet-0bfecf3dacd576ae2",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_association_id": "",
+            "ipv6_native": false,
+            "map_customer_owned_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
+            "outpost_arn": "",
+            "owner_id": "000000000000",
+            "private_dns_hostname_type_on_launch": "ip-name",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        },
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:subnet/subnet-0c40a197b837ec9f0",
+            "assign_ipv6_address_on_creation": false,
+            "availability_zone": "us-east-1b",
+            "availability_zone_id": "use1-az2",
+            "cidr_block": "10.42.1.0/24",
+            "customer_owned_ipv4_pool": "",
+            "enable_dns64": false,
+            "enable_lni_at_device_index": 0,
+            "enable_resource_name_dns_a_record_on_launch": false,
+            "enable_resource_name_dns_aaaa_record_on_launch": false,
+            "id": "subnet-0c40a197b837ec9f0",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_association_id": "",
+            "ipv6_native": false,
+            "map_customer_owned_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
+            "outpost_arn": "",
+            "owner_id": "000000000000",
+            "private_dns_hostname_type_on_launch": "ip-name",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null,
+            "vpc_id": "vpc-00dd2db872373304f"
+          },
+          "dependencies": [
+            "aws_vpc.demo",
+            "data.aws_availability_zones.available"
+          ],
+          "identity_schema_version": 0,
+          "index_key": 1,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjo2MDAwMDAwMDAwMDAsImRlbGV0ZSI6MTIwMDAwMDAwMDAwMH0sInNjaGVtYV92ZXJzaW9uIjoiMSJ9",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "public",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_subnet"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "arn": "arn:aws:ec2:us-east-1:000000000000:vpc/vpc-00dd2db872373304f",
+            "assign_generated_ipv6_cidr_block": false,
+            "cidr_block": "10.42.0.0/16",
+            "default_network_acl_id": "acl-023b3747f48523a17",
+            "default_route_table_id": "rtb-04c8c6573621e28d2",
+            "default_security_group_id": "sg-0589f5284b4ba5333",
+            "dhcp_options_id": "dopt-02cfc8afc287da510",
+            "enable_dns_hostnames": true,
+            "enable_dns_support": true,
+            "enable_network_address_usage_metrics": false,
+            "id": "vpc-00dd2db872373304f",
+            "instance_tenancy": "default",
+            "ipv4_ipam_pool_id": null,
+            "ipv4_netmask_length": null,
+            "ipv6_association_id": "",
+            "ipv6_cidr_block": "",
+            "ipv6_cidr_block_network_border_group": "",
+            "ipv6_ipam_pool_id": "",
+            "ipv6_netmask_length": 0,
+            "main_route_table_id": "rtb-04c8c6573621e28d2",
+            "owner_id": "000000000000",
+            "tags": {},
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          },
+          "identity_schema_version": 0,
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjEifQ==",
+          "schema_version": 1,
+          "sensitive_attributes": []
+        }
+      ],
+      "mode": "managed",
+      "name": "demo",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "type": "aws_vpc"
+    },
+    {
+      "instances": [
+        {
+          "attributes": {
+            "bcrypt_hash": "[REDACTED]",
+            "id": "none",
+            "keepers": null,
+            "length": 32,
+            "lower": true,
+            "min_lower": 0,
+            "min_numeric": 0,
+            "min_special": 0,
+            "min_upper": 0,
+            "number": true,
+            "numeric": true,
+            "override_special": null,
+            "result": "[REDACTED]",
+            "special": false,
+            "upper": true
+          },
+          "identity_schema_version": 0,
+          "schema_version": 3,
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "bcrypt_hash"
+              }
+            ],
+            [
+              {
+                "type": "get_attr",
+                "value": "result"
+              }
+            ]
+          ]
+        }
+      ],
+      "mode": "managed",
+      "name": "postgres",
+      "provider": "provider[\"registry.terraform.io/hashicorp/random\"]",
+      "type": "random_password"
+    }
+  ],
+  "serial": 94,
+  "terraform_version": "1.17.2",
+  "version": 4
+}
