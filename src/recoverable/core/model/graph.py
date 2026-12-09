@@ -1,4 +1,4 @@
-"""The `graph.json` document (AD-2) and the snapshot `core.graph.build()` turns into it."""
+"""The `graph.json` (AD-2) and `observed.json` documents, and the inputs `core.graph` turns into them."""
 
 from typing import Annotated, Literal
 
@@ -41,6 +41,13 @@ class UnmanagedResource(_Frozen):
     type: _NonEmptyStr
 
 
+class UnmappedPeer(_Frozen):
+    """A traced call where at least one end is not a Component."""
+
+    source: _NonEmptyStr = Field(alias="from")
+    peer: _NonEmptyStr
+
+
 class Graph(_Frozen):
     schema_version: VersionOne
     basis: Basis
@@ -49,6 +56,40 @@ class Graph(_Frozen):
     edges: tuple[Edge, ...]
     dependencies: tuple[Dependency, ...]
     unmanaged_resources: tuple[UnmanagedResource, ...]
+    unmapped_peers: tuple[UnmappedPeer, ...]
+
+
+class ObservedEdge(_Frozen):
+    source: KebabId = Field(alias="from")
+    target: KebabId = Field(alias="to")
+
+
+class Observed(_Frozen):
+    """`observed.json`: what the traces showed, in Component ids, so it outlives the estate."""
+
+    schema_version: VersionOne
+    as_of: UtcDatetime
+    edges: tuple[ObservedEdge, ...]
+    unmapped_peers: tuple[UnmappedPeer, ...]
+
+
+class Span(_Frozen):
+    """The parts of one traced span that can show a Dependency."""
+
+    trace_id: _NonEmptyStr
+    span_id: _NonEmptyStr
+    parent_span_id: _NonEmptyStr | None
+    kind: Literal["client", "server", "other"]
+    service: _NonEmptyStr  # the resource's `service.name`
+    peer: _NonEmptyStr | None  # `server.address`, else `net.peer.name`
+    start: UtcDatetime
+
+
+class PeerComponent(_Frozen):
+    """A network address that belongs to a Component (AD-4)."""
+
+    address: _NonEmptyStr
+    component: KebabId
 
 
 class DeclaredEdge(_Frozen):
@@ -70,3 +111,4 @@ class Snapshot(_Frozen):
 
     components: tuple[Component, ...]
     declared_edges: tuple[DeclaredEdge, ...]
+    peers: tuple[PeerComponent, ...] | None = None  # None: the input does not say

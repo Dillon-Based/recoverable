@@ -1,10 +1,10 @@
-"""Turn a snapshot into the dependency graph; the only code that does (AD-2)."""
+"""Turn snapshots and traces into the dependency graph; the only code that does (AD-2)."""
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from pydantic.json_schema import GenerateJsonSchema
 
@@ -15,7 +15,11 @@ from recoverable.core.model.graph import (
     Dependency,
     Edge,
     Graph,
+    Observed,
+    ObservedEdge,
     Snapshot,
+    Span,
+    UnmappedPeer,
 )
 
 
@@ -23,28 +27,102 @@ class EntryPointNotFound(ValueError):
     """A Business Service's entry point is not a Component of the graph."""
 
 
+class NoPeerTable(ValueError):
+    """The snapshot does not say which addresses belong to which Component."""
+
+
+class NoSpansInWindow(ValueError):
+    """No CLIENT span starts in the window, so the traces show no calls either way."""
+
+
+def observe(spans: Iterable[Span], snapshot: Snapshot, as_of: datetime, window: timedelta) -> Observed:
+    """The calls of the CLIENT spans that start in the `window` up to `as_of`, in Component ids.
+
+    A CLIENT span calls the service of each SERVER span that is its child, whenever that
+    started, else the Component that owns its peer address. Raises NoPeerTable and NoSpansInWindow.
+    """
+    if snapshot.peers is None:
+        raise NoPeerTable("no table of peer addresses to Components")
+    since = as_of - window
+    spans = tuple(spans)
+    calls = [span for span in spans if span.kind == "client" and since <= span.start <= as_of]
+    if not calls:
+        raise NoSpansInWindow(f"no CLIENT spans start in the {window} before {as_of.isoformat()}")
+
+    served: dict[tuple[str, str], set[str]] = {}  # (trace, parent span) to the services that served it
+    for span in spans:
+        if span.kind == "server" and span.parent_span_id is not None:
+            served.setdefault((span.trace_id, span.parent_span_id), set()).add(span.service)
+
+    components = {component.id for component in snapshot.components}
+    owners = {peer.address: peer.component for peer in snapshot.peers}
+    edges: set[tuple[str, str]] = set()
+    unmapped: set[tuple[str, str]] = set()
+    for span in calls:
+        # (the callee's name, whether that name is a Component's)
+        callees = {(name, name in components) for name in served.get((span.trace_id, span.span_id), ())}
+        if not callees and span.peer is not None:
+            owner = owners.get(span.peer)
+            # An address outside the table is never a Component, even one that reads like an id.
+            callees = {(span.peer, False) if owner is None else (owner, owner in components)}
+        for callee, is_component in callees:
+            if is_component and callee == span.service:
+                continue
+            found = edges if is_component and span.service in components else unmapped
+            found.add((span.service, callee))
+
+    return Observed(
+        schema_version=1,
+        as_of=as_of,
+        edges=tuple(ObservedEdge.model_validate({"from": a, "to": b}) for a, b in sorted(edges)),
+        unmapped_peers=_unmapped_peers(unmapped),
+    )
+
+
+def _unmapped_peers(pairs: Iterable[tuple[str, str]]) -> tuple[UnmappedPeer, ...]:
+    return tuple(UnmappedPeer.model_validate({"from": a, "peer": b}) for a, b in sorted(set(pairs)))
+
+
 def build(
-    snapshot: Snapshot, basis: Basis, as_of: datetime, business_services: Iterable[BusinessService]
+    snapshot: Snapshot,
+    basis: Basis,
+    as_of: datetime,
+    business_services: Iterable[BusinessService],
+    observed: Observed | None = None,
 ) -> Graph:
-    """The graph of `snapshot`: no repeats, no self-edges, every list sorted by id.
+    """The graph of `snapshot` and `observed`: no repeats, no self-edges, every list sorted by id.
+
+    An Observed edge naming a Component the snapshot lacks is dropped.
 
     `dependencies` is sorted by Business Service, then Component. Raises EntryPointNotFound.
     """
     components = {component.id: component for component in snapshot.components}
-    edges = sorted(
-        {(edge.source, edge.target) for edge in snapshot.declared_edges if edge.source != edge.target}
-    )
+    declared = {(edge.source, edge.target) for edge in snapshot.declared_edges if edge.source != edge.target}
+    seen = {
+        (edge.source, edge.target)
+        for edge in (observed.edges if observed else ())
+        if edge.source != edge.target and edge.source in components and edge.target in components
+    }
+    edges = sorted(declared | seen)
     return Graph(
         schema_version=1,
         basis=basis,
         as_of=as_of,
         components=tuple(components[component_id] for component_id in sorted(components)),
-        edges=tuple(
-            Edge.model_validate({"from": source, "to": target, "kind": "declared", "hidden_coupling": False})
-            for source, target in edges
-        ),
+        edges=tuple(_edge(pair, pair in declared, pair in seen) for pair in edges),
         dependencies=_dependencies(business_services, set(components), edges),
         unmanaged_resources=(),
+        unmapped_peers=_unmapped_peers(
+            (peer.source, peer.peer) for peer in (observed.unmapped_peers if observed else ())
+        ),
+    )
+
+
+def _edge(pair: tuple[str, str], declared: bool, observed: bool) -> Edge:
+    """A hidden coupling is an edge the traces show and Terraform does not."""
+    kind = "both" if declared and observed else "declared" if declared else "observed"
+    return Edge.model_validate(
+        {"from": pair[0], "to": pair[1], "kind": kind, "hidden_coupling": kind == "observed"}
     )
 
 
@@ -94,3 +172,8 @@ def concentration_risks(graph: Graph) -> tuple[str, ...]:
 def graph_schema() -> dict[str, object]:
     """The JSON Schema of `graph.json`."""
     return {"$schema": GenerateJsonSchema.schema_dialect, **Graph.model_json_schema()}
+
+
+def observed_schema() -> dict[str, object]:
+    """The JSON Schema of `observed.json`."""
+    return {"$schema": GenerateJsonSchema.schema_dialect, **Observed.model_json_schema()}

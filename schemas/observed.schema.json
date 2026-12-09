@@ -1,0 +1,85 @@
+{
+  "$defs": {
+    "ObservedEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "From",
+          "type": "string"
+        },
+        "to": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "title": "ObservedEdge",
+      "type": "object"
+    },
+    "UnmappedPeer": {
+      "additionalProperties": false,
+      "description": "A traced call where at least one end is not a Component.",
+      "properties": {
+        "from": {
+          "minLength": 1,
+          "title": "From",
+          "type": "string"
+        },
+        "peer": {
+          "minLength": 1,
+          "title": "Peer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "peer"
+      ],
+      "title": "UnmappedPeer",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`observed.json`: what the traces showed, in Component ids, so it outlives the estate.",
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/ObservedEdge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "schema_version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "unmapped_peers": {
+      "items": {
+        "$ref": "#/$defs/UnmappedPeer"
+      },
+      "title": "Unmapped Peers",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "as_of",
+    "edges",
+    "unmapped_peers"
+  ],
+  "title": "Observed",
+  "type": "object"
+}
