@@ -82,10 +82,17 @@ class ScriptedProbeSource:
 
 
 class FakeTagReader:
-    """Returns the tags it was given for any resource."""
+    """Returns `tags` for any resource, or `by_resource[resource]` where given; records reads."""
 
-    def __init__(self, tags: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        tags: Mapping[str, str] | None = None,
+        by_resource: Mapping[str, Mapping[str, str]] | None = None,
+    ) -> None:
         self._tags = dict(tags or {})
+        self._by_resource = {k: dict(v) for k, v in (by_resource or {}).items()}
+        self.reads: list[str] = []
 
     def read_tags(self, resource: str) -> Mapping[str, str]:
-        return self._tags
+        self.reads.append(resource)
+        return self._by_resource.get(resource, self._tags)

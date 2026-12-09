@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from recoverable.core.catalog import impact_tolerances
 from recoverable.core.disruption import disruption_duration
 from recoverable.core.experiment import (
     BaselineNotReached,
+    ExperimentRefused,
     ExperimentSpec,
     parse_experiments,
     run_experiment,
@@ -23,6 +25,8 @@ pytestmark = pytest.mark.p0
 
 BASELINE = "S" * 30
 SERVICE = "make-a-payment"
+DEMO = {"recoverable:demo": "true"}
+RESOURCE = "/recoverable/card-network/mode"
 
 
 @pytest.fixture
@@ -45,6 +49,8 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
         scripts: dict[str, str] | None = None,
         latency_s: float = 0.0,
         tolerances: dict[str, float] | None = None,
+        tags: FakeTagReader | None = None,
+        requested: list[str] | None = None,
     ):
         clock = FakeClock()
         injector = FakeFaultInjector(clock)
@@ -53,6 +59,8 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
         )
         tolerances = tolerances or impact_tolerances(load_catalog(repo_root / "services.yaml"))
         written = []
+        run_id = new_id()
+        _run.run_id = run_id
 
         def sink(record):
             written.append(record)
@@ -61,8 +69,8 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
         try:
             record = run_experiment(
                 target or spec, discovery_graph, tolerances, injector, probes,
-                FakeTagReader(), clock, repo_map,
-                run_id=new_id(), record_id=new_id(), sink=sink,
+                tags or FakeTagReader(DEMO), clock, repo_map,
+                run_id=run_id, record_id=new_id(), sink=sink, requested_components=requested,
             )
         except BaseException:
             _run.injector, _run.written = injector, written
@@ -113,12 +121,63 @@ def test_late_recovery_fails_over_tolerance(run) -> None:
     assert run.injector.names == ["start", "stop"]
 
 
-def test_never_recovers_aborts_at_ceiling(run) -> None:
+def test_never_recovers_aborts_at_tolerance_deadline(run) -> None:
     record = run(BASELINE + "F")
     [result] = record.body.results
     assert record.body.aborted and result.aborted and not result.passed
-    assert result.disruption_duration_s == 600
+    assert result.disruption_duration_s == 360  # min(2 x 180, 600)
     assert run.injector.names == ["start", "stop"]
+
+
+def test_long_fault_is_stopped_once_by_the_deadline(run, spec) -> None:
+    record = run(BASELINE + "F", target=replace(spec, fault_duration_s=480))
+    start, stop = run.injector.times
+    assert run.injector.names == ["start", "stop"]
+    assert (stop - start).total_seconds() == 360
+    assert record.body.aborted
+
+
+def test_deadline_is_capped_at_600(run) -> None:
+    record = run(BASELINE + "F", tolerances={SERVICE: 400.0})
+    assert record.body.results[0].disruption_duration_s == 600
+
+
+def test_recovery_at_tolerance_passes_and_one_over_fails(run) -> None:
+    [at] = run(BASELINE + "F" * 180 + "SSS").body.results
+    assert (at.disruption_duration_s, at.passed) == (180, True)
+    [over] = run(BASELINE + "F" * 181 + "SSS").body.results
+    assert (over.disruption_duration_s, over.passed, over.aborted) == (181, False, False)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        {"tags": FakeTagReader({})},
+        {"tags": FakeTagReader(DEMO, {"card-network": {"recoverable:demo": "false"}})},
+        {"tags": FakeTagReader(DEMO, {RESOURCE: {}})},
+        {"requested": ["card-network", "api"]},
+        {"requested": []},
+    ],
+    ids=["untagged-target", "wrong-value", "untagged-resource", "two-components", "none"],
+)
+def test_guardrail_refuses_before_anything_happens(run, tmp_path, caplog, case) -> None:
+    caplog.set_level(logging.ERROR)
+    with pytest.raises(ExperimentRefused):
+        run(BASELINE + "S", **case)
+    assert run.injector.calls == [] and run.written == []
+    assert not list(tmp_path.rglob("*.jsonl"))
+    assert any(run.run_id in r.getMessage() for r in caplog.records)
+
+
+def test_untagged_resource_is_named(run) -> None:
+    with pytest.raises(ExperimentRefused, match="/recoverable/card-network/mode"):
+        run(BASELINE, tags=FakeTagReader(DEMO, {RESOURCE: {}}))
+
+
+def test_tagged_run_reads_target_and_resources(run) -> None:
+    tags = FakeTagReader(DEMO)
+    run(BASELINE + "S", tags=tags)
+    assert tags.reads == ["card-network", RESOURCE]
 
 
 def test_failing_baseline(run, tmp_path) -> None:
@@ -212,6 +271,22 @@ def test_two_services_probe_until_both_recover(run, spec) -> None:
     assert results["view-balance"].disruption_duration_s == 70
     assert run.injector.names == ["start", "stop"]
     assert record.body.probe_timelines["make-a-payment"][-1].offset_s >= 70
+
+
+def test_deadline_uses_the_strictest_tolerance_of_the_blast_radius(run, spec) -> None:
+    record = run(
+        "",
+        target=replace(spec, name="api", target_component="api"),
+        scripts={"make-a-payment": BASELINE + "F", "view-balance": BASELINE + "F"},
+        tolerances={"make-a-payment": 100.0, "view-balance": 400.0},
+    )
+    assert record.body.aborted
+    assert {r.business_service: r.disruption_duration_s for r in record.body.results} == {
+        "make-a-payment": 200,
+        "view-balance": 200,
+    }
+    assert all(r.aborted and not r.passed for r in record.body.results)
+    assert run.injector.names == ["start", "stop"]
 
 
 def test_missing_tolerance_refuses_before_any_fault(run) -> None:

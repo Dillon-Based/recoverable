@@ -5,6 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 SUCCESSES_TO_RECOVER = 3
+ABORT_CEILING_S = 600.0  # AD-7
+
+
+def abort_deadline_s(tolerances: Sequence[float]) -> float:
+    """Seconds after which an unrecovered Experiment is aborted: 2 x strictest tolerance, at most 600."""
+    if not tolerances:
+        raise ValueError("abort_deadline_s: no Impact Tolerances")
+    return min(2 * min(tolerances), ABORT_CEILING_S)
 
 
 def disruption_duration(
@@ -14,8 +22,11 @@ def disruption_duration(
 
     Returns `(seconds, recovered)`. Zero and recovered if no Probe fails. If the
     timeline ends before three consecutive successes, `recovered` is False and the
-    seconds are a lower bound: `ended_at_s` minus the first failure.
+    seconds are a lower bound: `ended_at_s` minus the first failure. An empty
+    timeline raises ValueError.
     """
+    if not timeline:
+        raise ValueError("disruption_duration: empty timeline")
     first_failure: float | None = None
     run_start: float | None = None
     run_length = 0
