@@ -198,7 +198,7 @@ Only calls whose CLIENT span starts in the 15 minutes before `--as-of` count (`-
 
 A span's caller is its `service.name`. A CLIENT span calls the service of its child SERVER span, or else the Component that `data_peer_components` gives for its `server.address` (or `net.peer.name`). An edge is `declared`, `observed` or `both`; an `observed` one is a hidden coupling. A call with an end that is not a Component is listed in `unmapped_peers`, including a service call that never reached its callee. `observed.json` ([schema](schemas/observed.schema.json)) holds Component ids; its edges to a Component the plan no longer has are dropped.
 
-The sample estate does not export traces yet. To try it on the fixtures (do not commit the `state/` files this writes):
+To try discovery on the hand-written fixtures (do not commit the `state/` files this writes):
 
 ```sh
 uv run recoverable discover --plan tests/fixtures/discovery/plan.json \
@@ -285,3 +285,24 @@ make demo-down
 ```
 
 The collector writes OTLP JSON to the private, disposable bucket named by `terraform -chdir=infra/estate output -raw trace_bucket_name`. Collector errors appear in each service's CloudWatch log group under the `otel-collector` stream prefix. Teardown removes the objects and bucket; the existing teardown check runs afterward.
+
+### Capture the scrubbed fixture corpus
+
+From the checkout under test, during the shared live estate session:
+
+```sh
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
+make demo-up
+RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
+make fixtures
+uv run pytest tests/test_fixture_capture.py tests/test_fixture_scrubber.py tests/test_repo_guards.py
+# Inspect tests/fixtures/estate/{plan,untagged-plan,state,trace}.json before committing.
+# At the end of the shared session:
+make demo-down
+```
+
+`make fixtures` reads the deployed state and a trace object, and creates both
+plans against isolated empty local state. It stages and scans the scrubbed files
+before replacing the corpus. See `tests/README.md` for output details.

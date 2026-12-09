@@ -57,6 +57,8 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
                     value = attributes
                     actual: tuple[str | int, ...] = (*path, "attributes")
                     for part in parts:
+                        if isinstance(part, dict) and part.get("type") in ("get_attr", "index"):
+                            part = part.get("value")
                         if isinstance(value, dict) and isinstance(part, str) and part in value:
                             value = value[part]
                         elif isinstance(value, list) and isinstance(part, int) and 0 <= part < len(value):
