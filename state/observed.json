@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-09T03:42:33Z",
+  "as_of": "2026-12-09T16:43:09Z",
   "edges": [
     {
       "from": "api",
@@ -31,5 +31,10 @@
     }
   ],
   "schema_version": 1,
-  "unmapped_peers": []
+  "unmapped_peers": [
+    {
+      "from": "payments-svc",
+      "peer": "card-network.recoverable.local"
+    }
+  ]
 }

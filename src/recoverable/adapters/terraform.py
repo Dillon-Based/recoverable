@@ -127,6 +127,10 @@ def read_state(state_path: Path, plan_path: Path) -> Snapshot:
 _MADE_FOR_MANAGED = ("default_security_group_id", "default_network_acl_id", "main_route_table_id", "default_route_table_id")
 
 
+# Types whose state `id` is the AWS resource id and which record no `arn`.
+_ID_IS_RESOURCE = {"aws_fis_experiment_template"}
+
+
 def _managed(resources: list[_PlannedResource]) -> tuple[frozenset[str], frozenset[str]]:
     """The ARNs of the managed resources of state, and the ids AWS made for them."""
     arns: set[str] = set()
@@ -138,6 +142,8 @@ def _managed(resources: list[_PlannedResource]) -> tuple[frozenset[str], frozens
             value = resource.values.get(key)
             if isinstance(value, str) and value.startswith("arn:"):
                 arns.add(value)
+        if resource.type in _ID_IS_RESOURCE and isinstance(resource.values.get("id"), str):
+            ids.add(resource.values["id"])
         ids.update(
             value for key in _MADE_FOR_MANAGED if isinstance(value := resource.values.get(key), str) and value
         )

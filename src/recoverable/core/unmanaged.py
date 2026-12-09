@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
@@ -78,8 +78,12 @@ def find_unmanaged(
     managed_arns: Iterable[str],
     managed_ids: Iterable[str],
     exclusions: Iterable[Exclusion],
+    exists: Callable[[LiveResource], bool] = lambda _: True,
 ) -> tuple[UnmanagedResource, ...]:
-    """The live resources that are not managed and match no exclusion, sorted by (type, id), once each."""
+    """The live resources that are not managed and match no exclusion, sorted by (type, id), once each.
+
+    `exists` is asked only about those: the index can list a deleted resource for a day or more.
+    """
     arns = {_normal(arn) for arn in managed_arns}
     ids = set(managed_ids)
     rules = tuple(exclusions)
@@ -89,5 +93,6 @@ def find_unmanaged(
         if _normal(item.arn) not in arns
         and resource_part(item.arn).rsplit("/", 1)[-1] not in ids
         and not any(rule.matches(item) for rule in rules)
+        and exists(item)
     }
     return tuple(UnmanagedResource(id=name, type=kind) for kind, name in sorted(found))

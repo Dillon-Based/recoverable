@@ -82,3 +82,57 @@ def test_a_search_that_hit_the_1000_result_cap_is_refused() -> None:
 
     with pytest.raises(ResourceExplorerError, match="1,000"):
         list_live(_Client([page]))
+
+
+class _Aws:
+    """A boto3 client whose calls succeed, or raise `error`; remembers what it was asked."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error, self.calls = error, []
+
+    def __getattr__(self, name: str) -> Any:
+        def call(**kwargs: Any) -> dict[str, Any]:
+            self.calls.append((name, kwargs))
+            if self.error:
+                raise self.error
+            return {}
+
+        return call
+
+
+def _gone(code: str) -> ClientError:
+    return ClientError({"Error": {"Code": code, "Message": "m"}}, "Op")
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("kind", "arn", "service", "call"),
+    [
+        ("iam:role", "arn:aws:iam::1:role/path/app", "iam", ("get_role", {"RoleName": "app"})),
+        ("iam:policy", "arn:aws:iam::1:policy/p", "iam", ("get_policy", {"PolicyArn": "arn:aws:iam::1:policy/p"})),
+        ("ec2:elastic-ip", "arn:aws:ec2:us-east-1:1:elastic-ip/eipalloc-1", "ec2", ("describe_addresses", {"AllocationIds": ["eipalloc-1"]})),
+    ],
+)
+def test_a_deleted_iam_or_elastic_ip_resource_is_reported_gone(kind: str, arn: str, service: str, call: tuple) -> None:
+    from recoverable.adapters.resource_explorer import resource_exists
+
+    item = LiveResource(arn=arn, type=kind)
+    present, missing = _Aws(), _Aws(_gone("NoSuchEntity" if service == "iam" else "InvalidAllocationID.NotFound"))
+
+    assert resource_exists(item, {service: present}) is True
+    assert present.calls == [call]
+    assert resource_exists(item, {service: missing}) is False
+
+
+@pytest.mark.p1
+def test_other_types_keep_the_indexs_word_and_other_errors_fail() -> None:
+    from recoverable.adapters.resource_explorer import resource_exists
+
+    queue = LiveResource(arn="arn:aws:sqs:us-east-1:1:q", type="sqs:queue")
+    role = LiveResource(arn="arn:aws:iam::1:role/r", type="iam:role")
+
+    assert resource_exists(queue, {}) is True
+    with pytest.raises(ResourceExplorerError):
+        resource_exists(role, {"iam": _Aws(_gone("AccessDenied"))})
+    with pytest.raises(ResourceExplorerError):
+        resource_exists(role, {"iam": _Aws(NoCredentialsError())})

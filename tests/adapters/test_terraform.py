@@ -259,6 +259,7 @@ def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them
     resources[0]["values"]["arn"] = "arn:aws:ecs:us-east-1:1:task-definition/api:1"
     resources[1]["values"]["id"] = "arn:aws:ecs:us-east-1:1:service/c/api"
     resources[2]["values"]["id"] = "srv-not-an-arn"
+    resources.append({**plans.resource("aws_fis_experiment_template.x"), "values": {"id": "EXTabc"}})
     resources.append({**plans.resource("aws_vpc.demo"), "values": {"default_security_group_id": "sg-0abc", "main_route_table_id": "rtb-0abc"}})
     state, plan_path = tmp_path / "state.json", tmp_path / "plan.json"
     state.write_text(json.dumps(document), encoding="utf-8")
@@ -267,4 +268,4 @@ def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them
     snapshot = read_state(state, plan_path)
 
     assert snapshot.managed_arns == {"arn:aws:ecs:us-east-1:1:task-definition/api:1", "arn:aws:ecs:us-east-1:1:service/c/api"}
-    assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc"}
+    assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc", "EXTabc"}

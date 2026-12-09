@@ -104,5 +104,10 @@
     "arn": "arn:aws:kms:us-east-1:000000000000:key/73536f6c-335c-4d05-ac2b-c990fa42c976",
     "type": "kms:key",
     "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:elastic-ip/eipalloc-0b4e0fddd62469569",
+    "type": "ec2:elastic-ip",
+    "tags": {}
   }
 ]
