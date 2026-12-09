@@ -107,6 +107,19 @@ def validate_catalog(data: object) -> list[str]:
     return errors
 
 
+def lenient_errors(data: object) -> list[str]:
+    """`validate_catalog`'s errors, less those about a Business Service's absent Probe or Impact Tolerance."""
+    services = data.get("services") if isinstance(data, dict) else None
+    absent = tuple(
+        f"services.{service_id}.{field}"
+        for service_id, service in (services.items() if isinstance(services, dict) else ())
+        if isinstance(service, dict)
+        for field in ("probe", "impact_tolerance")
+        if field not in service
+    )
+    return [e for e in validate_catalog(data) if not any(e.startswith(prefix) for prefix in absent)]
+
+
 def business_services(catalog: dict) -> tuple[BusinessService, ...]:
     """The graph inputs of a catalog that `validate_catalog` found no errors in."""
     return tuple(

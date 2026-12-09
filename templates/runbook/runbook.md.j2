@@ -6,7 +6,11 @@
 
 ## Impact Tolerance
 
+{% if service.impact_tolerance %}
 {{ service.impact_tolerance.seconds }} seconds ({{ service.impact_tolerance.label }})
+{% else %}
+Not set in the catalog.
+{% endif %}
 
 ## Coverage
 

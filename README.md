@@ -329,7 +329,9 @@ It writes nothing unless every input is valid, including every ledger file: a mi
 
 `uv run recoverable check --base-graph PATH --head-graph PATH [--ledger DIR] [--catalog PATH] [--as-of TIME]` prints the Resilience Check comment for a change to stdout and writes no file. It starts with the marker `<!-- recoverable:resilience-check -->` and lists titled sections, each left out when empty: Runbook Diffs (one `diff` block per changed Business Service), Untested Dependencies (per Business Service, from the head graph) and Concentration Risks that are in the head graph and not in the base. With nothing to report it prints the marker and one no-change line. Defaults match `runbooks`: `--catalog services.yaml`, `--ledger evidence/ledger` (missing means all Untested), `--as-of` now. A missing or invalid graph, catalog or ledger, or a catalog Business Service absent from a graph, names the path on stderr and exits 1 with nothing on stdout.
 
-The import contracts are unchanged: `recoverable.core.check` is pure, and only `cli.discover` reads Terraform plans.
+Instead of the graphs, `--base-plan PATH --head-plan PATH --observed PATH` take `terraform show -json` of an empty-state, no-refresh plan of the base and the head commit, and `observed.json` from the base commit; the check builds both graphs itself, both stamped with `--as-of`, with the same Discovery readers. The catalog is read leniently: a Business Service without a Probe or an Impact Tolerance still gets its comment (its Runbook says the tolerance is not set); every other catalog error exits 1. `--observed` is only for plans, and the plans and graphs cannot be mixed.
+
+The import contract that lets only `cli.discover` read Terraform plans and traces now also lets `cli.check` read the plans (never traces), because the check builds its graphs from the pull request's plans. `recoverable.core.check` stays pure. `tests/support/plans.py` `with_config_svc` makes the hand-made head plan used in tests; only the real pull request proves it against Terraform's own output.
 
 ### Run an Experiment
 

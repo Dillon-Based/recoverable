@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Any
 
@@ -62,3 +63,17 @@ def state_of(document: dict[str, Any]) -> dict[str, Any]:
         "format_version": "1.0",
         "values": {"outputs": planned.get("outputs", {}), "root_module": planned["root_module"]},
     }
+
+
+def with_config_svc(document: dict[str, Any], behind: str = "api") -> dict[str, Any]:
+    """A copy of `document` with a `config-svc` Component that `behind` calls: a hand-made head plan.
+
+    Only story 6.5's real pull request proves the check against Terraform's own output.
+    """
+    head = copy.deepcopy(document)
+    head["planned_values"]["root_module"]["resources"].append(resource("aws_ecs_task_definition.config_svc", "config-svc"))
+    for entry in head["configuration"]["root_module"]["resources"]:
+        if entry["address"] == f"aws_ecs_task_definition.{behind.replace('-', '_')}":
+            entry["expressions"]["container_definitions"]["references"].append("aws_ecs_task_definition.config_svc")
+            return head
+    raise ValueError(f"the plan has no task definition for {behind!r}")
