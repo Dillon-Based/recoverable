@@ -118,7 +118,36 @@ def read_state(state_path: Path, plan_path: Path) -> Snapshot:
         raise TerraformStateError("holds no resources; is the estate up?")
     flags, owners = _components(deployed.resources, TerraformStateError)
     peers = _peers(state.values.outputs, TerraformStateError)
-    return _snapshot(flags, owners, _plan(plan_path), peers)
+    arns, ids = _managed(deployed.resources)
+    snapshot = _snapshot(flags, owners, _plan(plan_path), peers)
+    return snapshot.model_copy(update={"managed_arns": arns, "managed_ids": ids})
+
+
+# Ids AWS makes for a managed resource, which Terraform records on it.
+_MADE_FOR_MANAGED = ("default_security_group_id", "default_network_acl_id", "main_route_table_id", "default_route_table_id")
+
+
+# Types whose state `id` is the AWS resource id and which record no `arn`.
+_ID_IS_RESOURCE = {"aws_fis_experiment_template"}
+
+
+def _managed(resources: list[_PlannedResource]) -> tuple[frozenset[str], frozenset[str]]:
+    """The ARNs of the managed resources of state, and the ids AWS made for them."""
+    arns: set[str] = set()
+    ids: set[str] = set()
+    for resource in resources:
+        if resource.mode != "managed":
+            continue
+        for key in ("arn", "id"):
+            value = resource.values.get(key)
+            if isinstance(value, str) and value.startswith("arn:"):
+                arns.add(value)
+        if resource.type in _ID_IS_RESOURCE and isinstance(resource.values.get("id"), str):
+            ids.add(resource.values["id"])
+        ids.update(
+            value for key in _MADE_FOR_MANAGED if isinstance(value := resource.values.get(key), str) and value
+        )
+    return frozenset(arns), frozenset(ids)
 
 
 def _json(path: Path, error: type[ValueError]) -> Any:

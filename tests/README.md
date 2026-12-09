@@ -179,26 +179,29 @@ uv run pytest tests/test_bootstrap_terraform.py tests/test_repo_guards.py
 `tests/test_iam_live.py` asks the IAM simulator about the applied roles. It
 needs the bootstrap layer and operator credentials, not the estate.
 
-### Reproducing the real estate plan fixture
+### Reproducing the captured fixture corpus
 
-`tests/fixtures/estate/plan.json` is a real `terraform show -json` plan, with the
-`configuration` section that `recoverable discover` reads and that the mock plan
-above lacks. The operator makes it with AWS credentials; the estate need not be
-up. `make fixtures` plans a temporary copy of `infra/estate` against an empty
-local state, so the shared state is not opened. It drops `prior_state`, which
-names the caller, and scrubs the rest.
+With the deployed estate up and its Terraform backend initialized, export AWS
+login credentials as described in the root README. Generate Probe traffic so
+that the trace bucket contains an OTLP JSON object, then run `make fixtures`.
+The command produces `tests/fixtures/estate/plan.json`, `untagged-plan.json`,
+`state.json` and `trace.json`. Both plans use isolated empty local state and
+`-refresh=false`; the deployed state and S3 objects are read only. Raw captures
+are held in a private temporary directory and removed on exit. The scrubbed
+corpus is scanned before publication. Inspect every output for unmarked secrets
+before committing: automatic scanning cannot identify all arbitrary secrets.
+The named card-network mode is a public `ok`/`fail` switch: its SSM value is
+redacted in place, but copies of those common words are not treated as secrets.
+If an external permission change prevents rollback, the command reports a
+`.fixture-stage-*` directory containing backups for manual recovery.
 
 ```sh
-aws login
-eval "$(aws configure export-credentials --format env)"
 make fixtures
-uv run pytest tests/adapters/test_terraform.py tests/cli/test_discover_cli.py tests/test_repo_guards.py
+uv run pytest tests/test_fixture_capture.py tests/test_fixture_scrubber.py tests/test_repo_guards.py
 ```
 
-Unlike `empty-plan.json` it is not bound to the sources by hash, so an estate
-edit does not need credentials. Capture it again when Components or their wiring
-change. Inspect it before
-committing.
+The operator runs deployment and teardown once per shared live session, following
+the root README. Do not check in raw state or trace captures.
 
 ### Discovery fixtures
 
@@ -211,10 +214,14 @@ the `graph.json` they must give with the committed `services.yaml` at
 `traces/` follows the shape of the estate's real export but keeps cases the
 estate does not produce, such as the unknown peer.
 
+`live-resources.json` is a hand-written Resource Explorer listing with one resource for each line of `unmanaged-exclusions.yaml`, under the scrubbed account id. A test fails if a line has no resource here or a resource is left unmanaged.
+
 `real-export/` is captured: four traces from the deployed estate (a payment, a
 balance read and both `payments-svc` worker polls), one file per service. The
 database and cache hostnames are replaced with the fixture plan's, and each
 trace is moved to five minutes before the same `--as-of`.
+
+The estate corpus produced by `make fixtures` has its own OTLP export.
 
 ### Card network and pending settlement
 

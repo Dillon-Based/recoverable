@@ -224,7 +224,10 @@ make discover                       # a few seconds after the Probes, within 15 
 The target reads the deployed state and a plan into a temporary directory that is removed on exit (both hold the database password), and the last 15 minutes of traces from the estate's bucket. It runs `recoverable discover --state` and `recoverable ledger-guard --base origin/main`, so the branch must contain `origin/main`. It writes:
 
 - `state/graph.json` with `basis: state` (Components and peer addresses from state, Declared Dependencies from the plan) and `state/observed.json`;
-- one new Discovery Record under `evidence/ledger`, stamped with the Controls in `controls/`. Only a `--state` run writes one.
+- `unmanaged_resources` in `graph.json`: every resource of the `us-east-1` Resource Explorer index whose ARN is not in state and that no line of `unmanaged-exclusions.yaml` excludes. Each is `{id, type}`, `id` being the ARN after the account id. The run needs `resource-explorer-2:Search`; with no credentials it writes nothing and exits 1;
+- one new Discovery Record under `evidence/ledger`, stamped with the Controls in `controls/`, counting them. Only a `--state` run writes one.
+
+`unmanaged-exclusions.yaml` is plain data, one reason per line: the bootstrap layer, other projects' resources, the account's defaults and what AWS makes for a managed resource. Name a resource by id rather than excluding a whole type, or a hand-made resource of that type is hidden. To check it end to end, create an SQS queue named `recoverable-console-check` in the console, wait until `aws resource-explorer-2 search --region us-east-1 --query-string 'service:sqs'` shows it, run `make discover`, and delete the queue. The index can list a deleted resource for up to 36 hours, so a live run asks IAM and EC2 whether a listed IAM role, IAM policy or Elastic IP still exists and drops it if not (other types keep the index's word, and a new resource appears once indexed).
 
 It never commits or pushes. Inspect the files, then commit them: a committed ledger file can never be changed or removed. Each run adds another record.
 
@@ -319,3 +322,23 @@ Each Runbook shows its Coverage and, for every Critical Dependency, its Dependen
 Each Critical Dependency also carries that Component's recovery steps, from `templates/runbook/recovery/<component>.md.j2` (api, payments-svc, ledger-svc, postgres, redis, card-network), or `generic.md.j2` for any other Component. The steps describe only behavior the estate and sample app have; a missing `recovery/generic.md.j2` exits 1.
 
 It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
+### Capture the scrubbed fixture corpus
+
+From the checkout under test, during the shared live estate session:
+
+```sh
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
+make demo-up
+RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
+make fixtures
+uv run pytest tests/test_fixture_capture.py tests/test_fixture_scrubber.py tests/test_repo_guards.py
+# Inspect tests/fixtures/estate/{plan,untagged-plan,state,trace}.json before committing.
+# At the end of the shared session:
+make demo-down
+```
+
+`make fixtures` reads the deployed state and a trace object, and creates both
+plans against isolated empty local state. It stages and scans the scrubbed files
+before replacing the corpus. See `tests/README.md` for output details.
