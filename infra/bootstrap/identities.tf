@@ -198,10 +198,11 @@ resource "aws_iam_role_policy" "experiment" {
       },
 
       # The card-network switch and no other parameter, so the DSN stays unreadable.
+      # ListTagsForResource lets the guardrail read the switch's demo tag.
       {
         Sid      = "CardNetworkSwitch"
         Effect   = "Allow"
-        Action   = ["ssm:GetParameter", "ssm:PutParameter"]
+        Action   = ["ssm:GetParameter", "ssm:ListTagsForResource", "ssm:PutParameter"]
         Resource = "${local.arn_prefix.ssm}:parameter/recoverable/card-network/mode"
       },
     ]
