@@ -329,6 +329,16 @@ It writes nothing unless every input is valid, including every ledger file: a mi
 
 Operator only, on the deployed estate with exported AWS credentials: `make experiment COMPONENT=card-network [VARIANT=redis-forced-abort]` (the guarded wrapper around `uv run recoverable experiment COMPONENT [--variant NAME]`). The entry is `--variant` if given, else COMPONENT, and its `target_component` must be COMPONENT. The command reads the API address (the load balancer `recoverable-demo`) and every tag from AWS, refuses unless the Component and each resource of the entry carry `recoverable:demo=true`, runs the Experiment, writes one record to `evidence/ledger`, and regenerates the Runbooks of the Business Services in the Blast Radius. A Failed Result still exits 0; refusal, a missed baseline and AWS errors exit 1, and an interrupt or SIGTERM rolls the fault back and exits 130 with no record. If only the Runbook step fails (or is interrupted) the record is kept: run `recoverable runbooks`. Nothing is committed or pushed.
 
+### First live Experiments
+
+Operator only, from this checkout, with exported credentials (see `AGENTS.md`). One estate for the session: `make demo-up` once, the runs below, then one `make demo-down`.
+
+1. `make experiment COMPONENT=card-network`: Make a payment passes through `pending_authorization`.
+2. Refusal: remove the demo tag from the `api` FIS template (`aws fis untag-resource --resource-arn <arn> --tag-keys recoverable:demo`), then `make experiment COMPONENT=api`. It exits 1, logs `experiment refused run_id=...` and writes no ledger file. `make demo-up` restores the tag.
+3. `make experiment COMPONENT=redis VARIANT=redis-forced-abort`: the record says aborted and redis recovers.
+4. `make experiment COMPONENT=redis`: Make a payment fails with a measured recovery, not an abort.
+5. `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_first_live_experiments.py`, then commit the new `evidence/ledger` files and Runbooks once `uv run recoverable ledger-guard --base origin/main` passes.
+
 ### Capture the scrubbed fixture corpus
 
 From the checkout under test, during the shared live estate session:

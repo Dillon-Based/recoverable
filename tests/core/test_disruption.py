@@ -19,6 +19,9 @@ pytestmark = pytest.mark.p0
         ("FFFSSS", 3.0, True),
         ("SFSS", 3.0, False),  # lower bound: ended_at - first failure
         ("FFFF", 4.0, False),
+        ("FSSSFFFFFF", 6.0, False),  # a blip that recovered must not hide the open outage
+        ("FSSSFFFSSS", 3.0, True),  # the longest of two recovered outages
+        ("FSSSFFFFFFSSS", 6.0, True),
     ],
 )
 def test_disruption_duration(pattern: str, expected: float, recovered: bool) -> None:

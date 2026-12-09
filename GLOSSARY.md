@@ -71,7 +71,7 @@ A Result whose Disruption Duration exceeded its Business Service's Impact Tolera
 _Avoid_: Failing Result
 
 **Disruption Duration**:
-Time from the first failed probe to the first of three consecutive successful probes; zero if the probe never fails.
+Time from a failed probe to the first of three consecutive successful probes, for the longest such outage in the run; zero if the probe never fails.
 _Avoid_: Recovery time, downtime, RTO
 
 **Dependency Status**:
