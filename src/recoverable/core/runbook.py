@@ -1,10 +1,18 @@
 """Pure rendering of one Runbook per Business Service (AD-1, AD-5)."""
 
+from __future__ import annotations
+
+from collections.abc import Iterable
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from jinja2 import DictLoader, Environment, StrictUndefined
 
 from recoverable.core.model.graph import Graph
+from recoverable.core.status import DependencyState, dependency_statuses
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import Record
 
 TEMPLATE = "runbook.md.j2"
 
@@ -17,8 +25,35 @@ def _utc(value: datetime) -> str:
     return value.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def render(graph: Graph, catalog: dict, templates: dict[str, str], as_of: datetime) -> dict[str, str]:
-    """Business Service id to its Runbook Markdown, for every service in the validated `catalog`."""
+def _tested(state: DependencyState) -> dict:
+    """The template's view of one Critical Dependency: no object it could format differently."""
+    latest = state.latest
+    return {
+        "component": state.component,
+        "status": state.status.value,
+        "latest": None
+        if latest is None
+        else {
+            "date": latest.recorded_at.strftime("%Y-%m-%d"),
+            "duration": f"{latest.disruption_duration_s:.1f} s",
+            "record_id": latest.record_id,
+            "aborted": latest.aborted,
+        },
+    }
+
+
+def render(
+    graph: Graph,
+    catalog: dict,
+    templates: dict[str, str],
+    as_of: datetime,
+    records: Iterable[Record] = (),
+) -> dict[str, str]:
+    """Business Service id to its Runbook Markdown, for every service in the validated `catalog`.
+
+    `records` is the Evidence Ledger; with none, every Critical Dependency is Untested.
+    """
+    report = dependency_statuses(graph, records, as_of=as_of)
     env = Environment(
         loader=DictLoader(templates),
         undefined=StrictUndefined,
@@ -39,7 +74,7 @@ def render(graph: Graph, catalog: dict, templates: dict[str, str], as_of: dateti
                 f"Business Service {service_id!r} has no Dependencies in the graph; it predates the catalog"
             )
         service = catalog["services"][service_id]
-        critical = sorted((d for d in rows[service_id] if d.critical), key=lambda d: d.component)
+        states = report.for_service(service_id)
         runbooks[service_id] = template.render(
             service={
                 "id": service_id,
@@ -48,6 +83,7 @@ def render(graph: Graph, catalog: dict, templates: dict[str, str], as_of: dateti
             },
             graph=graph_view,
             as_of=_utc(as_of),
-            dependencies=critical,
+            dependencies=[_tested(state) for state in states],
+            coverage=str(report.coverage(service_id)),
         )
     return runbooks

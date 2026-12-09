@@ -102,3 +102,33 @@ def test_missing_template_directory_exits_1_and_writes_nothing(tmp_path):
     assert result.returncode == 1
     assert "templates" in result.stderr and "Traceback" not in result.stderr
     assert not out.exists()
+
+
+def test_missing_ledger_means_all_untested(tmp_path):
+    out = tmp_path / "out"
+    result = _run("--as-of", AS_OF, "--ledger", str(tmp_path / "no-ledger"), "--out", str(out))
+    assert result.returncode == 0, result.stderr
+    assert "overall Coverage: 0/9" in result.stdout
+    assert _files(out)["make-a-payment.md"].count(b"Dependency Status: Untested") == 6
+
+
+def test_ledger_with_a_failed_result_is_shown(tmp_path):
+    out = tmp_path / "out"
+    ledger = ROOT / "tests/fixtures/ledgers/one-failed-result"
+    result = _run("--as-of", "2026-12-07T12:00:00Z", "--ledger", str(ledger), "--out", str(out))
+    assert result.returncode == 0, result.stderr
+    assert "overall Coverage: 1/9" in result.stdout
+    text = _files(out)["make-a-payment.md"].decode()
+    assert "Dependency Status: Failing" in text
+    assert "2026-12-06, Disruption Duration 190.0 s, record `01M95KKAG0F1XT0RE00000000B`" in text
+
+
+def test_invalid_ledger_exits_1_and_writes_nothing(tmp_path):
+    ledger = tmp_path / "ledger" / "2026"
+    ledger.mkdir(parents=True)
+    (ledger / "bad.jsonl").write_text("{not a record", encoding="utf-8")
+    out = tmp_path / "out"
+    result = _run("--as-of", AS_OF, "--ledger", str(tmp_path / "ledger"), "--out", str(out))
+    assert result.returncode == 1
+    assert "bad.jsonl" in result.stderr and "Traceback" not in result.stderr
+    assert not out.exists()

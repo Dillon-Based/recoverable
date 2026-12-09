@@ -310,6 +310,8 @@ The collector writes OTLP JSON to the private, disposable bucket named by `terra
 
 ## Runbooks
 
-`uv run recoverable runbooks` writes one Markdown Runbook per Business Service in the catalog, `<id>.md`, from the graph and the templates in `templates/runbook/`. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--out runbooks`, and `--as-of` the run's start time (UTC RFC 3339 with `Z`). The same graph, catalog, templates and `--as-of` give byte-identical files.
+`uv run recoverable runbooks` writes one Markdown Runbook per Business Service in the catalog, `<id>.md`, from the graph and the templates in `templates/runbook/`. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--ledger evidence/ledger`, `--out runbooks`, and `--as-of` the run's start time (UTC RFC 3339 with `Z`). The same graph, catalog, templates and `--as-of` give byte-identical files.
 
-It writes nothing unless every input is valid: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
+Each Runbook shows its Coverage and, for every Critical Dependency, its Dependency Status with the date, Disruption Duration and record id of the latest Result in the Evidence Ledger. The status comes from the latest Result recorded at or before `--as-of`: Passing or Failing, or Stale if that record is more than 90 days old (even a failed one); an aborted Result is Failing, and no Result is Untested. A missing `--ledger` means every Critical Dependency is Untested. The command prints the overall Coverage when it finishes.
+
+It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).

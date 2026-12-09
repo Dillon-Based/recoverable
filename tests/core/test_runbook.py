@@ -70,3 +70,32 @@ def test_catalog_service_without_dependencies_raises():
     rows = [d.model_dump(mode="json", by_alias=True) for d in _graph().dependencies if d.business_service != "view-balance"]
     with pytest.raises(MissingDependencies, match="view-balance"):
         render(_graph(dependencies=rows), CATALOG, TEMPLATES, AS_OF)
+
+
+def _record(repo_root, case):
+    from recoverable.adapters.ledger_store import load_records
+
+    return load_records(repo_root / "tests/fixtures/ledgers" / case)
+
+
+def test_without_records_every_dependency_is_untested_with_zero_coverage():
+    runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
+    assert runbooks["make-a-payment"].count("Dependency Status: Untested") == 6
+    assert "0/6 Critical Dependencies are Passing." in runbooks["make-a-payment"]
+    assert "0/3 Critical Dependencies are Passing." in runbooks["view-balance"]
+    assert "Latest Result" not in runbooks["view-balance"]
+
+
+def test_failed_result_shows_its_date_duration_and_record_id(repo_root):
+    records = _record(repo_root, "one-failed-result")
+    as_of = datetime(2026, 12, 7, 12, tzinfo=UTC)
+    runbooks = render(_graph(), CATALOG, TEMPLATES, as_of, records)
+    payment = runbooks["make-a-payment"].splitlines()
+    i = payment.index("- `postgres`")
+    assert payment[i + 1] == "  - Dependency Status: Failing"
+    assert payment[i + 2] == (
+        "  - Latest Result: 2026-12-06, Disruption Duration 190.0 s, record `01M95KKAG0F1XT0RE00000000B`"
+    )
+    assert "  - Dependency Status: Passing" in runbooks["view-balance"]
+    assert "1/3 Critical Dependencies are Passing." in runbooks["view-balance"]
+    assert render(_graph(), CATALOG, TEMPLATES, as_of, records) == runbooks
