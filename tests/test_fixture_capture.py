@@ -74,13 +74,19 @@ def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp
     shutil.copy(project / "scripts/plan-fixture.sh", root / "scripts")
     for name in ("main.tf", "dummy.sh", ".terraform.lock.hcl"):
         (root / "infra/estate" / name).write_text("")
-    (root / "tests/fixture_sources/untagged/main.tf").write_text("")
+    fixture_module = root / "tests/fixture_sources/untagged"
+    (fixture_module / "main.tf").write_text("")
+    (fixture_module / ".terraform.lock.hcl").write_text("untagged fixture lock")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "commands"
     fake = '''#!/bin/sh
 printf '%s\\n' "$0 $*" >> "$CALL_LOG"
 case "$*" in
+  *"/untagged init "*)
+    module=${1#-chdir=}
+    [ "$(cat "$module/.terraform.lock.hcl")" = "untagged fixture lock" ] || exit 1
+    ;;
   *" plan "*) [ "$FAIL_AT" != plan ] || exit 1 ;;
   *" show "*) printf '{}' ;;
   *" state pull"*) [ "$FAIL_AT" != state ] || exit 1; printf '{}' ;;

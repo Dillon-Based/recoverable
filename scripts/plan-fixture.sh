@@ -8,8 +8,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/estate" "$work/untagged"
 cp infra/estate/*.tf infra/estate/*.sh infra/estate/.terraform.lock.hcl "$work/estate/"
-cp tests/fixture_sources/untagged/*.tf "$work/untagged/"
-cp infra/estate/.terraform.lock.hcl "$work/untagged/"
+cp tests/fixture_sources/untagged/*.tf tests/fixture_sources/untagged/.terraform.lock.hcl "$work/untagged/"
 cat > "$work/estate/backend_override.tf" <<'HCL'
 terraform {
   backend "local" {}
