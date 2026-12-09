@@ -9,23 +9,31 @@ from pathlib import Path
 import pytest
 
 POSTGRES_REFERENCES = ("aws_db_instance.postgres", "aws_security_group.postgres", "aws_ssm_parameter.database_url")
+COMMENT_OR_STRING = re.compile(r'("(?:\\.|[^"\\])*")|/\*[\s\S]*?\*/|(?:#|//)[^\n]*')
 
 
 def _blocks(text: str) -> dict[str, str]:
-    """Top-level `resource`/`data` blocks keyed by `type.name`, plus each `locals` entry."""
+    """Scan estate resource and data blocks and local bindings in their source form."""
+    # Count structural braces while keeping source offsets and interpolation text.
+    structure = COMMENT_OR_STRING.sub(
+        lambda match: match[0].replace("{", " ").replace("}", " ")
+        if match[1] else re.sub(r"[^\n]", " ", match[0]),
+        text,
+    )
     blocks: dict[str, str] = {}
-    for match in re.finditer(r'^(resource|data|locals)\b([^{\n]*)\{', text, re.MULTILINE):
-        depth, end = 0, match.end() - 1
-        for end in range(match.end() - 1, len(text)):
-            depth += {"{": 1, "}": -1}.get(text[end], 0)
+    for match in re.finditer(r'^(resource|data|locals)\b([^{\n]*)\{', structure, re.MULTILINE):
+        start = match.end() - 1
+        depth = 0
+        for end in range(start, len(structure)):
+            depth += {"{": 1, "}": -1}.get(structure[end], 0)
             if depth == 0:
                 break
         body = text[match.end():end]
         if match.group(1) == "locals":
-            for entry in re.finditer(r"^  (\w+)\s*=", body, re.MULTILINE):
-                rest = body[entry.start():]
-                nxt = re.search(r"^  \w+\s*=", rest[1:], re.MULTILINE)
-                blocks[f"local.{entry.group(1)}"] = rest[: nxt.start() + 1 if nxt else None]
+            entries = list(re.finditer(r"^  (\w+)\s*=", structure[match.end():end], re.MULTILINE))
+            ends = [entry.start() for entry in entries[1:]] + [len(body)]
+            for entry, entry_end in zip(entries, ends):
+                blocks[f"local.{entry.group(1)}"] = body[entry.start():entry_end]
         else:
             labels = re.findall(r'"([^"]+)"', match.group(2))
             prefix = "data." if match.group(1) == "data" else ""
@@ -71,6 +79,49 @@ def test_ledger_svc_does_reference_postgres_by_terraform(repo_root: Path) -> Non
 
     assert "aws_ssm_parameter.database_url" in reachable
     assert "aws_db_instance.postgres" in reachable
+
+
+@pytest.mark.parametrize(("header_comment", "decoy"), [
+    ("", "# }"),
+    ("", "// }"),
+    ("", "/* } */"),
+    ("", 'family = "task }"'),
+    (" /* { */", ""),
+])
+def test_block_braces_in_comments_and_strings_do_not_hide_references(
+    header_comment: str, decoy: str
+) -> None:
+    blocks = _blocks(f'''
+resource "aws_ecs_task_definition" "payments_svc"{header_comment} {{
+  {decoy}
+  container_definitions = aws_ssm_parameter.database_url.arn
+}}
+resource "aws_ssm_parameter" "database_url" {{
+  value = "postgres://${{aws_db_instance.postgres.address}}"
+}}
+''')
+
+    reachable = _closure(blocks, ["aws_ecs_task_definition.payments_svc"])
+
+    assert "aws_ssm_parameter.database_url" in reachable
+    assert 'resource "aws_ssm_parameter"' not in blocks["aws_ecs_task_definition.payments_svc"]
+    assert "aws_db_instance.postgres.address" in blocks["aws_ssm_parameter.database_url"]
+
+
+def test_local_reference_survives_a_commented_assignment() -> None:
+    blocks = _blocks('''
+locals {
+  endpoints = [
+/*
+  decoy = "}"
+*/
+    aws_ssm_parameter.database_url.arn,
+  ]
+}
+resource "aws_ssm_parameter" "database_url" {}
+''')
+
+    assert "aws_ssm_parameter.database_url" in _closure(blocks, ["local.endpoints"])
 
 
 def _assert_estate_plan(plan: dict) -> None:
