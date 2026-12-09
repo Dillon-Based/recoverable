@@ -1,0 +1,3 @@
+1. `redis` is a single ElastiCache node; there is no replica and `payments-svc` has no fallback, so new payments fail with 503 `redis unavailable` until it is back.
+2. Check the node's status and events in ElastiCache; a failed node is replaced by ElastiCache.
+3. Nothing needs restarting on the services: `payments-svc` accepts payments again once `redis` answers.

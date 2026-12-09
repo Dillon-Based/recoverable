@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from recoverable.adapters.ledger_store import load_records
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.core.model.graph import Graph
-from recoverable.core.runbook import MissingDependencies, render
+from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR, MissingDependencies, render
 from recoverable.core.status import dependency_statuses
 
 
@@ -38,10 +38,15 @@ def runbooks(
         _fail(ledger, exc)
     try:
         sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(templates.glob("*.j2"))}
+        sources.update(
+            {f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8") for path in sorted((templates / RECOVERY_DIR).glob("*.j2"))}
+        )
     except (OSError, UnicodeError) as exc:
         _fail(templates, exc)
     if "runbook.md.j2" not in sources:
         _fail(templates, "no runbook.md.j2 template")
+    if GENERIC_RECOVERY not in sources:
+        _fail(templates, f"no {GENERIC_RECOVERY} template")
     try:
         rendered = render(parsed, data, sources, as_of, records)
     except MissingDependencies as exc:

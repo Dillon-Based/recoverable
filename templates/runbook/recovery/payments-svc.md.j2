@@ -1,0 +1,4 @@
+1. Check the `payments-svc` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
+2. If both tasks are down, read the `/recoverable/payments-svc` log group and force a new deployment of the service.
+3. A 503 `redis unavailable` means `payments-svc` cannot reach `redis`; it has no fallback, so recover `redis`.
+4. Payments recorded as `pending_authorization` while `card-network` was down are settled by `payments-svc`'s retry worker once `card-network` answers again.

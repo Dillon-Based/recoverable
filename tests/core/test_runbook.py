@@ -14,7 +14,10 @@ from recoverable.core.runbook import MissingDependencies, render
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 8, tzinfo=UTC)
-TEMPLATES = {"runbook.md.j2": (ROOT / "templates/runbook/runbook.md.j2").read_text(encoding="utf-8")}
+TEMPLATES = {
+    str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
+    for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
+}
 CATALOG = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
 
 pytestmark = pytest.mark.p1
@@ -99,3 +102,34 @@ def test_failed_result_shows_its_date_duration_and_record_id(repo_root):
     assert "  - Dependency Status: Passing" in runbooks["view-balance"]
     assert "1/3 Critical Dependencies are Passing." in runbooks["view-balance"]
     assert render(_graph(), CATALOG, TEMPLATES, as_of, records) == runbooks
+
+
+def _recovery_of(text: str, component: str) -> list[str]:
+    lines = text.splitlines()
+    start = lines.index(f"- `{component}`")
+    block = lines[start + 1 :]
+    end = next((i for i, line in enumerate(block) if line.startswith("- ") or line.startswith("#")), len(block))
+    block = block[:end]
+    return block[block.index("  - Recovery steps:") + 1 :]
+
+
+def test_every_critical_dependency_has_its_own_recovery_steps():
+    runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
+    for text in runbooks.values():
+        for component in _listed(text):
+            steps = _recovery_of(text, component)
+            assert steps and all(line.startswith("    ") for line in steps)
+            assert "No recovery steps are written" not in "\n".join(steps)
+    assert any("pending_authorization" in line for line in _recovery_of(runbooks["make-a-payment"], "card-network"))
+    assert any("Multi-AZ" in line for line in _recovery_of(runbooks["view-balance"], "postgres"))
+
+
+def test_unknown_component_gets_the_generic_recovery_steps():
+    graph = _graph()
+    rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
+    rows.append({"business_service": "view-balance", "component": "config-svc", "critical": True, "noncritical_reason": None})
+    components = [c.model_dump(mode="json", by_alias=True) for c in graph.components]
+    components.append({"id": "config-svc", "entry_point": False, "third_party": False})
+    text = render(_graph(dependencies=rows, components=components), CATALOG, TEMPLATES, AS_OF)["view-balance"]
+    assert "No recovery steps are written for `config-svc` yet." in "\n".join(_recovery_of(text, "config-svc"))
+    assert "No recovery steps are written" not in "\n".join(_recovery_of(text, "postgres"))

@@ -1,0 +1,3 @@
+1. Check the `ledger-svc` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
+2. If both tasks are down, read the `/recoverable/ledger-svc` log group and force a new deployment of the service.
+3. A 503 `postgres unavailable` means `ledger-svc` cannot reach `postgres`; recover `postgres`.

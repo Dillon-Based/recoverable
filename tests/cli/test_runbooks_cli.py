@@ -132,3 +132,24 @@ def test_invalid_ledger_exits_1_and_writes_nothing(tmp_path):
     assert result.returncode == 1
     assert "bad.jsonl" in result.stderr and "Traceback" not in result.stderr
     assert not out.exists()
+
+
+def test_missing_generic_recovery_template_exits_1_and_writes_nothing(tmp_path):
+    import shutil
+
+    templates = tmp_path / "cwd/templates/runbook"
+    shutil.copytree(ROOT / "templates/runbook", templates)
+    (templates / "recovery/generic.md.j2").unlink()
+    out = tmp_path / "out"
+    result = _run("--as-of", AS_OF, "--out", str(out), cwd=tmp_path / "cwd")
+    assert result.returncode == 1
+    assert "generic.md.j2" in result.stderr and "Traceback" not in result.stderr
+    assert not out.exists()
+
+
+def test_written_runbooks_carry_recovery_steps(tmp_path):
+    out = tmp_path / "out"
+    assert _run("--as-of", AS_OF, "--out", str(out)).returncode == 0
+    for text in _files(out).values():
+        assert text.decode().count("  - Recovery steps:") == text.count(b"\n- `")
+        assert b"No recovery steps are written" not in text

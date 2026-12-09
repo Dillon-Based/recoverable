@@ -21,6 +21,8 @@
 {% if dependency.latest %}
   - Latest Result: {{ dependency.latest.date }}, Disruption Duration {{ dependency.latest.duration }}{% if dependency.latest.aborted %}, aborted{% endif %}, record `{{ dependency.latest.record_id }}`
 {% endif %}
+  - Recovery steps:
+{{ dependency.recovery | indent(4, first=True) }}
 {% endfor %}
 {% else %}
 This Business Service has no Critical Dependencies.

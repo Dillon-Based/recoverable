@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from recoverable.core.model.record import Record
 
 TEMPLATE = "runbook.md.j2"
+RECOVERY_DIR = "recovery"
+GENERIC_RECOVERY = f"{RECOVERY_DIR}/generic.md.j2"
 
 
 class MissingDependencies(ValueError):
@@ -25,12 +27,13 @@ def _utc(value: datetime) -> str:
     return value.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _tested(state: DependencyState) -> dict:
+def _tested(state: DependencyState, recovery: str) -> dict:
     """The template's view of one Critical Dependency: no object it could format differently."""
     latest = state.latest
     return {
         "component": state.component,
         "status": state.status.value,
+        "recovery": recovery,
         "latest": None
         if latest is None
         else {
@@ -40,6 +43,14 @@ def _tested(state: DependencyState) -> dict:
             "aborted": latest.aborted,
         },
     }
+
+
+def _recovery(env: Environment, templates: dict[str, str], component: str) -> str:
+    """The Component's own recovery steps, or the generic ones when it has no template."""
+    name = f"{RECOVERY_DIR}/{component}.md.j2"
+    if name not in templates:
+        name = GENERIC_RECOVERY
+    return env.get_template(name).render(component=component).rstrip("\n")
 
 
 def render(
@@ -83,7 +94,7 @@ def render(
             },
             graph=graph_view,
             as_of=_utc(as_of),
-            dependencies=[_tested(state) for state in states],
+            dependencies=[_tested(state, _recovery(env, templates, state.component)) for state in states],
             coverage=str(report.coverage(service_id)),
         )
     return runbooks

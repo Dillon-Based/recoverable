@@ -1,0 +1,3 @@
+1. Check the `recoverable-api` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
+2. If both tasks are down, find the stopped-task reason in the `/recoverable/api` log group and force a new deployment of the service.
+3. The `api` holds no state and only forwards to `payments-svc` and `ledger-svc`; when it answers 502 naming a peer, recover that peer instead.
