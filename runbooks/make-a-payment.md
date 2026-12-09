@@ -1,7 +1,7 @@
 # Runbook: Make a payment
 
 - Business Service: `make-a-payment`
-- As of: 2026-12-09T17:43:51Z
+- As of: 2026-12-09T20:48:40Z
 - Graph: state, as of 2026-12-09T16:43:09Z
 
 ## Impact Tolerance
@@ -10,7 +10,7 @@
 
 ## Coverage
 
-0/6 Critical Dependencies are Passing.
+1/6 Critical Dependencies are Passing.
 
 ## Critical Dependencies
 
@@ -21,7 +21,8 @@
     2. If both tasks are down, find the stopped-task reason in the `/recoverable/api` log group and force a new deployment of the service.
     3. The `api` holds no state and only forwards to `payments-svc` and `ledger-svc`; when it answers 502 naming a peer, recover that peer instead.
 - `card-network`
-  - Dependency Status: Untested
+  - Dependency Status: Passing
+  - Latest Result: 2026-12-09, Disruption Duration 0.0 s, record `01M9E45J7C9TNYE2FE1SKJY8HV`
   - Recovery steps:
     1. `card-network` is a third-party dependency, reached through the `card-network` stub service and its availability switch; there is nothing to fail over to.
     2. While it is unavailable, `payments-svc` accepts payments as `pending_authorization` (HTTP 202) instead of settling them.
@@ -46,7 +47,8 @@
     2. While it fails over, `ledger-svc` answers 503 `postgres unavailable`; no action is needed on the services, which reconnect on their own.
     3. If the instance stays unavailable after failover, check its events in the RDS console and escalate to the database owner.
 - `redis`
-  - Dependency Status: Untested
+  - Dependency Status: Failing
+  - Latest Result: 2026-12-09, Disruption Duration 262.9 s, record `01M9E8QNT2DVR9W8GD45W3N709`
   - Recovery steps:
     1. `redis` is a single ElastiCache node; there is no replica and `payments-svc` has no fallback, so new payments fail with 503 `redis unavailable` until it is back.
     2. Check the node's status and events in ElastiCache; a failed node is replaced by ElastiCache.

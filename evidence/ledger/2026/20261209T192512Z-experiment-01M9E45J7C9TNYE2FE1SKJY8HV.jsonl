@@ -1,0 +1,343 @@
+{
+  "body": {
+    "aborted": false,
+    "ended_at": "2026-12-09T19:25:12.452613Z",
+    "fault_type": "third-party-outage",
+    "mechanism": "stub-switch",
+    "probe_timelines": {
+      "make-a-payment": [
+        {
+          "offset_s": 1.2e-05,
+          "ok": true,
+          "status": 201
+        },
+        {
+          "offset_s": 1.001169,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 2.005092,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 3.00506,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 4.004082,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 5.005079,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 6.005087,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 7.002866,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 8.005083,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 9.005081,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 10.005077,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 11.005068,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 12.001229,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 13.005062,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 14.001463,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 15.005063,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 16.005069,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 17.005067,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 18.002055,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 19.004151,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 20.002065,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 21.004192,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 22.005066,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 23.001317,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 24.001308,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 25.005072,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 26.001516,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 27.001268,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 28.005106,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 29.004198,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 30.001582,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 31.005066,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 32.005096,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 33.005108,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 34.005063,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 35.005082,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 36.001313,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 37.001321,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 38.001364,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 39.003099,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 40.001332,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 41.005076,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 42.00159,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 43.005066,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 44.00507,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 45.005057,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 46.000507,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 47.005089,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 48.0024,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 49.003197,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 50.005085,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 51.001163,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 52.002297,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 53.004081,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 54.005063,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 55.00508,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 56.00508,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 57.005074,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 58.00508,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 59.004092,
+          "ok": true,
+          "status": 202
+        },
+        {
+          "offset_s": 60.005082,
+          "ok": true,
+          "status": 202
+        }
+      ]
+    },
+    "results": [
+      {
+        "aborted": false,
+        "business_service": "make-a-payment",
+        "component": "card-network",
+        "disruption_duration_s": 0.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      }
+    ],
+    "started_at": "2026-12-09T19:24:11.167376Z",
+    "target_component": "card-network"
+  },
+  "control_map_version": "d02814c72217be984b6c01a4997de89477ef0208",
+  "controls": [
+    "dora:Art.24",
+    "dora:Art.25",
+    "dora:Art.28",
+    "nist-csf-2.0:RC.RP",
+    "pra-fca:PRA-OR-5.1",
+    "pra-fca:SYSC-15A.5.3"
+  ],
+  "kind": "experiment",
+  "record_id": "01M9E45J7C9TNYE2FE1SKJY8HV",
+  "recorded_at": "2026-12-09T19:25:12.452613Z",
+  "run_id": "01M9E45J7C9TNYE2FE1SKJY8HT",
+  "schema_version": 1
+}
