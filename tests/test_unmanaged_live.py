@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters.exclusions import load_exclusions
-from recoverable.adapters.resource_explorer import list_live
+from recoverable.adapters.resource_explorer import list_live, resource_exists
 from recoverable.adapters.terraform import read_state
 from recoverable.core.unmanaged import find_unmanaged
 from tests.support import plans
@@ -29,7 +29,8 @@ def test_live_discovery_lists_no_managed_or_excluded_resource(tmp_path: Path) ->
     snapshot = read_state(state, plans.COMMITTED_PLAN)
 
     found = find_unmanaged(
-        list_live(), snapshot.managed_arns, snapshot.managed_ids, load_exclusions(REPO_ROOT / "unmanaged-exclusions.yaml")
+        list_live(), snapshot.managed_arns, snapshot.managed_ids, load_exclusions(REPO_ROOT / "unmanaged-exclusions.yaml"),
+        resource_exists,
     )
 
     # A resource made by hand in the console is the only thing that may appear.

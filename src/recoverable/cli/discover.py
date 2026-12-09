@@ -12,7 +12,7 @@ from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.exclusions import ExclusionError, load_exclusions
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.otel_s3 import read_traces
-from recoverable.adapters.resource_explorer import ResourceExplorerError, list_live, read_listing
+from recoverable.adapters.resource_explorer import ResourceExplorerError, list_live, read_listing, resource_exists
 from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, read_plan, read_state
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import business_services, validate_catalog
@@ -121,11 +121,14 @@ def discover(
             _fail(exclusions, exc)
         try:
             live = list_live() if resources is None else read_listing(resources)
+            clients: dict = {}
+            # A saved listing is offline; only the live index can name a resource that was deleted.
+            exists = (lambda item: resource_exists(item, clients)) if resources is None else (lambda _: True)
+            unmanaged = find_unmanaged(live, snapshot.managed_arns, snapshot.managed_ids, rules, exists)
         except OSError as exc:
             _fail(exc.filename or resources, exc)
         except ResourceExplorerError as exc:
             _fail(resources or "Resource Explorer", exc)
-        unmanaged = find_unmanaged(live, snapshot.managed_arns, snapshot.managed_ids, rules)
 
     try:
         graph = build(snapshot, "plan" if state is None else "state", as_of, services, observed, unmanaged)

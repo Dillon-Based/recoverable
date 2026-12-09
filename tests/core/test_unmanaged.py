@@ -84,3 +84,18 @@ def test_an_unusable_exclusion_is_refused(fields: dict[str, object]) -> None:
 )
 def test_the_resource_part_is_what_follows_the_account_id(arn: str, part: str) -> None:
     assert resource_part(arn) == part
+
+
+@pytest.mark.p1
+def test_a_resource_that_no_longer_exists_is_not_listed_and_only_survivors_are_asked() -> None:
+    asked: list[str] = []
+
+    def exists(item: LiveResource) -> bool:
+        asked.append(item.arn)
+        return "gone" not in item.arn
+
+    managed = _live("kept")
+    found = find_unmanaged([_live("gone"), _live("here"), managed], [managed.arn], [], [], exists)
+
+    assert [r.id for r in found] == ["here"]
+    assert len(asked) == 2 and managed.arn not in asked

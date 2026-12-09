@@ -52,3 +52,39 @@ def read_listing(path: Path) -> tuple[LiveResource, ...]:
         return tuple(_LISTING.validate_json(path.read_bytes()))
     except ValidationError as exc:
         raise ResourceExplorerError(f"not a list of {{arn, type, tags}}: {exc.errors()[0]['msg']}") from None
+
+
+# The index lags deletions by up to 36 hours (AWS docs), and IAM and Elastic IPs are replaced on every deploy.
+_NOT_FOUND = {"NoSuchEntity", "InvalidAllocationID.NotFound"}
+
+
+def resource_exists(item: LiveResource, clients: dict[str, Any] | None = None) -> bool:
+    """False only when AWS says `item` is gone. Types not checked here keep the index's word.
+
+    `clients` maps `iam` and `ec2` to boto3 clients. Raises ResourceExplorerError on any other failure.
+    """
+    import boto3
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    clients = {} if clients is None else clients
+    name = item.arn.rsplit("/", 1)[-1]
+
+    def client(service: str) -> Any:
+        if service not in clients:
+            clients[service] = boto3.client(service, region_name=_REGION)
+        return clients[service]
+
+    try:
+        if item.type == "iam:role":
+            client("iam").get_role(RoleName=name)
+        elif item.type == "iam:policy":
+            client("iam").get_policy(PolicyArn=item.arn)
+        elif item.type == "ec2:elastic-ip":
+            client("ec2").describe_addresses(AllocationIds=[name])
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in _NOT_FOUND:
+            return False
+        raise ResourceExplorerError(f"{item.arn}: {exc}") from None
+    except BotoCoreError as exc:
+        raise ResourceExplorerError(f"{item.arn}: {exc}") from None
+    return True
