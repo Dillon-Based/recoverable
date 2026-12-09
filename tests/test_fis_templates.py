@@ -65,8 +65,8 @@ def test_no_template_carries_a_component_tag(planned_templates) -> None:
 
 
 def test_fault_durations(specs) -> None:
-    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 120,
-                "redis": 240, "redis-forced-abort": 480}
+    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 90,
+                "redis": 60, "redis-forced-abort": 480}
     assert {n: specs[n].fault_duration_s for n in expected} == expected
 
 
@@ -97,7 +97,7 @@ def test_template_mechanisms_and_durations(repo_root) -> None:
         assert '"RUNNING"' in block
     assert action("postgres") == ["aws:rds:reboot-db-instances"]
     assert dict(re.findall("parameter" + pair, blocks[f"{TEMPLATE}.postgres"]))["forceFailover"] == "true"
-    for name, duration in (("redis", "PT4M"), ("redis_forced_abort", "PT8M")):
+    for name, duration in (("redis", "PT1M"), ("redis_forced_abort", "PT8M")):
         params = dict(re.findall("parameter" + pair, blocks[f"{TEMPLATE}.{name}"]))
         assert action(name) == ["aws:ecs:task-network-blackhole-port"]
         assert params == {"duration": duration, "port": "6379", "trafficType": "egress",

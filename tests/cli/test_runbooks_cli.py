@@ -16,7 +16,7 @@ AS_OF = "2026-12-08T00:00:00Z"
 pytestmark = pytest.mark.p1
 
 
-def _run(*args: str, graph: Path = GRAPH, catalog: Path = ROOT / "services.yaml", cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+def _run(*args: str, graph: Path = GRAPH, catalog: Path = ROOT / "tests/fixtures/services-180.yaml", cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "runbooks",
          "--graph", str(graph), "--catalog", str(catalog), *args],

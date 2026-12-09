@@ -117,7 +117,7 @@ def _run(estate, *, component="card-network", variant=None, tags=DEMO, put_error
     kw.setdefault("graph", root / "state/graph.json")
     experiment(
         component, variant,
-        experiments=ROOT / "experiments.yaml", catalog=ROOT / "services.yaml",
+        experiments=ROOT / "experiments.yaml", catalog=ROOT / "tests/fixtures/services-180.yaml",
         controls=ROOT / "controls", ledger=root / "ledger", out=root / "runbooks",
         clients=clients, clock=clock, probe=probe,
         sleep=lambda s: None, **kw,
@@ -193,7 +193,7 @@ def test_mismatch_or_unknown_entry_calls_nothing(estate, component, variant, cap
 
     with pytest.raises(SystemExit) as exc:
         experiment(
-            component, variant, experiments=ROOT / "experiments.yaml", catalog=ROOT / "services.yaml",
+            component, variant, experiments=ROOT / "experiments.yaml", catalog=ROOT / "tests/fixtures/services-180.yaml",
             graph=estate[0] / "state/graph.json", clients=Clients(),
         )
     assert exc.value.code == 1

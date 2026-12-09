@@ -57,7 +57,7 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
         probes = ScriptedProbeSource(
             scripts or {SERVICE: script}, raise_at=raise_at, clock=clock, latency_s=latency_s
         )
-        tolerances = tolerances or impact_tolerances(load_catalog(repo_root / "services.yaml"))
+        tolerances = tolerances or impact_tolerances(load_catalog(repo_root / "tests/fixtures/services-180.yaml"))
         written = []
         run_id = new_id()
         _run.run_id = run_id
@@ -310,5 +310,5 @@ def test_missing_tolerance_refuses_before_any_fault(run) -> None:
 
 
 def test_impact_tolerances_read_seconds(repo_root) -> None:
-    tolerances = impact_tolerances(load_catalog(repo_root / "services.yaml"))
+    tolerances = impact_tolerances(load_catalog(repo_root / "tests/fixtures/services-180.yaml"))
     assert tolerances == {"make-a-payment": 180.0, "view-balance": 180.0}

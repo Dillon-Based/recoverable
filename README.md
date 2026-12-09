@@ -339,6 +339,17 @@ Operator only, from this checkout, with exported credentials (see `AGENTS.md`). 
 4. `make experiment COMPONENT=redis`: Make a payment fails with a measured recovery, not an abort.
 5. `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_first_live_experiments.py`, then commit the new `evidence/ledger` files and Runbooks once `uv run recoverable ledger-guard --base origin/main` passes.
 
+### Calibrate the Impact Tolerances
+
+Operator only, from this checkout, with exported credentials (see `AGENTS.md`), in the same estate session as the first live Experiments (`make demo-up` once, one `make demo-down` at the end). Each Experiment writes a record and refreshes its Runbooks, so run them in this order:
+
+1. `make experiment COMPONENT=api`, then `payments-svc`, `ledger-svc`, `postgres` and `card-network` (skip any with a fresh record from the first live Experiments). These are meant to pass.
+2. `uv run python scripts/calibrate_tolerances.py`: it takes the latest non-aborted record of each of those five, finds the slowest recovery, and prints the Impact Tolerance at 1.5 x that (rounded up to 10 s, and never below 50 s: FIS cannot blackhole for less than one minute, so a shorter tolerance leaves no room for the redis run to recover before its abort deadline) and whether the redis fault still satisfies `tolerance < redis fault < 2 x tolerance`.
+3. Check in the RDS events (`aws rds describe-events --source-type db-instance --source-identifier recoverable-postgres --duration 120`) that postgres really failed over (a failover event, not only a reboot).
+4. Set `impact_tolerance.seconds` in `services.yaml` for both Business Services. If the redis fault is outside the window, shorten it in `infra/estate/fis_experiments.tf` (`PT…`) and in `experiments.yaml` (`fault_duration_s`), then `make demo-up` to apply the template.
+5. Re-run every Experiment you ran in step 1 so each Result carries the new tolerance, then `make experiment COMPONENT=redis` last: its record is the one Failed Result, `make-a-payment` with redis, Coverage 8/9. The forced-abort record from the first live Experiments stays in the ledger.
+6. `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_calibrated_tolerances.py`, then commit the new `evidence/ledger` files, both Runbooks, `services.yaml` and any template change once `uv run recoverable ledger-guard --base origin/main` passes.
+
 ### Capture the scrubbed fixture corpus
 
 From the checkout under test, during the shared live estate session:

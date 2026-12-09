@@ -16,7 +16,7 @@ services:
       timeout_s: 1.0
       expect_status: [201, 202]
     impact_tolerance:
-      seconds: 180
+      seconds: 50
       label: scaled for the demo
   view-balance:
     name: View balance
@@ -27,7 +27,7 @@ services:
       timeout_s: 1.0
       expect_status: [200]
     impact_tolerance:
-      seconds: 180
+      seconds: 50
       label: scaled for the demo
     does_not_call:
       payments-svc: GET /balance goes from api straight to ledger-svc; payments-svc only serves payments.
