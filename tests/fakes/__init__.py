@@ -1,4 +1,91 @@
-"""Test doubles for adapters (fake injector, fake clock, scripted Probes).
+"""Test doubles for the Experiment ports (B-2): fake clock, fake fault injector,
+scripted Probes and fake tag reader. None touches AWS or real time."""
 
-B-2 in test-design-architecture.md; epic-experiments fills this in.
-"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+
+from recoverable.core.experiment import ExperimentSpec, ProbeSample
+
+
+class FakeClock:
+    """Aware UTC time that moves only when `sleep` is called."""
+
+    def __init__(self, start: datetime = datetime(2026, 12, 9, 12, 0, 0, tzinfo=UTC)) -> None:
+        self._now = start
+
+    def now(self) -> datetime:
+        return self._now
+
+    def sleep(self, seconds: float) -> None:
+        self._now += timedelta(seconds=seconds)
+
+
+class FakeFaultInjector:
+    """Records `("start", (component, fault))` and `("stop", handle)` calls, and when each happened."""
+
+    def __init__(self, clock: FakeClock | None = None) -> None:
+        self.calls: list[tuple[str, object]] = []
+        self.times: list[datetime] = []
+        self._clock = clock
+
+    def start(self, component: str, fault: ExperimentSpec) -> object:
+        self._record("start", (component, fault))
+        return f"handle-{component}"
+
+    def stop(self, handle: object) -> None:
+        self._record("stop", handle)
+
+    def _record(self, name: str, argument: object) -> None:
+        self.calls.append((name, argument))
+        if self._clock is not None:
+            self.times.append(self._clock.now())
+
+    @property
+    def names(self) -> list[str]:
+        return [name for name, _ in self.calls]
+
+
+class ScriptedProbeSource:
+    """Per Business Service, a script of S/F characters consumed one per call.
+
+    The last character repeats once the script is used up. `raise_at` maps a
+    service to the 0-based call index at which `probe` raises RuntimeError. With a
+    `clock`, each call takes `latency_s` of its time, as a slow real Probe would.
+    """
+
+    def __init__(
+        self,
+        scripts: Mapping[str, str],
+        raise_at: Mapping[str, int] | None = None,
+        *,
+        clock: FakeClock | None = None,
+        latency_s: float = 0.0,
+    ) -> None:
+        self._clock = clock
+        self._latency_s = latency_s
+        self._scripts = dict(scripts)
+        self._raise_at = dict(raise_at or {})
+        self.calls = dict.fromkeys(self._scripts, 0)
+
+    def probe(self, business_service: str) -> ProbeSample:
+        if self._clock is not None:
+            self._clock.sleep(self._latency_s)
+        index = self.calls[business_service]
+        self.calls[business_service] += 1
+        if self._raise_at.get(business_service) == index:
+            raise RuntimeError("probe source failed")
+        script = self._scripts[business_service]
+        ok = script[min(index, len(script) - 1)] == "S"
+        return ProbeSample(ok=ok, status=200 if ok else None)
+
+
+class FakeTagReader:
+    """Returns the tags it was given for any resource."""
+
+    def __init__(self, tags: Mapping[str, str] | None = None) -> None:
+        self._tags = dict(tags or {})
+
+    def read_tags(self, resource: str) -> Mapping[str, str]:
+        return self._tags

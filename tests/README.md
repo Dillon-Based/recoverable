@@ -52,7 +52,7 @@ tests/
   conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
   builders.py         test-data builders with overrides (services.yaml / graph.json shapes, Control links, Results) and shared domain values
   support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, otlp.py
-  fakes/              adapter doubles (fake injector, clock, scripted Probes); B-2, epic-experiments
+  fakes/              Experiment port doubles (fake injector, clock, scripted Probes, tag reader); B-2
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
     controls/         an extra Framework file, to show that adding one is data only
     discovery/        hand-written plan with its peer table, OTLP traces and the expected graph.json

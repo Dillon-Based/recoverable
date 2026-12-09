@@ -1,0 +1,8 @@
+# One entry per Experiment, named for its target Component.
+card-network:
+  fault_type: third-party-outage
+  mechanism: stub-switch
+  adapter: stub_switch
+  fault_duration_s: 60
+  resources:
+    - /recoverable/card-network/mode

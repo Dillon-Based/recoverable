@@ -122,3 +122,11 @@ def business_services(catalog: dict) -> tuple[BusinessService, ...]:
         )
         for service_id, service in catalog["services"].items()
     )
+
+
+def impact_tolerances(catalog: dict) -> dict[str, float]:
+    """Each Business Service's Impact Tolerance in seconds, from a catalog `validate_catalog` passed."""
+    return {
+        service_id: float(service["impact_tolerance"]["seconds"])
+        for service_id, service in catalog["services"].items()
+    }
