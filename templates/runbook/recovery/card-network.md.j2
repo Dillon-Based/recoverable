@@ -1,0 +1,3 @@
+1. `card-network` is a third-party dependency, reached through the `card-network` stub service and its availability switch; there is nothing to fail over to.
+2. While it is unavailable, `payments-svc` accepts payments as `pending_authorization` (HTTP 202) instead of settling them.
+3. When the switch reads `ok` again, `payments-svc` settles the pending payments itself; confirm none remain pending through `ledger-svc`.

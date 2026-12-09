@@ -3,10 +3,11 @@ name = "recoverable"
 version = "0.1.0"
 description = "Recovery plans, resilience evidence and controls-as-code for a sample payments estate."
 requires-python = ">=3.12,<3.13"
-# Runtime dependencies (pydantic, networkx, jinja2, boto3, ...) are added by
-# the epics that first need them; see architecture-recoverable.md § Stack.
+# Runtime dependencies (networkx, ...) are added by the epics that first need
+# them; see architecture-recoverable.md § Stack.
 dependencies = [
     "boto3>=1.40,<2",
+    "jinja2>=3.1,<4",
     "pydantic>=2.14,<3",
     "python-ulid>=4.2,<5",
     "pyyaml>=6.0.2,<7",

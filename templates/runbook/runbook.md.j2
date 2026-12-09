@@ -1,0 +1,29 @@
+# Runbook: {{ service.name }}
+
+- Business Service: `{{ service.id }}`
+- As of: {{ as_of }}
+- Graph: {{ graph.basis }}, as of {{ graph.as_of }}
+
+## Impact Tolerance
+
+{{ service.impact_tolerance.seconds }} seconds ({{ service.impact_tolerance.label }})
+
+## Coverage
+
+{{ coverage }} Critical Dependencies are Passing.
+
+## Critical Dependencies
+
+{% if dependencies %}
+{% for dependency in dependencies %}
+- `{{ dependency.component }}`
+  - Dependency Status: {{ dependency.status }}
+{% if dependency.latest %}
+  - Latest Result: {{ dependency.latest.date }}, Disruption Duration {{ dependency.latest.duration }}{% if dependency.latest.aborted %}, aborted{% endif %}, record `{{ dependency.latest.record_id }}`
+{% endif %}
+  - Recovery steps:
+{{ dependency.recovery | indent(4, first=True) }}
+{% endfor %}
+{% else %}
+This Business Service has no Critical Dependencies.
+{% endif %}
