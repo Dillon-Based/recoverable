@@ -59,6 +59,7 @@ tests/
     experiment/       a ledger holding one Experiment Record
     graph/            the graph.json that record tests build from
     ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
+  test_experiment_script.py  `scripts/experiment.sh` with git and uv stubbed (`make experiment`)
   core/ adapters/ cli/   tests for the matching src/recoverable/ packages
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
   test_ledger_envelope.py  every ledger file against schemas/record.schema.json and the model

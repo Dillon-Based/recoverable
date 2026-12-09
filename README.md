@@ -324,6 +324,11 @@ Each Runbook shows its Coverage and, for every Critical Dependency, its Dependen
 Each Critical Dependency also carries that Component's recovery steps, from `templates/runbook/recovery/<component>.md.j2` (api, payments-svc, ledger-svc, postgres, redis, card-network), or `generic.md.j2` for any other Component. The steps describe only behavior the estate and sample app have; a missing `recovery/generic.md.j2` exits 1.
 
 It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
+
+### Run an Experiment
+
+Operator only, on the deployed estate with exported AWS credentials: `make experiment COMPONENT=card-network [VARIANT=redis-forced-abort]` (the guarded wrapper around `uv run recoverable experiment COMPONENT [--variant NAME]`). The entry is `--variant` if given, else COMPONENT, and its `target_component` must be COMPONENT. The command reads the API address (the load balancer `recoverable-demo`) and every tag from AWS, refuses unless the Component and each resource of the entry carry `recoverable:demo=true`, runs the Experiment, writes one record to `evidence/ledger`, and regenerates the Runbooks of the Business Services in the Blast Radius. A Failed Result still exits 0; refusal, a missed baseline and AWS errors exit 1, and an interrupt or SIGTERM rolls the fault back and exits 130 with no record. If only the Runbook step fails (or is interrupted) the record is kept: run `recoverable runbooks`. Nothing is committed or pushed.
+
 ### Capture the scrubbed fixture corpus
 
 From the checkout under test, during the shared live estate session:

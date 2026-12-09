@@ -30,11 +30,13 @@ def runbooks(
     templates: Path = Path("templates/runbook"),
     ledger: Path = Path("evidence/ledger"),
     base_graph: Path | None = None,
+    only: frozenset[str] | None = None,
 ) -> None:
     """Write one `<id>.md` per catalog Business Service into `out`; nothing unless every input is usable.
 
     A missing `ledger` is an empty one: every Critical Dependency is Untested. With `base_graph`,
     `graph` is the proposed graph: print each changed Runbook's diff and write no files.
+    With `only`, just those Business Services' Runbooks are written; every input is still checked.
     """
     data = valid_catalog(catalog)
     parsed = _load_graph(graph)
@@ -67,6 +69,8 @@ def runbooks(
     try:
         out.mkdir(parents=True, exist_ok=True)
         for service_id, text in rendered.items():
+            if only is not None and service_id not in only:
+                continue
             path = out / f"{service_id}.md"
             with path.open("w", encoding="utf-8", newline="\n") as handle:
                 handle.write(text)
