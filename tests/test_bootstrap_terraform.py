@@ -128,7 +128,7 @@ def _assert_mutations_are_conditioned(plan: dict) -> None:
         for action in _list(statement["Action"]):
             assert "*" not in action and "?" not in action, action
             for resource in _list(statement["Resource"]):
-                if action == "ssm:GetParameter":
+                if action in ("ssm:GetParameter", "ssm:ListTagsForResource"):
                     assert resource == SWITCH, resource
                 elif READ_ACTION.match(action):
                     reads.add(action)
@@ -214,6 +214,8 @@ REGRESSIONS = {
         lambda s: _statement(s, "Reads")["Action"].append("ssm:*"))),
     "any parameter readable": (_assert_mutations_are_conditioned, _experiment(
         lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParameter"))),
+    "any parameter's tags readable": (_assert_mutations_are_conditioned, _experiment(
+        lambda s: _statement(s, "Reads")["Action"].append("ssm:ListTagsForResource"))),
     "parameters readable by path": (_assert_mutations_are_conditioned, _experiment(
         lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParametersByPath"))),
     "estate state readable": (_assert_mutations_are_conditioned, _experiment(
