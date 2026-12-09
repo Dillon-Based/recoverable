@@ -1,0 +1,56 @@
+"""Story 5.5: the committed ledger holds the first live Experiments. Operator only.
+
+Run after the four live runs (README, "First live Experiments"). It reads `evidence/ledger`, not AWS.
+A refused run writes no record, so the operator checks that one by its log line.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from recoverable.adapters.ledger_store import load_records
+from recoverable.core.model.record import ExperimentRecord
+
+LEDGER = Path(__file__).resolve().parent.parent / "evidence" / "ledger"
+
+
+def _experiments(target: str) -> list[ExperimentRecord]:
+    records = [r for r in load_records(LEDGER) if isinstance(r, ExperimentRecord) and r.body.target_component == target]
+    return sorted(records, key=lambda r: r.body.started_at)
+
+
+def _result(record: ExperimentRecord, business_service: str):
+    return next(r for r in record.body.results if r.business_service == business_service)
+
+
+@pytest.mark.live
+@pytest.mark.p1
+def test_card_network_passes_make_a_payment_without_aborting() -> None:
+    record = _experiments("card-network")[-1]
+    result = _result(record, "make-a-payment")
+    assert (record.body.mechanism, record.body.aborted, result.passed) == ("stub-switch", False, True)
+
+
+@pytest.mark.live
+@pytest.mark.p1
+def test_forced_abort_is_recorded_and_the_normal_redis_run_follows_it() -> None:
+    redis = _experiments("redis")
+    aborted = [r for r in redis if r.body.aborted]
+    normal = [r for r in redis if not r.body.aborted]
+    assert aborted, "no aborted redis record: run `make experiment COMPONENT=redis VARIANT=redis-forced-abort`"
+    assert normal, "no normal redis record: run `make experiment COMPONENT=redis`"
+    assert all(r.aborted and not r.passed for r in aborted[-1].body.results)
+    assert normal[-1].body.started_at > aborted[-1].body.started_at, "run the forced abort first"
+
+
+@pytest.mark.live
+@pytest.mark.p1
+def test_normal_redis_fails_make_a_payment_with_a_measured_recovery() -> None:
+    record = next(r for r in reversed(_experiments("redis")) if not r.body.aborted)
+    result = _result(record, "make-a-payment")
+    timeline = record.body.probe_timelines["make-a-payment"]
+    assert (result.passed, result.aborted) == (False, False)
+    assert result.disruption_duration_s > result.impact_tolerance_s
+    assert timeline[-1].ok, "the timeline must end on a recovered probe"
