@@ -18,7 +18,7 @@ TEMPLATES = {
     str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
     for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
 }
-CATALOG = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8"))
 
 pytestmark = pytest.mark.p1
 

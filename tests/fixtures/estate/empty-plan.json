@@ -2362,7 +2362,7 @@
               "parameter": [
                 {
                   "key": "duration",
-                  "value": "PT4M"
+                  "value": "PT33S"
                 },
                 {
                   "key": "port",
@@ -2386,7 +2386,7 @@
               ]
             }
           ],
-          "description": "Blackhole payments-svc egress to redis (6379) for 4 minutes",
+          "description": "Blackhole payments-svc egress to redis (6379) for 33 seconds",
           "experiment_options": [],
           "experiment_report_configuration": [],
           "log_configuration": [],
@@ -5726,7 +5726,7 @@
     "data.tf": "36ae6ca7f60688b5463c59f81232a98509feba387cdeec74e36124579b9fcb72",
     "fis-ssm-sidecar.sh": "fa892944b45f1c5b95dcd8647d6489adf55c773306076cf3b47a0c7a7be149d2",
     "fis.tf": "7d850751b44c036b17f51c3b096ea6444563b4706389420ffcfc5a94d76f7ff1",
-    "fis_experiments.tf": "9a080709f002babd5b32310c4ece91b3f533978bb9f2165c4bdca4bc78137840",
+    "fis_experiments.tf": "2c02d8fd7dcd556560e941dba8d431502cf42db5787426608581de21a8f99049",
     "fis_spike.tf": "63627f31e20d2442df8cae92c4ffe3449427f84bd8747ce5cf8474a71b419fca",
     "main.tf": "e2d9bff2121a4d854dd520fa50ba6727b6eab499893fbd5dd27d3eab053a75f7",
     "payments.tf": "bf299fdf60755a623ede01cfbe58ba031ba127e6f5cc2de955cc57c06da340ce",

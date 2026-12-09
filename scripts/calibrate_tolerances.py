@@ -42,8 +42,9 @@ def redis_window_holds(tolerance_s: float, redis_fault_s: float) -> bool:
 
 
 def redis_fault_for(tolerance_s: float) -> float:
-    """A redis fault duration inside the window, rounded to a whole ten seconds."""
-    return round(FACTOR * tolerance_s / STEP_S) * STEP_S
+    """A redis fault just past the tolerance: the service recovers some seconds after the
+    fault ends, and that lag must still land before the abort deadline (2 x tolerance)."""
+    return math.ceil(1.1 * tolerance_s)
 
 
 def latest_recoveries(records: Iterable[tuple[str, str, bool, float]]) -> dict[str, float]:

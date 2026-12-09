@@ -59,4 +59,4 @@ def test_report_names_a_missing_component_and_suggests_otherwise() -> None:
     assert code == 0 and "150 s" in text and "keep it" in text
 
     code, text = report({**PASSING, "postgres": 200.0}, 240.0)
-    assert code == 0 and "300 s" in text and "set it to 450 s" in text
+    assert code == 0 and "300 s" in text and "set it to 330 s" in text
