@@ -8,12 +8,16 @@ from typing import NoReturn
 import yaml
 
 from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.control_map import load_control_map
+from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.otel_s3 import read_traces
-from recoverable.adapters.terraform import PEER_OUTPUT, read_plan
+from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, read_plan, read_state
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import business_services, validate_catalog
+from recoverable.core.evidence import build_discovery_record
 from recoverable.core.graph import (
     EntryPointNotFound,
+    IdleEntryPoint,
     NoPeerTable,
     NoSpansInWindow,
     build,
@@ -24,6 +28,7 @@ from recoverable.core.model.graph import Graph, Observed
 
 GRAPH = Path("state/graph.json")
 OBSERVED = Path("state/observed.json")
+LEDGER = Path("evidence/ledger")
 
 
 def _fail(source: object, problem: object) -> NoReturn:
@@ -52,28 +57,45 @@ def discover(
     traces: str | None,
     observed_file: Path | None,
     window_minutes: int,
+    state: Path | None = None,
+    controls: Path = Path("controls"),
 ) -> None:
     """Write the graph of the plan, with Observed edges from `traces` or `observed_file` if given.
 
+    With `state` the graph is of the deployed estate, and the run appends one Discovery Record.
     Only `traces` also writes `observed.json`. Nothing is written unless every input is usable.
     """
     # The run's start time (AD-5), taken before any input is read.
     as_of = as_of or datetime.now(UTC).replace(microsecond=0)
     services = business_services(valid_catalog(catalog))
     try:
-        snapshot = read_plan(plan)
-    except (OSError, ValueError) as exc:
+        snapshot = read_plan(plan) if state is None else read_state(state, plan)
+    except TerraformStateError as exc:
+        _fail(state, exc)
+    except OSError as exc:
+        _fail(exc.filename or plan, exc)
+    except ValueError as exc:
         _fail(plan, exc)
+    source = state or plan  # where the Components and the peer table came from
 
     observed = None
     if traces is not None:
         window = timedelta(minutes=window_minutes)
         try:
-            observed = observe(read_traces(traces, as_of - window), snapshot, as_of, window)
+            observed = observe(
+                read_traces(traces, as_of - window), snapshot, as_of, window,
+                entry_points={service.entry_point for service in services},
+            )
         except NoPeerTable:
-            _fail(plan, f"output {PEER_OUTPUT} is absent or unknown, and --traces needs it")
+            _fail(source, f"output {PEER_OUTPUT} is absent or unknown, and --traces needs it")
         except NoSpansInWindow:
             _fail(traces, f"no calls (CLIENT spans) start in the {window_minutes} minutes before {as_of:%Y-%m-%dT%H:%M:%SZ}")
+        except IdleEntryPoint as exc:
+            _fail(
+                traces,
+                f"no calls from entry point {exc} start in the {window_minutes} minutes before "
+                f"{as_of:%Y-%m-%dT%H:%M:%SZ}; probe the estate first",
+            )
         except (OSError, ValueError) as exc:
             _fail(traces, exc)
     elif observed_file is not None:
@@ -83,15 +105,35 @@ def discover(
             _fail(observed_file, exc)
 
     try:
-        graph = build(snapshot, "plan", as_of, services, observed)
+        graph = build(snapshot, "plan" if state is None else "state", as_of, services, observed)
     except EntryPointNotFound as exc:
         _fail(catalog, exc)
     except ValueError as exc:
-        _fail(plan, exc)
+        _fail(source, exc)
+
+    graph_json = _canonical(graph)
+    record = None
+    if state is not None:
+        try:
+            record = build_discovery_record(
+                graph_json,
+                record_id=mint_ulid(),
+                run_id=mint_ulid(),
+                as_of=graph.as_of,
+                control_map=load_control_map(controls),
+            )
+        except (OSError, ValueError) as exc:
+            _fail(controls, exc)
 
     if traces is not None:
-        _write(OBSERVED, observed)
-    _write(GRAPH, graph)
+        _write(OBSERVED, _canonical(observed))
+    _write(GRAPH, graph_json)
+    if record is not None:
+        try:
+            written = write_record(LEDGER, record)
+        except OSError as exc:
+            _fail(LEDGER, exc)
+        print(f"{written}: Discovery Record, Controls: {', '.join(record.controls)}")
     hidden = [f"{edge.source} -> {edge.target}" for edge in graph.edges if edge.hidden_coupling]
     unmapped = [f"{peer.source} -> {peer.peer}" for peer in graph.unmapped_peers]
     print(
@@ -103,9 +145,13 @@ def discover(
     )
 
 
-def _write(path: Path, document: Graph | Observed) -> None:
+def _canonical(document: Graph | Observed) -> bytes:
+    return canonical_json_bytes(document.model_dump(mode="json", by_alias=True))
+
+
+def _write(path: Path, content: bytes) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(canonical_json_bytes(document.model_dump(mode="json", by_alias=True)))
+        path.write_bytes(content)
     except OSError as exc:
         _fail(path, exc)

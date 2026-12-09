@@ -194,17 +194,39 @@ Without a trace flag the graph holds only Declared Dependencies. Add one of:
 - `--traces DIR` or `--traces s3://BUCKET/PREFIX`: read OTLP JSON trace exports (`*.json` under a directory; from a bucket, every object under the prefix modified since the window started, which needs AWS credentials). Also writes `state/observed.json`.
 - `--observed state/observed.json`: reuse saved observations, with no traces or estate. The file is not rewritten.
 
-Only calls whose CLIENT span starts in the 15 minutes before `--as-of` count (`--trace-window MINUTES`); the child SERVER span may start outside that window. If there are no such calls, nothing is written, so an earlier `observed.json` survives. `--traces` also needs a plan whose `data_peer_components` output is known, so a plan made from an empty state will not do.
+Only calls whose CLIENT span starts in the 15 minutes before `--as-of` count (`--trace-window MINUTES`); the child SERVER span may start outside that window. If there are no such calls, or a Business Service's entry point made none of them, nothing is written, so an earlier `observed.json` survives. A deployed estate is never silent (`payments-svc` polls `card-network`), but `api` only calls others when it serves a request. `--traces` also needs a plan whose `data_peer_components` output is known, so a plan made from an empty state will not do.
 
 A span's caller is its `service.name`. A CLIENT span calls the service of its child SERVER span, or else the Component that `data_peer_components` gives for its `server.address` (or `net.peer.name`). An edge is `declared`, `observed` or `both`; an `observed` one is a hidden coupling. A call with an end that is not a Component is listed in `unmapped_peers`, including a service call that never reached its callee. `observed.json` ([schema](schemas/observed.schema.json)) holds Component ids; its edges to a Component the plan no longer has are dropped.
 
-The sample estate does not export traces yet. To try it on the fixtures (do not commit the `state/` files this writes):
+To try it on the fixtures, with no estate (do not commit the `state/` files this writes):
 
 ```sh
 uv run recoverable discover --plan tests/fixtures/discovery/plan.json \
   --traces tests/fixtures/discovery/traces --as-of 2026-12-08T00:00:00Z
 ```
 
+### Live Discovery
+
+On a deployed estate, `make discover` runs one Discovery against it. Probe it first, so the traces hold every call:
+
+```sh
+cd PATH_TO_CHECKOUT_THAT_DEPLOYED   # Declared Dependencies come from this code
+aws login
+eval "$(aws configure export-credentials --format env)"
+aws sts get-caller-identity
+export RECOVERABLE_STATE_BUCKET=YOUR_BOOTSTRAP_BUCKET
+make demo-up                        # once per session
+API=$(terraform -chdir=infra/estate output -raw api_url)
+uv run recoverable probe --catalog "$API" --duration 60
+make discover                       # a few seconds after the Probes, within 15 minutes
+```
+
+The target reads the deployed state and a plan into a temporary directory that is removed on exit (both hold the database password), and the last 15 minutes of traces from the estate's bucket. It runs `recoverable discover --state` and `recoverable ledger-guard --base origin/main`, so the branch must contain `origin/main`. It writes:
+
+- `state/graph.json` with `basis: state` (Components and peer addresses from state, Declared Dependencies from the plan) and `state/observed.json`;
+- one new Discovery Record under `evidence/ledger`, stamped with the Controls in `controls/`. Only a `--state` run writes one.
+
+It never commits or pushes. Inspect the files, then commit them: a committed ledger file can never be changed or removed. Each run adds another record.
 
 ### Account balances and synthetic payments
 

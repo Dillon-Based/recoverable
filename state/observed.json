@@ -1,0 +1,35 @@
+{
+  "as_of": "2026-12-09T03:42:33Z",
+  "edges": [
+    {
+      "from": "api",
+      "to": "ledger-svc"
+    },
+    {
+      "from": "api",
+      "to": "payments-svc"
+    },
+    {
+      "from": "ledger-svc",
+      "to": "postgres"
+    },
+    {
+      "from": "payments-svc",
+      "to": "card-network"
+    },
+    {
+      "from": "payments-svc",
+      "to": "ledger-svc"
+    },
+    {
+      "from": "payments-svc",
+      "to": "postgres"
+    },
+    {
+      "from": "payments-svc",
+      "to": "redis"
+    }
+  ],
+  "schema_version": 1,
+  "unmapped_peers": []
+}

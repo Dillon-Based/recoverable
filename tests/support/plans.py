@@ -53,3 +53,12 @@ def two_service_plan() -> dict[str, Any]:
         ],
         [configured("aws_ecs_task_definition.api", "aws_service_discovery_service.ledger_svc.name")],
     )
+
+
+def state_of(document: dict[str, Any]) -> dict[str, Any]:
+    """`terraform show -json` of the state a plan would leave, from its planned values."""
+    planned = document["planned_values"]
+    return {
+        "format_version": "1.0",
+        "values": {"outputs": planned.get("outputs", {}), "root_module": planned["root_module"]},
+    }

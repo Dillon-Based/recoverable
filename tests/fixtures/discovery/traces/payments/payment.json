@@ -71,7 +71,7 @@
             {
               "attributes": [
                 {
-                  "key": "net.peer.name",
+                  "key": "server.address",
                   "value": {
                     "stringValue": "redis.fixture.use1.cache.amazonaws.com"
                   }

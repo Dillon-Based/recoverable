@@ -98,6 +98,14 @@
               "aws_ecr_repository.payments_svc"
             ]
           }
+        },
+        "trace_bucket_name": {
+          "expression": {
+            "references": [
+              "aws_s3_bucket.traces.id",
+              "aws_s3_bucket.traces"
+            ]
+          }
         }
       },
       "resources": [
@@ -711,6 +719,9 @@
                 "local.service_port",
                 "aws_cloudwatch_log_group.api.name",
                 "aws_cloudwatch_log_group.api",
+                "local.collector",
+                "aws_cloudwatch_log_group.api.name",
+                "aws_cloudwatch_log_group.api",
                 "local.fis_sidecar",
                 "aws_cloudwatch_log_group.api.name",
                 "aws_cloudwatch_log_group.api"
@@ -771,6 +782,9 @@
                 "aws_ecr_repository.card_network.repository_url",
                 "aws_ecr_repository.card_network",
                 "local.service_port",
+                "aws_cloudwatch_log_group.card_network.name",
+                "aws_cloudwatch_log_group.card_network",
+                "local.collector",
                 "aws_cloudwatch_log_group.card_network.name",
                 "aws_cloudwatch_log_group.card_network",
                 "local.fis_sidecar",
@@ -836,6 +850,9 @@
                 "local.service_port",
                 "aws_ssm_parameter.database_url.arn",
                 "aws_ssm_parameter.database_url",
+                "aws_cloudwatch_log_group.ledger_svc.name",
+                "aws_cloudwatch_log_group.ledger_svc",
+                "local.collector",
                 "aws_cloudwatch_log_group.ledger_svc.name",
                 "aws_cloudwatch_log_group.ledger_svc",
                 "local.fis_sidecar",
@@ -914,6 +931,9 @@
                 "aws_elasticache_cluster.redis",
                 "aws_elasticache_cluster.redis.port",
                 "aws_elasticache_cluster.redis",
+                "aws_cloudwatch_log_group.payments_svc.name",
+                "aws_cloudwatch_log_group.payments_svc",
+                "local.collector",
                 "aws_cloudwatch_log_group.payments_svc.name",
                 "aws_cloudwatch_log_group.payments_svc",
                 "local.fis_sidecar",
@@ -1183,6 +1203,25 @@
           },
           "mode": "managed",
           "name": "fis_sidecar",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_iam_policy"
+        },
+        {
+          "address": "aws_iam_policy.trace_export",
+          "expressions": {
+            "name_prefix": {
+              "constant_value": "recoverable-trace-export-"
+            },
+            "policy": {
+              "references": [
+                "data.aws_iam_policy_document.trace_export.json",
+                "data.aws_iam_policy_document.trace_export"
+              ]
+            }
+          },
+          "mode": "managed",
+          "name": "trace_export",
           "provider_config_key": "aws",
           "schema_version": 0,
           "type": "aws_iam_policy"
@@ -1602,6 +1641,39 @@
           "type": "aws_iam_role_policy_attachment"
         },
         {
+          "address": "aws_iam_role_policy_attachment.trace_export",
+          "expressions": {
+            "policy_arn": {
+              "references": [
+                "aws_iam_policy.trace_export.arn",
+                "aws_iam_policy.trace_export"
+              ]
+            },
+            "role": {
+              "references": [
+                "each.value"
+              ]
+            }
+          },
+          "for_each_expression": {
+            "references": [
+              "aws_iam_role.api_task.name",
+              "aws_iam_role.api_task",
+              "aws_iam_role.payments_svc_task.name",
+              "aws_iam_role.payments_svc_task",
+              "aws_iam_role.ledger_svc_task.name",
+              "aws_iam_role.ledger_svc_task",
+              "aws_iam_role.card_network_task.name",
+              "aws_iam_role.card_network_task"
+            ]
+          },
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_iam_role_policy_attachment"
+        },
+        {
           "address": "aws_internet_gateway.demo",
           "expressions": {
             "vpc_id": {
@@ -1767,6 +1839,50 @@
           "type": "aws_route_table_association"
         },
         {
+          "address": "aws_s3_bucket.traces",
+          "expressions": {
+            "bucket_prefix": {
+              "constant_value": "recoverable-traces-"
+            },
+            "force_destroy": {
+              "constant_value": true
+            }
+          },
+          "mode": "managed",
+          "name": "traces",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_s3_bucket"
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.traces",
+          "expressions": {
+            "block_public_acls": {
+              "constant_value": true
+            },
+            "block_public_policy": {
+              "constant_value": true
+            },
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.traces.id",
+                "aws_s3_bucket.traces"
+              ]
+            },
+            "ignore_public_acls": {
+              "constant_value": true
+            },
+            "restrict_public_buckets": {
+              "constant_value": true
+            }
+          },
+          "mode": "managed",
+          "name": "traces",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_s3_bucket_public_access_block"
+        },
+        {
           "address": "aws_security_group.alb",
           "expressions": {
             "egress": {
@@ -1889,9 +2005,9 @@
             "ingress": {
               "references": [
                 "local.service_port",
-                "local.service_port",
                 "aws_security_group.payments_svc.id",
-                "aws_security_group.payments_svc"
+                "aws_security_group.payments_svc",
+                "local.service_port"
               ]
             },
             "name_prefix": {
@@ -1938,11 +2054,11 @@
             },
             "ingress": {
               "references": [
+                "local.service_port",
                 "aws_security_group.payments_svc.id",
                 "aws_security_group.payments_svc",
                 "aws_security_group.api.id",
                 "aws_security_group.api",
-                "local.service_port",
                 "local.service_port"
               ]
             },
@@ -2538,6 +2654,31 @@
           "provider_config_key": "aws",
           "schema_version": 0,
           "type": "aws_iam_policy_document"
+        },
+        {
+          "address": "data.aws_iam_policy_document.trace_export",
+          "expressions": {
+            "statement": [
+              {
+                "actions": {
+                  "constant_value": [
+                    "s3:PutObject"
+                  ]
+                },
+                "resources": {
+                  "references": [
+                    "aws_s3_bucket.traces.arn",
+                    "aws_s3_bucket.traces"
+                  ]
+                }
+              }
+            ]
+          },
+          "mode": "data",
+          "name": "trace_export",
+          "provider_config_key": "aws",
+          "schema_version": 0,
+          "type": "aws_iam_policy_document"
         }
       ]
     }
@@ -2631,6 +2772,15 @@
       "after_unknown": true,
       "before": null,
       "before_sensitive": false
+    },
+    "trace_bucket_name": {
+      "actions": [
+        "create"
+      ],
+      "after_sensitive": false,
+      "after_unknown": true,
+      "before": null,
+      "before_sensitive": false
     }
   },
   "planned_values": {
@@ -2657,6 +2807,9 @@
         "sensitive": false
       },
       "payments_svc_repository_url": {
+        "sensitive": false
+      },
+      "trace_bucket_name": {
         "sensitive": false
       }
     },
@@ -3711,6 +3864,27 @@
           }
         },
         {
+          "address": "aws_iam_policy.trace_export",
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {
+            "tags_all": {}
+          },
+          "type": "aws_iam_policy",
+          "values": {
+            "description": null,
+            "name_prefix": "recoverable-trace-export-",
+            "path": "/",
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            }
+          }
+        },
+        {
           "address": "aws_iam_role.api_task",
           "mode": "managed",
           "name": "api_task",
@@ -4062,6 +4236,46 @@
           "type": "aws_iam_role_policy_attachment"
         },
         {
+          "address": "aws_iam_role_policy_attachment.trace_export[\"api\"]",
+          "index": "api",
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_iam_role_policy_attachment"
+        },
+        {
+          "address": "aws_iam_role_policy_attachment.trace_export[\"card_network\"]",
+          "index": "card_network",
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_iam_role_policy_attachment"
+        },
+        {
+          "address": "aws_iam_role_policy_attachment.trace_export[\"ledger_svc\"]",
+          "index": "ledger_svc",
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_iam_role_policy_attachment"
+        },
+        {
+          "address": "aws_iam_role_policy_attachment.trace_export[\"payments_svc\"]",
+          "index": "payments_svc",
+          "mode": "managed",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_iam_role_policy_attachment"
+        },
+        {
           "address": "aws_internet_gateway.demo",
           "mode": "managed",
           "name": "demo",
@@ -4283,6 +4497,51 @@
           "values": {
             "gateway_id": null,
             "timeouts": null
+          }
+        },
+        {
+          "address": "aws_s3_bucket.traces",
+          "mode": "managed",
+          "name": "traces",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {
+            "cors_rule": [],
+            "grant": [],
+            "lifecycle_rule": [],
+            "logging": [],
+            "object_lock_configuration": [],
+            "replication_configuration": [],
+            "server_side_encryption_configuration": [],
+            "tags_all": {},
+            "versioning": [],
+            "website": []
+          },
+          "type": "aws_s3_bucket",
+          "values": {
+            "bucket_prefix": "recoverable-traces-",
+            "force_destroy": true,
+            "tags": null,
+            "tags_all": {
+              "recoverable:component": "_platform",
+              "recoverable:demo": "true"
+            },
+            "timeouts": null
+          }
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.traces",
+          "mode": "managed",
+          "name": "traces",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {},
+          "type": "aws_s3_bucket_public_access_block",
+          "values": {
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": true
           }
         },
         {
@@ -5233,6 +5492,54 @@
           }
         },
         {
+          "address": "data.aws_iam_policy_document.trace_export",
+          "mode": "data",
+          "name": "trace_export",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "sensitive_values": {
+            "statement": [
+              {
+                "actions": [
+                  false
+                ],
+                "condition": [],
+                "not_principals": [],
+                "principals": [],
+                "resources": [
+                  false
+                ]
+              }
+            ]
+          },
+          "type": "aws_iam_policy_document",
+          "values": {
+            "override_json": null,
+            "override_policy_documents": null,
+            "policy_id": null,
+            "source_json": null,
+            "source_policy_documents": null,
+            "statement": [
+              {
+                "actions": [
+                  "s3:PutObject"
+                ],
+                "condition": [],
+                "effect": null,
+                "not_actions": null,
+                "not_principals": [],
+                "not_resources": null,
+                "principals": [],
+                "resources": [
+                  null
+                ],
+                "sid": null
+              }
+            ],
+            "version": null
+          }
+        },
+        {
           "address": "random_password.postgres",
           "mode": "managed",
           "name": "postgres",
@@ -5264,99 +5571,39 @@
   "relevant_attributes": [
     {
       "attribute": [
+        "names"
+      ],
+      "resource": "data.aws_availability_zones.available"
+    },
+    {
+      "attribute": [
         "address"
       ],
       "resource": "aws_db_instance.postgres"
     },
     {
       "attribute": [
-        "json"
+        "port"
       ],
-      "resource": "data.aws_iam_policy_document.ledger_svc_secrets"
+      "resource": "aws_elasticache_cluster.redis"
     },
     {
       "attribute": [
         "id"
       ],
-      "resource": "aws_iam_role.ledger_svc_execution"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_db_subnet_group.postgres"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.fis_experiment"
-    },
-    {
-      "attribute": [
-        "dns_name"
-      ],
-      "resource": "aws_lb.demo"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.api_task"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_cloudwatch_log_group.payments_svc"
+      "resource": "aws_security_group.redis"
     },
     {
       "attribute": [
         "arn"
       ],
-      "resource": "aws_iam_role.payments_svc_task"
+      "resource": "aws_s3_bucket.traces"
     },
     {
       "attribute": [
-        "arn"
+        "repository_url"
       ],
-      "resource": "aws_ecs_task_definition.api"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ecs_task_definition.ledger_svc"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ecs_task_definition.payments_svc"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.alb"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.card_network_task"
-    },
-    {
-      "attribute": [
-        "cidr_block"
-      ],
-      "resource": "aws_vpc.demo"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.card_network"
+      "resource": "aws_ecr_repository.api"
     },
     {
       "attribute": [
@@ -5368,141 +5615,17 @@
       "attribute": [
         "id"
       ],
-      "resource": "aws_fis_experiment_template.redis_blackhole_spike"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_service_discovery_service.card_network"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.api_task"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.api"
-    },
-    {
-      "attribute": [
-        "port"
-      ],
-      "resource": "aws_elasticache_cluster.redis"
+      "resource": "aws_security_group.alb"
     },
     {
       "attribute": [
         "name"
       ],
-      "resource": "aws_elasticache_subnet_group.redis"
-    },
-    {
-      "attribute": [],
-      "resource": "aws_subnet.public"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_policy.fis_sidecar"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.ledger_svc_execution"
-    },
-    {
-      "attribute": [
-        "username"
-      ],
-      "resource": "aws_db_instance.postgres"
+      "resource": "aws_service_discovery_service.ledger_svc"
     },
     {
       "attribute": [
         "id"
-      ],
-      "resource": "aws_security_group.payments_svc"
-    },
-    {
-      "attribute": [
-        "names"
-      ],
-      "resource": "data.aws_availability_zones.available"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.ledger_svc_execution"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.ledger_svc_task"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.card_network_task"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.payments_svc_task"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_internet_gateway.demo"
-    },
-    {
-      "attribute": [
-        "json"
-      ],
-      "resource": "data.aws_iam_policy_document.task_assume"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.ledger_svc"
-    },
-    {
-      "attribute": [],
-      "resource": "aws_subnet.private"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.card_network_task"
-    },
-    {
-      "attribute": [
-        "cache_nodes",
-        0,
-        "address"
-      ],
-      "resource": "aws_elasticache_cluster.redis"
-    },
-    {
-      "attribute": [
-        "result"
-      ],
-      "resource": "random_password.postgres"
-    },
-    {
-      "attribute": [
-        "arn"
       ],
       "resource": "aws_iam_role.fis_managed_instance"
     },
@@ -5510,37 +5633,7 @@
       "attribute": [
         "id"
       ],
-      "resource": "aws_vpc.demo"
-    },
-    {
-      "attribute": [
-        "json"
-      ],
-      "resource": "data.aws_iam_policy_document.payments_svc_dsn"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.execution"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.payments_svc_task"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_service_discovery_private_dns_namespace.demo"
-    },
-    {
-      "attribute": [
-        "json"
-      ],
-      "resource": "data.aws_iam_policy_document.card_network_switch"
+      "resource": "aws_security_group.api"
     },
     {
       "attribute": [
@@ -5555,64 +5648,16 @@
       "resource": "aws_ecs_cluster.demo"
     },
     {
-      "attribute": [
-        "account_id"
-      ],
-      "resource": "data.aws_caller_identity.current"
+      "attribute": [],
+      "resource": "aws_subnet.private"
     },
     {
       "attribute": [
-        "port"
+        "cache_nodes",
+        0,
+        "address"
       ],
-      "resource": "aws_db_instance.postgres"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_iam_role.fis_managed_instance"
-    },
-    {
-      "attribute": [
-        "db_name"
-      ],
-      "resource": "aws_db_instance.postgres"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.postgres"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_service_discovery_service.ledger_svc"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_service_discovery_service.card_network"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ssm_parameter.database_url"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ecs_task_definition.card_network"
-    },
-    {
-      "attribute": [
-        "arn"
-      ],
-      "resource": "aws_iam_role.fis_experiment"
+      "resource": "aws_elasticache_cluster.redis"
     },
     {
       "attribute": [
@@ -5622,51 +5667,15 @@
     },
     {
       "attribute": [
-        "arn"
-      ],
-      "resource": "aws_ssm_parameter.card_network_mode"
-    },
-    {
-      "attribute": [
         "id"
       ],
-      "resource": "aws_route_table.public"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_service_discovery_private_dns_namespace.demo"
-    },
-    {
-      "attribute": [
-        "repository_url"
-      ],
-      "resource": "aws_ecr_repository.api"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_iam_role.execution"
+      "resource": "aws_internet_gateway.demo"
     },
     {
       "attribute": [
         "arn"
       ],
-      "resource": "aws_lb.demo"
-    },
-    {
-      "attribute": [
-        "id"
-      ],
-      "resource": "aws_security_group.redis"
-    },
-    {
-      "attribute": [
-        "name"
-      ],
-      "resource": "aws_ecs_cluster.demo"
+      "resource": "aws_ssm_parameter.card_network_mode"
     },
     {
       "attribute": [
@@ -5678,13 +5687,179 @@
       "attribute": [
         "name"
       ],
-      "resource": "aws_cloudwatch_log_group.card_network"
+      "resource": "aws_db_subnet_group.postgres"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_policy.trace_export"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ecs_task_definition.ledger_svc"
+    },
+    {
+      "attribute": [],
+      "resource": "aws_subnet.public"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.fis_managed_instance"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_fis_experiment_template.redis_blackhole_spike"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ecs_task_definition.payments_svc"
+    },
+    {
+      "attribute": [
+        "account_id"
+      ],
+      "resource": "data.aws_caller_identity.current"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_route_table.public"
     },
     {
       "attribute": [
         "name"
       ],
-      "resource": "aws_iam_role.fis_managed_instance"
+      "resource": "aws_iam_role.payments_svc_task"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.api_task"
+    },
+    {
+      "attribute": [
+        "dns_name"
+      ],
+      "resource": "aws_lb.demo"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.ledger_svc"
+    },
+    {
+      "attribute": [
+        "cidr_block"
+      ],
+      "resource": "aws_vpc.demo"
+    },
+    {
+      "attribute": [
+        "port"
+      ],
+      "resource": "aws_db_instance.postgres"
+    },
+    {
+      "attribute": [
+        "username"
+      ],
+      "resource": "aws_db_instance.postgres"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.payments_svc_task"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ecs_task_definition.card_network"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.api_task"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.execution"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_elasticache_subnet_group.redis"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ecs_task_definition.api"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.trace_export"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_service_discovery_private_dns_namespace.demo"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_cloudwatch_log_group.payments_svc"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_s3_bucket.traces"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.fis_experiment"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.ledger_svc_secrets"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_lb.demo"
     },
     {
       "attribute": [
@@ -5700,9 +5875,21 @@
     },
     {
       "attribute": [
-        "repository_url"
+        "id"
       ],
-      "resource": "aws_ecr_repository.payments_svc"
+      "resource": "aws_iam_role.card_network_task"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_service_discovery_service.payments_svc"
     },
     {
       "attribute": [
@@ -5714,13 +5901,157 @@
       "attribute": [
         "name"
       ],
-      "resource": "aws_service_discovery_service.ledger_svc"
+      "resource": "aws_cloudwatch_log_group.card_network"
     },
     {
       "attribute": [
         "name"
       ],
-      "resource": "aws_service_discovery_service.payments_svc"
+      "resource": "aws_ecs_cluster.demo"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.fis_experiment"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_service_discovery_service.card_network"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.payments_svc"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_service_discovery_service.card_network"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.card_network_task"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_iam_role.payments_svc_task"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_vpc.demo"
+    },
+    {
+      "attribute": [
+        "db_name"
+      ],
+      "resource": "aws_db_instance.postgres"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.card_network"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_security_group.postgres"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.task_assume"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_ssm_parameter.database_url"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_policy.fis_sidecar"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.ledger_svc_execution"
+    },
+    {
+      "attribute": [
+        "repository_url"
+      ],
+      "resource": "aws_ecr_repository.payments_svc"
+    },
+    {
+      "attribute": [
+        "result"
+      ],
+      "resource": "random_password.postgres"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.payments_svc_dsn"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.card_network_task"
+    },
+    {
+      "attribute": [
+        "id"
+      ],
+      "resource": "aws_service_discovery_private_dns_namespace.demo"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.fis_managed_instance"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_service_discovery_service.ledger_svc"
+    },
+    {
+      "attribute": [
+        "json"
+      ],
+      "resource": "data.aws_iam_policy_document.card_network_switch"
+    },
+    {
+      "attribute": [
+        "arn"
+      ],
+      "resource": "aws_iam_role.ledger_svc_task"
+    },
+    {
+      "attribute": [
+        "name"
+      ],
+      "resource": "aws_iam_role.execution"
     }
   ],
   "resource_changes": [
@@ -5867,6 +6198,79 @@
       },
       "mode": "data",
       "name": "ledger_svc_secrets",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_policy_document"
+    },
+    {
+      "action_reason": "read_because_config_unknown",
+      "address": "data.aws_iam_policy_document.trace_export",
+      "change": {
+        "actions": [
+          "read"
+        ],
+        "after": {
+          "override_json": null,
+          "override_policy_documents": null,
+          "policy_id": null,
+          "source_json": null,
+          "source_policy_documents": null,
+          "statement": [
+            {
+              "actions": [
+                "s3:PutObject"
+              ],
+              "condition": [],
+              "effect": null,
+              "not_actions": null,
+              "not_principals": [],
+              "not_resources": null,
+              "principals": [],
+              "resources": [
+                null
+              ],
+              "sid": null
+            }
+          ],
+          "version": null
+        },
+        "after_sensitive": {
+          "statement": [
+            {
+              "actions": [
+                false
+              ],
+              "condition": [],
+              "not_principals": [],
+              "principals": [],
+              "resources": [
+                false
+              ]
+            }
+          ]
+        },
+        "after_unknown": {
+          "id": true,
+          "json": true,
+          "minified_json": true,
+          "statement": [
+            {
+              "actions": [
+                false
+              ],
+              "condition": [],
+              "not_principals": [],
+              "principals": [],
+              "resources": [
+                true
+              ]
+            }
+          ]
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "mode": "data",
+      "name": "trace_export",
       "provider_name": "registry.terraform.io/hashicorp/aws",
       "type": "aws_iam_policy_document"
     },
@@ -7474,6 +7878,42 @@
       "type": "aws_iam_policy"
     },
     {
+      "address": "aws_iam_policy.trace_export",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "description": null,
+          "name_prefix": "recoverable-trace-export-",
+          "path": "/",
+          "tags": null,
+          "tags_all": {
+            "recoverable:component": "_platform",
+            "recoverable:demo": "true"
+          }
+        },
+        "after_sensitive": {
+          "tags_all": {}
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name": true,
+          "policy": true,
+          "policy_id": true,
+          "tags_all": {}
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "mode": "managed",
+      "name": "trace_export",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_policy"
+    },
+    {
       "address": "aws_iam_role.api_task",
       "change": {
         "actions": [
@@ -8088,6 +8528,94 @@
       "type": "aws_iam_role_policy_attachment"
     },
     {
+      "address": "aws_iam_role_policy_attachment.trace_export[\"api\"]",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {},
+        "after_sensitive": {},
+        "after_unknown": {
+          "id": true,
+          "policy_arn": true,
+          "role": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "index": "api",
+      "mode": "managed",
+      "name": "trace_export",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "address": "aws_iam_role_policy_attachment.trace_export[\"card_network\"]",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {},
+        "after_sensitive": {},
+        "after_unknown": {
+          "id": true,
+          "policy_arn": true,
+          "role": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "index": "card_network",
+      "mode": "managed",
+      "name": "trace_export",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "address": "aws_iam_role_policy_attachment.trace_export[\"ledger_svc\"]",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {},
+        "after_sensitive": {},
+        "after_unknown": {
+          "id": true,
+          "policy_arn": true,
+          "role": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "index": "ledger_svc",
+      "mode": "managed",
+      "name": "trace_export",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
+      "address": "aws_iam_role_policy_attachment.trace_export[\"payments_svc\"]",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {},
+        "after_sensitive": {},
+        "after_unknown": {
+          "id": true,
+          "policy_arn": true,
+          "role": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "index": "payments_svc",
+      "mode": "managed",
+      "name": "trace_export",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_iam_role_policy_attachment"
+    },
+    {
       "address": "aws_internet_gateway.demo",
       "change": {
         "actions": [
@@ -8468,6 +8996,93 @@
       "name": "public",
       "provider_name": "registry.terraform.io/hashicorp/aws",
       "type": "aws_route_table_association"
+    },
+    {
+      "address": "aws_s3_bucket.traces",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "bucket_prefix": "recoverable-traces-",
+          "force_destroy": true,
+          "tags": null,
+          "tags_all": {
+            "recoverable:component": "_platform",
+            "recoverable:demo": "true"
+          },
+          "timeouts": null
+        },
+        "after_sensitive": {
+          "cors_rule": [],
+          "grant": [],
+          "lifecycle_rule": [],
+          "logging": [],
+          "object_lock_configuration": [],
+          "replication_configuration": [],
+          "server_side_encryption_configuration": [],
+          "tags_all": {},
+          "versioning": [],
+          "website": []
+        },
+        "after_unknown": {
+          "acceleration_status": true,
+          "acl": true,
+          "arn": true,
+          "bucket": true,
+          "bucket_domain_name": true,
+          "bucket_regional_domain_name": true,
+          "cors_rule": true,
+          "grant": true,
+          "hosted_zone_id": true,
+          "id": true,
+          "lifecycle_rule": true,
+          "logging": true,
+          "object_lock_configuration": true,
+          "object_lock_enabled": true,
+          "policy": true,
+          "region": true,
+          "replication_configuration": true,
+          "request_payer": true,
+          "server_side_encryption_configuration": true,
+          "tags_all": {},
+          "versioning": true,
+          "website": true,
+          "website_domain": true,
+          "website_endpoint": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "mode": "managed",
+      "name": "traces",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_s3_bucket"
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.traces",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        },
+        "after_sensitive": {},
+        "after_unknown": {
+          "bucket": true,
+          "id": true
+        },
+        "before": null,
+        "before_sensitive": false
+      },
+      "mode": "managed",
+      "name": "traces",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "type": "aws_s3_bucket_public_access_block"
     },
     {
       "address": "aws_security_group.alb",
@@ -9788,5 +10403,5 @@
     }
   ],
   "terraform_version": "1.17.2",
-  "timestamp": "2026-12-08T22:08:42Z"
+  "timestamp": "2026-12-09T03:30:55Z"
 }

@@ -15,14 +15,7 @@
         {
           "spans": [
             {
-              "attributes": [
-                {
-                  "key": "http.request.header.x-recoverable-synthetic",
-                  "value": {
-                    "stringValue": "true"
-                  }
-                }
-              ],
+              "attributes": [],
               "endTimeUnixNano": "1796687700001000000",
               "kind": 2,
               "name": "GET /balance",

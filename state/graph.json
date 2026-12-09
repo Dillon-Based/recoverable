@@ -1,0 +1,139 @@
+{
+  "as_of": "2026-12-09T03:42:33Z",
+  "basis": "state",
+  "components": [
+    {
+      "entry_point": true,
+      "id": "api",
+      "third_party": false
+    },
+    {
+      "entry_point": false,
+      "id": "card-network",
+      "third_party": true
+    },
+    {
+      "entry_point": false,
+      "id": "ledger-svc",
+      "third_party": false
+    },
+    {
+      "entry_point": false,
+      "id": "payments-svc",
+      "third_party": false
+    },
+    {
+      "entry_point": false,
+      "id": "postgres",
+      "third_party": false
+    },
+    {
+      "entry_point": false,
+      "id": "redis",
+      "third_party": false
+    }
+  ],
+  "dependencies": [
+    {
+      "business_service": "make-a-payment",
+      "component": "api",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "make-a-payment",
+      "component": "card-network",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "make-a-payment",
+      "component": "ledger-svc",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "make-a-payment",
+      "component": "payments-svc",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "make-a-payment",
+      "component": "postgres",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "make-a-payment",
+      "component": "redis",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "view-balance",
+      "component": "api",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "view-balance",
+      "component": "ledger-svc",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "business_service": "view-balance",
+      "component": "postgres",
+      "critical": true,
+      "noncritical_reason": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "api",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "ledger-svc"
+    },
+    {
+      "from": "api",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "payments-svc"
+    },
+    {
+      "from": "ledger-svc",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "postgres"
+    },
+    {
+      "from": "payments-svc",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "card-network"
+    },
+    {
+      "from": "payments-svc",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "ledger-svc"
+    },
+    {
+      "from": "payments-svc",
+      "hidden_coupling": true,
+      "kind": "observed",
+      "to": "postgres"
+    },
+    {
+      "from": "payments-svc",
+      "hidden_coupling": false,
+      "kind": "both",
+      "to": "redis"
+    }
+  ],
+  "schema_version": 1,
+  "unmanaged_resources": [],
+  "unmapped_peers": []
+}

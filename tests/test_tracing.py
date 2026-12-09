@@ -99,6 +99,24 @@ def test_terraform_trace_configuration():
     assert sum((REPO_ROOT / f'infra/estate/{name}').read_text().count('merge(local.collector,') for name in ('main.tf', 'payments.tf')) == 4
 
 
+def _missing_evidence(by_service, peers):
+    """The services, data store addresses and calls the exported spans do not show yet."""
+    missing = [s for s in ("api", "payments-svc", "ledger-svc", "card-network") if s not in by_service]
+    for service, component in (("payments-svc", "postgres"), ("payments-svc", "redis"), ("ledger-svc", "postgres")):
+        addresses = [a.get("value", {}).get("stringValue") for span in by_service.get(service, [])
+                     for a in span.get("attributes", []) if a["key"] == "server.address"]
+        if peers[component] not in addresses:
+            missing.append((service, component))
+    for source, destination in (("api", "payments-svc"), ("api", "ledger-svc"),
+                                ("payments-svc", "ledger-svc"), ("payments-svc", "card-network")):
+        clients = {(span.get("traceId"), span.get("spanId")) for span in by_service.get(source, [])
+                   if span.get("kind") in (3, "SPAN_KIND_CLIENT")}
+        if not any((span.get("traceId"), span.get("parentSpanId")) in clients
+                   for span in by_service.get(destination, []) if span.get("kind") in (2, "SPAN_KIND_SERVER")):
+            missing.append((source, destination))
+    return missing
+
+
 @pytest.mark.live
 @pytest.mark.p1
 @pytest.mark.timeout(120)
@@ -114,35 +132,25 @@ def test_live_exported_trace_edges():
     s3 = boto3.client("s3", region_name="us-east-1")
     start = time.time()
     url = _deployed_api_url()
-    while time.time() - start < 60:
+    seen, by_service = set(), {}
+    missing = _missing_evidence(by_service, peers)
+    # Each pass sends traffic and reads what has been exported, until every edge shows.
+    while missing and time.time() - start < 90:
         key = str(uuid.uuid4())
         body = {"from_account": "synthetic-trace-a", "to_account": "synthetic-trace-b", "amount_cents": 1}
         status, _ = call(url + "/payments", "POST", body, key, synthetic="true")
         assert status in (201, 202)
         assert call(url + "/balance?account=synthetic-trace-a")[0] == 200
-        time.sleep(2)
-    time.sleep(10)
-    resources = []
-    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="traces/"):
-        for item in page.get("Contents", []):
-            if item["LastModified"].timestamp() < start:
-                continue
-            assert _trace_key(item["Key"])
-            payload = json.loads(s3.get_object(Bucket=bucket, Key=item["Key"])["Body"].read())
-            resources.extend(payload.get("resourceSpans", []))
-    by_service = {}
-    for resource in resources:
-        attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
-        spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])]
-        by_service.setdefault(attrs.get("service.name"), []).extend(spans)
-    assert {"api", "payments-svc", "ledger-svc", "card-network"} <= by_service.keys()
-    for service, component in (("payments-svc", "postgres"), ("payments-svc", "redis"), ("ledger-svc", "postgres")):
-        addresses = [a.get("value", {}).get("stringValue") for span in by_service[service] for a in span.get("attributes", []) if a["key"] == "server.address"]
-        assert peers[component] in addresses
-
-    for source, destination in (("api", "payments-svc"), ("api", "ledger-svc"),
-                                ("payments-svc", "ledger-svc"), ("payments-svc", "card-network")):
-        clients = [span for span in by_service[source] if span.get("kind") in (3, "SPAN_KIND_CLIENT")]
-        servers = [span for span in by_service[destination] if span.get("kind") in (2, "SPAN_KIND_SERVER")]
-        assert any(server.get("traceId") == client.get("traceId") and server.get("parentSpanId") == client.get("spanId")
-                   for client in clients for server in servers), (source, destination)
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="traces/"):
+            for item in page.get("Contents", []):
+                if item["Key"] in seen or item["LastModified"].timestamp() < int(start):
+                    continue
+                seen.add(item["Key"])
+                assert _trace_key(item["Key"])
+                payload = json.loads(s3.get_object(Bucket=bucket, Key=item["Key"])["Body"].read())
+                for resource in payload.get("resourceSpans", []):
+                    attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
+                    spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])]
+                    by_service.setdefault(attrs.get("service.name"), []).extend(spans)
+        missing = _missing_evidence(by_service, peers)
+    assert missing == []
