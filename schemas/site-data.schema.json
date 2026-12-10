@@ -1,0 +1,179 @@
+{
+  "$defs": {
+    "BusinessServiceView": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/DependencyView"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "coverage",
+        "dependencies"
+      ],
+      "title": "BusinessServiceView",
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "description": "Passing Critical Dependencies out of all of them; `text` is the display form, such as `8/9`.",
+      "properties": {
+        "passing": {
+          "title": "Passing",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "passing",
+        "total",
+        "text"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "DependencyView": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "Untested",
+            "Passing",
+            "Failing",
+            "Stale"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "status",
+        "evidence"
+      ],
+      "title": "DependencyView",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "recorded_at"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "GraphStamp": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "state",
+            "plan"
+          ],
+          "title": "Basis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis",
+        "as_of"
+      ],
+      "title": "GraphStamp",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "business_services": {
+      "items": {
+        "$ref": "#/$defs/BusinessServiceView"
+      },
+      "title": "Business Services",
+      "type": "array"
+    },
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
+    "graph": {
+      "$ref": "#/$defs/GraphStamp"
+    },
+    "schema_version": {
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "as_of",
+    "graph",
+    "coverage",
+    "business_services"
+  ],
+  "title": "SiteData",
+  "type": "object"
+}

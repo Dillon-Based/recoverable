@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recoverable report</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding: 0 1rem; color: #1a1a1a; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; }
+[data-status="Passing"] { color: #146c2e; }
+[data-status="Failing"] { color: #b3261e; font-weight: bold; }
+[data-status="Stale"] { color: #8a5a00; }
+[data-status="Untested"] { color: #555; }
+footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<h1>Recoverable report</h1>
+<p>Coverage: <span data-coverage="overall">{{ site.coverage.text }}</span> Critical Dependencies Passing</p>
+{% for service in site.business_services %}
+<section data-service="{{ service.id }}">
+<h2>{{ service.name }} <small>Coverage <span data-coverage="{{ service.id }}">{{ service.coverage.text }}</span></small></h2>
+<table>
+<thead><tr><th>Component</th><th>Status</th><th>Latest record</th><th>Recorded at</th></tr></thead>
+<tbody>
+{% for dependency in service.dependencies %}
+<tr data-service="{{ service.id }}" data-component="{{ dependency.component }}"><td>{{ dependency.component }}</td><td data-status="{{ dependency.status }}">{{ dependency.status }}</td><td>{{ dependency.evidence.record_id if dependency.evidence else "none" }}</td><td>{{ dependency.evidence.recorded_at if dependency.evidence else "none" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</section>
+{% endfor %}
+<footer>Graph basis: {{ site.graph.basis }}; graph as of {{ site.graph.as_of }}; report as of {{ site.as_of }}.</footer>
+</body>
+</html>
