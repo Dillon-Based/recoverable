@@ -2,6 +2,8 @@
 
 A minimal, disposable payments estate and a continuous health probe.
 
+[Report](https://dillon-based.github.io/recoverable/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-report)).
+
 ## Prerequisites
 
 Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished.
@@ -324,6 +326,10 @@ Each Runbook shows its Coverage and, for every Critical Dependency, its Dependen
 Each Critical Dependency also carries that Component's recovery steps, from `templates/runbook/recovery/<component>.md.j2` (api, payments-svc, ledger-svc, postgres, redis, card-network), or `generic.md.j2` for any other Component. The steps describe only behavior the estate and sample app have; a missing `recovery/generic.md.j2` exits 1.
 
 It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
+
+## Report
+
+`uv run recoverable report` writes `site/data/site-data.json` (the validated export, [schema](schemas/site-data.schema.json)) and renders `site/index.html` from that file alone, with the template `templates/report/report.html.j2`. The page shows overall and per-Business-Service Coverage, each Critical Dependency's Dependency Status, each Business Service's Impact Tolerance against the measured Disruption Duration of its latest Result (`at least N s` where the Experiment aborted), the Concentration Risks, and the Third-Party Components in a section of their own; it computes nothing and loads nothing from another origin. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--ledger evidence/ledger` (missing means all Untested), `--templates templates/report`, `--out site`, `--as-of` now. The same inputs and `--as-of` give byte-identical files. Any bad input exits 1 with `path: reason` and writes nothing. `site/` is untracked (gitignored). A push to `main` publishes it to GitHub Pages with `--as-of` set to the HEAD commit time; `./scripts/build-pages.sh` builds the same page locally.
 
 ## Resilience Check
 
