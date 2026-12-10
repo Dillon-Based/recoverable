@@ -68,6 +68,16 @@ make demo-down
 
 `demo-up` prints the health URL after the ECS services reach steady state. It initializes the S3 backend, creates the three ECR repositories, builds an AMD64 image per service from `sample-app/Dockerfile` (`--build-arg SERVICE=api|payments-svc|ledger-svc`) and pushes it, applies the remaining resources, then force-redeploys all three services. The first run takes roughly 15-20 minutes, mostly the Multi-AZ RDS instance. Repeat it to deploy new images. `demo-down` destroys only the estate, including RDS (no final snapshot), ElastiCache, the SSM parameter and all ECR images; the bootstrap bucket and its state remain. Both commands require `RECOVERABLE_STATE_BUCKET` and AWS credentials. Do not run multiple operators against the same state concurrently.
 
+### One command for the whole loop
+
+```sh
+make demo
+```
+
+Operator only, with exported AWS credentials and `RECOVERABLE_STATE_BUCKET` (see `AGENTS.md`). `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `recoverable report`. It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html`, and prints what to commit.
+
+It stops at the first failing step and says which (`demo: step failed: experiment api`). It leaves the estate up, so run `make demo-down` when finished. It commits and pushes nothing and writes no git state: its only git use is the `git fetch origin main` and the read-only checks of the ledger guard in `make discover` and `make experiment`. After it, run `uv run recoverable ledger-guard --base origin/main`, then commit `evidence/ledger`, `runbooks` and `state` yourself.
+
 ### Teardown check
 
 `demo-down` ends with a read-only check of `us-east-1` (`scripts/teardown_check.py`), which also runs when `terraform destroy` fails. Run it on its own with `make teardown-check`; it needs AWS credentials only. It lists:
