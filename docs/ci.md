@@ -136,8 +136,31 @@ shares the `repo-writer` concurrency group with every other writer of generated
 files (AD-13) and never cancels a run in progress. A run that fails after writing
 a record still pushes the record, then fails the job. `tests/test_experiment_workflow.py`
 pins the trigger, the environment, the group and the guard-before-push order.
-Setup is in `ci-secrets-checklist.md`. The Pages rebuild AD-13 calls after a
-push is not wired: no Pages workflow exists yet.
+Setup is in `ci-secrets-checklist.md`. `pages.yml` (below) rebuilds the
+report after a push to `main`.
+
+## `pages.yml`: the published report
+
+Runs on every push to `main` and on manual dispatch. The `build` job checks out the
+commit, runs `./scripts/build-pages.sh` and uploads `site/`; the `deploy` job, in the
+`github-pages` environment, publishes it. The page is
+https://dillon-based.github.io/recoverable/.
+
+- **as_of is the HEAD commit time** (UTC, from `git show`), so one commit gives one page
+  (AD-5). Run `./scripts/build-pages.sh` locally to write the same `site/` the workflow
+  publishes; extra arguments go to `recoverable report`, for example `--out DIR`.
+- **Permissions:** `contents: read`, `pages: write` and `id-token: write` (the last is what
+  `deploy-pages` uses to prove the deployment). No AWS role, no secret, no
+  `configure-aws-credentials`. Actions are pinned to commit SHAs, and checkout runs with
+  `persist-credentials: false`.
+- **Concurrency:** group `pages`, never cancelling a deployment in progress.
+- **Repository setting (once, by the owner):** Settings > Pages > Build and deployment >
+  Source: **GitHub Actions**. Until it is set, the first run's `configure-pages` step
+  fails with a Pages-not-enabled error; set it and re-run the workflow.
+- `site/` is never committed (AD-10); the Pages artifact is the only copy.
+
+`tests/test_pages_workflow.py` pins the trigger, the permissions, the SHA pins, the absence
+of AWS access and that the build command is deterministic.
 
 ## Running it locally
 
