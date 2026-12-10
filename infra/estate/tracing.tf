@@ -30,6 +30,7 @@ resource "aws_iam_role_policy_attachment" "trace_export" {
     payments_svc = aws_iam_role.payments_svc_task.name
     ledger_svc   = aws_iam_role.ledger_svc_task.name
     card_network = aws_iam_role.card_network_task.name
+    config_svc   = aws_iam_role.config_svc_task.name
   }
   role       = each.value
   policy_arn = aws_iam_policy.trace_export.arn
