@@ -1,0 +1,13 @@
+{
+  "actions": [
+    "In the GitHub repository Dillon-Based/recoverable, open Settings > Pages and set Build and deployment > Source to GitHub Actions.",
+    "Push or merge this commit to main (or run the pages workflow by hand), then open https://dillon-based.github.io/recoverable/ and confirm the report renders."
+  ],
+  "followup_review_recommended": false,
+  "parked_at": "2026-12-09",
+  "ref": "7.3",
+  "run_id": "20261209-212325-dce1",
+  "source": "tickets",
+  "spec_file": "_bmad-output/initiative-recoverable/tickets/epic-demo-and-report/tickets/story-publish-the-report-to-github-pages-plan.md",
+  "story_key": "7.3"
+}
