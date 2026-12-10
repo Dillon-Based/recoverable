@@ -112,10 +112,11 @@ protected_modules = ["recoverable.core.model.record"]
 allowed_importers = ["recoverable.core.evidence"]
 
 [[tool.importlinter.contracts]]
-name = "only cli.discover reads Terraform and traces (AD-2, AD-8)"
+name = "only cli.discover and cli.check read Terraform and traces (AD-2, AD-8)"
 type = "protected"
 protected_modules = ["recoverable.adapters.terraform", "recoverable.adapters.otel_s3"]
-allowed_importers = ["recoverable.cli.discover"]
+# cli.check reads the base and head plans of a pull request (AD-2, AD-8); it never reads traces.
+allowed_importers = ["recoverable.cli.discover", "recoverable.cli.check"]
 
 [[tool.importlinter.contracts]]
 name = "only adapters.ledger_store writes records (AD-6)"

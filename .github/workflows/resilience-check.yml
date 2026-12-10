@@ -1,0 +1,112 @@
+# Resilience Check on every pull request (epic-resilience-check R2): plan the base and the
+# head, build both graphs, and keep one comment on the pull request up to date.
+#
+# Runs as recoverable-check (read-only, trusted for `pull_request` only; AD-12). The plans run
+# the pull request's own Terraform, which that role can read but not change. There is no
+# `pull_request_target` and no secret: the comment is posted with the run's `github.token`.
+# Fork pull requests are skipped, since a fork's code must not reach the role.
+#
+# Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
+# Findings never fail the run; only an internal error or a failed post does.
+# Actions are pinned to commit SHAs; the comment names the release.
+name: resilience-check
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: resilience-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: resilience check
+    # Dependabot's token is read-only and gets no OIDC token, so its pull requests are skipped too.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      TF_IN_AUTOMATION: "1"
+      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: head/uv.lock
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Cache the provider downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tf-plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('base/infra/estate/.terraform.lock.hcl', 'head/infra/estate/.terraform.lock.hcl') }}
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_CHECK_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Plan the base and the head side by side
+        run: |
+          set -euo pipefail
+          mkdir -p "$TF_PLUGIN_CACHE_DIR" "$RUNNER_TEMP/plans"
+          # An empty state and no refresh: the plan is what the code declares (-backend=false keeps it local).
+          plan() {
+            side=$1
+            export TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side"
+            terraform -chdir="$side/infra/estate" plan -lock=false -refresh=false -input=false -out="$RUNNER_TEMP/plans/$side.tfplan"
+            terraform -chdir="$side/infra/estate" show -json "$RUNNER_TEMP/plans/$side.tfplan" > "$RUNNER_TEMP/plans/$side.json"
+          }
+          # Initialise one side after the other, so the two never write the provider cache together.
+          for side in base head; do
+            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -backend=false -input=false
+          done
+          plan base & base_pid=$!
+          plan head & head_pid=$!
+          status=0
+          wait "$base_pid" || status=1
+          wait "$head_pid" || status=1
+          exit "$status"
+
+      - name: Resilience Check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          as_of=$(TZ=UTC git -C head show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)
+          cd head
+          uv sync --locked
+          uv run recoverable check \
+            --base-plan "$RUNNER_TEMP/plans/base.json" \
+            --head-plan "$RUNNER_TEMP/plans/head.json" \
+            --observed ../base/state/observed.json \
+            --ledger ../base/evidence/ledger \
+            --as-of "$as_of" \
+            --post-to "$REPOSITORY#$PULL_REQUEST"

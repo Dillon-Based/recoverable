@@ -22,7 +22,7 @@ Workflows that reach AWS use short-lived OIDC credentials only (AD-12,
 epic-sample-estate R4/R11). Their inputs are role ARNs stored as repository
 **variables**, not secrets, and the bootstrap layer creates the roles:
 
-- `recoverable-check`: read-only, trusted for `pull_request` (no workflow uses it yet)
+- `recoverable-check`: read-only, trusted for `pull_request`; used by `resilience-check.yml`
 - `recoverable-experiment`: trusted only for the `experiments` environment
 
 Set up once, for `aws-oidc.yml`:
@@ -39,3 +39,9 @@ Set up once more, for `experiment.yml` (it reuses the environment and the variab
 
 The ARN contains the account id. It is not a credential, but a variable is not
 masked, so it can show in this public repository's run logs.
+
+Set up once, for `resilience-check.yml` (it runs on every non-fork pull request, assumes `recoverable-check` and posts one comment with the run's own `github.token`; it uses no secret):
+
+- [ ] Apply bootstrap (see `README.md`)
+- [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_CHECK_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw check_role_arn`
+- [ ] Settings → Actions → General → Workflow permissions: the workflow asks for `pull-requests: write` itself, so the repository default can stay read-only

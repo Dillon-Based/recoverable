@@ -14,8 +14,9 @@ all of them, so cases can also be merged into one ledger.
 | `framework-without-records` | one Discovery Record | 2026-11-07T12:00:00Z | no record for DORA |
 | `one-failed-result` | one Experiment Record | 2026-12-06T12:00:00Z | `make-a-payment` Failed Result, `view-balance` passed |
 | `two-failed-results` | one Experiment Record | 2026-12-06T12:00:00Z | two Failed Results |
+| `full-coverage-one-failed` | six Experiment Records, one per Component of `tests/fixtures/discovery/graph.json` | 2026-12-06T12:00:00Z | a Result for each of its 9 Dependencies; `make-a-payment`/`card-network` Failed, the rest passed |
 
-Every Experiment targets `postgres`. Results carry an Impact Tolerance of
+Every Experiment targets `postgres`, except those of `full-coverage-one-failed`, which target their own Component. Results carry an Impact Tolerance of
 180.0 s and agree with their 1 s Probe timelines, which cover the same seconds
 for both Business Services.
 

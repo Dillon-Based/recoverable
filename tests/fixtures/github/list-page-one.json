@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<{api}/repos/octo/demo/issues/7/comments?per_page=100&page=2>; rel=\"next\", <{api}/repos/octo/demo/issues/7/comments?per_page=100&page=2>; rel=\"last\""
+  },
+  "body": [
+    {
+      "id": 11,
+      "user": {
+        "login": "reviewer"
+      },
+      "body": "Looks fine to me."
+    },
+    {
+      "id": 12,
+      "user": {
+        "login": "reviewer"
+      },
+      "body": "Quoting the bot: <!-- recoverable:resilience-check -->\nnot the check"
+    }
+  ]
+}

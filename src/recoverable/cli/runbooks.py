@@ -22,6 +22,22 @@ def _load_graph(path: Path) -> Graph:
         _fail(path, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}")
 
 
+def load_templates(templates: Path) -> dict[str, str]:
+    """Every `*.j2` under `templates` and `templates/recovery`, keyed by relative name; exit 1 if unusable."""
+    try:
+        sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(templates.glob("*.j2"))}
+        sources.update(
+            {f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8") for path in sorted((templates / RECOVERY_DIR).glob("*.j2"))}
+        )
+    except (OSError, UnicodeError) as exc:
+        _fail(templates, exc)
+    if "runbook.md.j2" not in sources:
+        _fail(templates, "no runbook.md.j2 template")
+    if GENERIC_RECOVERY not in sources:
+        _fail(templates, f"no {GENERIC_RECOVERY} template")
+    return sources
+
+
 def runbooks(
     graph: Path,
     catalog: Path,
@@ -45,17 +61,7 @@ def runbooks(
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
         _fail(ledger, exc)
-    try:
-        sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(templates.glob("*.j2"))}
-        sources.update(
-            {f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8") for path in sorted((templates / RECOVERY_DIR).glob("*.j2"))}
-        )
-    except (OSError, UnicodeError) as exc:
-        _fail(templates, exc)
-    if "runbook.md.j2" not in sources:
-        _fail(templates, "no runbook.md.j2 template")
-    if GENERIC_RECOVERY not in sources:
-        _fail(templates, f"no {GENERIC_RECOVERY} template")
+    sources = load_templates(templates)
     try:
         if base is not None:
             for text in diff(base, parsed, data, sources, as_of, records).values():

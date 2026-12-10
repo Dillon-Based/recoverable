@@ -91,7 +91,7 @@ def render(
             service={
                 "id": service_id,
                 "name": service["name"],
-                "impact_tolerance": service["impact_tolerance"],
+                "impact_tolerance": service.get("impact_tolerance"),
             },
             graph=graph_view,
             as_of=_utc(as_of),

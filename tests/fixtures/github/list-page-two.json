@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<{api}/repos/octo/demo/issues/7/comments?per_page=100&page=1>; rel=\"prev\", <{api}/repos/octo/demo/issues/7/comments?per_page=100&page=1>; rel=\"first\""
+  },
+  "body": [
+    {
+      "id": 4242,
+      "user": {
+        "login": "github-actions[bot]"
+      },
+      "body": "<!-- recoverable:resilience-check -->\nan older check"
+    }
+  ]
+}

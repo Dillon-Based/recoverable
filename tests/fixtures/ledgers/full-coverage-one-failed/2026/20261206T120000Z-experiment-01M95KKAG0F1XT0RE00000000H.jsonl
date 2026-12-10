@@ -1,0 +1,197 @@
+{
+  "body": {
+    "aborted": false,
+    "ended_at": "2026-12-06T11:56:13Z",
+    "fault_type": "task-stop",
+    "mechanism": "fis-stop-task",
+    "probe_timelines": {
+      "make-a-payment": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 2.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 3.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 4.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 5.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 6.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 7.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 8.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 9.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 10.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 11.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 12.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 13.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 14.0,
+          "ok": true,
+          "status": 200
+        }
+      ],
+      "view-balance": [
+        {
+          "offset_s": 0.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 1.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 2.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 3.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 4.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 5.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 6.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 7.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 8.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 9.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 10.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 11.0,
+          "ok": false,
+          "status": null
+        },
+        {
+          "offset_s": 12.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 13.0,
+          "ok": true,
+          "status": 200
+        },
+        {
+          "offset_s": 14.0,
+          "ok": true,
+          "status": 200
+        }
+      ]
+    },
+    "results": [
+      {
+        "aborted": false,
+        "business_service": "make-a-payment",
+        "component": "ledger-svc",
+        "disruption_duration_s": 12.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      },
+      {
+        "aborted": false,
+        "business_service": "view-balance",
+        "component": "ledger-svc",
+        "disruption_duration_s": 12.0,
+        "impact_tolerance_s": 180.0,
+        "passed": true
+      }
+    ],
+    "started_at": "2026-12-06T11:53:00Z",
+    "target_component": "ledger-svc"
+  },
+  "control_map_version": "92eb451a5f6a38ebd9db9524cc5a6976bd38b3f1",
+  "controls": [
+    "dora:Art.24",
+    "dora:Art.25",
+    "nist-csf-2.0:RC.RP",
+    "pra-fca:PRA-OR-5.1",
+    "pra-fca:SYSC-15A.5.3"
+  ],
+  "kind": "experiment",
+  "record_id": "01M95KKAG0F1XT0RE00000000H",
+  "recorded_at": "2026-12-06T12:00:00Z",
+  "run_id": "01M95KKAG0F1XT0RE00000001Q",
+  "schema_version": 1
+}

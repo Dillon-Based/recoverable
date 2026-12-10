@@ -14,7 +14,7 @@ pytestmark = pytest.mark.p1
 
 BUILDS = "only core.evidence builds records (AD-6)"
 WRITES = "only adapters.ledger_store writes records (AD-6)"
-READS = "only cli.discover reads Terraform and traces (AD-2, AD-8)"
+READS = "only cli.discover and cli.check read Terraform and traces (AD-2, AD-8)"
 
 
 def _lint(repo_root: Path, workspace: Path, planted: str | None) -> subprocess.CompletedProcess:

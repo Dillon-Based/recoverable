@@ -1,0 +1,71 @@
+"""Post the Resilience Check comment to a pull request through the GitHub REST API (stdlib HTTP only)."""
+
+import json
+import re
+from http.client import HTTPException
+from collections.abc import Callable
+from typing import Any
+from urllib.error import URLError
+from urllib.request import Request, urlopen as _urlopen
+
+from recoverable.core.check import MARKER
+
+_NEXT = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
+_TIMEOUT_S = 30
+
+
+class GithubError(Exception):
+    """The API refused, could not be reached or answered something unreadable."""
+
+
+def _call(urlopen: Callable[..., Any], method: str, url: str, token: str, payload: dict | None = None) -> tuple[Any, str]:
+    """The decoded JSON body and the `Link` header of one request."""
+    request = Request(
+        url,
+        data=None if payload is None else json.dumps(payload).encode("utf-8"),
+        method=method,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "recoverable",
+            **({} if payload is None else {"Content-Type": "application/json"}),
+        },
+    )
+    try:
+        with urlopen(request, timeout=_TIMEOUT_S) as response:
+            return json.loads(response.read().decode("utf-8")), response.headers.get("Link") or ""
+    except URLError as exc:  # HTTPError is a URLError
+        raise GithubError(f"{method} {url}: {getattr(exc, 'code', None) or exc.reason}") from None
+    except (OSError, UnicodeError, ValueError, HTTPException) as exc:
+        raise GithubError(f"{method} {url}: {exc}") from None
+
+
+def _marked(urlopen: Callable[..., Any], url: str, token: str, root: str) -> dict | None:
+    """The first comment whose body starts with the marker, over every page."""
+    while url:
+        page, link = _call(urlopen, "GET", url, token)
+        if not isinstance(page, list):
+            raise GithubError(f"GET {url}: expected a list of comments")
+        for comment in page:
+            if isinstance(comment, dict) and str(comment.get("body") or "").startswith(MARKER):
+                return comment
+        match = _NEXT.search(link)
+        url = match[1] if match else ""
+        if url and not url.startswith(root + "/"):
+            raise GithubError(f"GET {url}: next page is outside {root}")
+    return None
+
+
+def upsert_comment(
+    repo: str, number: int, body: str, token: str, api_url: str = "https://api.github.com",
+    urlopen: Callable[..., Any] = _urlopen,
+) -> None:
+    """Update the pull request's comment that starts with the marker, or create it; one comment only."""
+    root = api_url.rstrip("/")
+    issue = f"{root}/repos/{repo}/issues"
+    found = _marked(urlopen, f"{issue}/{number}/comments?per_page=100", token, root)
+    if found is None:
+        _call(urlopen, "POST", f"{issue}/{number}/comments", token, {"body": body})
+    else:
+        _call(urlopen, "PATCH", f"{issue}/comments/{found['id']}", token, {"body": body})

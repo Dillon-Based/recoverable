@@ -1,0 +1,72 @@
+"""Pure text of the Resilience Check comment (AD-1): graphs, catalog, templates, records and `as_of` in."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from recoverable.core.graph import concentration_risks
+from recoverable.core.model.graph import Graph
+from recoverable.core.runbook import diff
+from recoverable.core.status import DependencyStatus, dependency_statuses
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import Record
+
+MARKER = "<!-- recoverable:resilience-check -->"
+NO_CHANGE = "No change to the resilience of any Business Service."
+
+Section = tuple[str, str]
+
+
+def _runbook_diffs(base: Graph, head: Graph, catalog: dict, templates: dict[str, str], as_of: datetime, records: tuple) -> Section | None:
+    diffs = diff(base, head, catalog, templates, as_of, records)
+    if not diffs:
+        return None
+    blocks = (f"### `{service}`\n\n```diff\n{text.rstrip(chr(10))}\n```" for service, text in diffs.items())
+    return "Runbook Diffs", "\n\n".join(blocks)
+
+
+def _untested(head: Graph, as_of: datetime, records: tuple) -> Section | None:
+    lines: list[str] = []
+    current = None
+    for state in dependency_statuses(head, records, as_of=as_of).dependencies:
+        if state.status is not DependencyStatus.UNTESTED:
+            continue
+        if state.business_service != current:
+            current = state.business_service
+            lines.append(f"### `{current}`\n")
+        lines.append(f"- `{state.component}`")
+    return ("Untested Dependencies", "\n".join(lines)) if lines else None
+
+
+def _concentration(base: Graph, head: Graph) -> Section | None:
+    new = sorted(set(concentration_risks(head)) - set(concentration_risks(base)))
+    lines = []
+    for component in new:
+        services = sorted({d.business_service for d in head.dependencies if d.critical and d.component == component})
+        lines.append(f"- `{component}`: " + ", ".join(f"`{s}`" for s in services))
+    return ("Concentration Risks", "\n".join(lines)) if lines else None
+
+
+def build(
+    base: Graph,
+    head: Graph,
+    catalog: dict,
+    templates: dict[str, str],
+    as_of: datetime,
+    records: Iterable[Record] = (),
+) -> str:
+    """The comment, starting with `MARKER`; sections with nothing to say are left out."""
+    records = tuple(records)
+    candidates = (
+        _runbook_diffs(base, head, catalog, templates, as_of, records),
+        _untested(head, as_of, records),
+        _concentration(base, head),
+    )
+    sections = [section for section in candidates if section is not None]
+    if not sections:
+        return f"{MARKER}\n{NO_CHANGE}\n"
+    body = "\n\n".join(f"## {title}\n\n{text}" for title, text in sections)
+    return f"{MARKER}\n\n{body}\n"
