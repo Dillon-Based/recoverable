@@ -34,9 +34,13 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       TF_IN_AUTOMATION: "1"
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
     steps:
+      # The `runner` context does not exist at job level, so these two are set for the later steps here.
+      - name: Keep the plugin cache and the venv under the runner temp dir
+        run: |
+          echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/tf-plugin-cache" >> "$GITHUB_ENV"
+          echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}

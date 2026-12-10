@@ -88,5 +88,11 @@ def test_check_gets_head_commit_time_and_the_base_ledger_and_observed(job):
 
 
 def test_the_check_writes_nothing_into_the_checkout(text):
-    assert "UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv" in text
+    assert 'echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"' in text
     assert 'PYTHONDONTWRITEBYTECODE: "1"' in text
+
+
+def test_job_level_env_does_not_use_the_runner_context(job):
+    # GitHub rejects the whole file: "Unrecognized named-value: 'runner'" (job-level env has no runner context).
+    env = _child(job, "env", 4)
+    assert "runner." not in env
