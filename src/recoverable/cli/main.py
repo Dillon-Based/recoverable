@@ -14,6 +14,7 @@ from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.cli.check import check as run_check
+from recoverable.cli.report import report as run_report
 from recoverable.cli.runbooks import runbooks as run_runbooks
 from recoverable.cli.discover import discover as run_discovery, valid_catalog
 from recoverable.core.model.types import UtcDatetime
@@ -144,6 +145,13 @@ def main() -> None:
     runbooks.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     runbooks.add_argument("--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files")
     runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
+    report = commands.add_parser("report", help="write site/data/site-data.json and the report page site/index.html")
+    report.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
+    report.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    report.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
+    report.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+    report.add_argument("--templates", type=Path, default=Path("templates/report"), help="report template directory (default: templates/report)")
+    report.add_argument("--out", type=Path, default=Path("site"), help="output directory (default: site)")
     check = commands.add_parser("check", help="print the Resilience Check comment for a change from a base to a head graph")
     check.add_argument("--base-graph", type=Path, help="graph.json before the change")
     check.add_argument("--head-graph", type=Path, help="graph.json with the change")
@@ -165,6 +173,9 @@ def main() -> None:
     if args.command == "runbooks":
         run_runbooks(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
                      ledger=args.ledger, base_graph=args.base_graph)
+    if args.command == "report":
+        run_report(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
+                   templates=args.templates, ledger=args.ledger)
     if args.command == "check":
         if (args.base_graph is None) != (args.head_graph is None) or (args.base_plan is None) != (args.head_plan is None):
             parser.error("give both --base-graph and --head-graph, or both --base-plan and --head-plan")
