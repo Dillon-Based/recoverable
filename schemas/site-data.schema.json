@@ -13,10 +13,23 @@
           "title": "Dependencies",
           "type": "array"
         },
+        "disruption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisruptionView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
           "title": "Id",
           "type": "string"
+        },
+        "impact_tolerance": {
+          "$ref": "#/$defs/ImpactToleranceView"
         },
         "name": {
           "title": "Name",
@@ -27,9 +40,36 @@
         "id",
         "name",
         "coverage",
+        "impact_tolerance",
+        "disruption",
         "dependencies"
       ],
       "title": "BusinessServiceView",
+      "type": "object"
+    },
+    "ComponentRisk": {
+      "additionalProperties": false,
+      "description": "A Component and the Business Services that critically depend on it.",
+      "properties": {
+        "business_services": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Business Services",
+          "type": "array"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "business_services"
+      ],
+      "title": "ComponentRisk",
       "type": "object"
     },
     "Coverage": {
@@ -94,6 +134,48 @@
       "title": "DependencyView",
       "type": "object"
     },
+    "DisruptionView": {
+      "additionalProperties": false,
+      "description": "The measured Disruption Duration of a Business Service's latest Result.\n\n`lower_bound` is set when the Experiment aborted, so the true duration is at least `seconds`;\n`text` is the display form, such as `190 s` or `at least 190 s`.",
+      "properties": {
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "lower_bound": {
+          "title": "Lower Bound",
+          "type": "boolean"
+        },
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "record_id",
+        "recorded_at",
+        "seconds",
+        "lower_bound",
+        "text"
+      ],
+      "title": "DisruptionView",
+      "type": "object"
+    },
     "Evidence": {
       "additionalProperties": false,
       "properties": {
@@ -137,6 +219,31 @@
       ],
       "title": "GraphStamp",
       "type": "object"
+    },
+    "ImpactToleranceView": {
+      "additionalProperties": false,
+      "description": "A Business Service's Impact Tolerance; `text` is the display form, such as `180 s`.",
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds",
+        "label",
+        "text"
+      ],
+      "title": "ImpactToleranceView",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -154,6 +261,13 @@
       "title": "Business Services",
       "type": "array"
     },
+    "concentration_risks": {
+      "items": {
+        "$ref": "#/$defs/ComponentRisk"
+      },
+      "title": "Concentration Risks",
+      "type": "array"
+    },
     "coverage": {
       "$ref": "#/$defs/Coverage"
     },
@@ -165,6 +279,13 @@
       "minimum": 1,
       "title": "Schema Version",
       "type": "integer"
+    },
+    "third_party_components": {
+      "items": {
+        "$ref": "#/$defs/ComponentRisk"
+      },
+      "title": "Third Party Components",
+      "type": "array"
     }
   },
   "required": [
@@ -172,7 +293,9 @@
     "as_of",
     "graph",
     "coverage",
-    "business_services"
+    "business_services",
+    "concentration_risks",
+    "third_party_components"
   ],
   "title": "SiteData",
   "type": "object"

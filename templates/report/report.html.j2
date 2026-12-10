@@ -21,6 +21,12 @@ footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
 {% for service in site.business_services %}
 <section data-service="{{ service.id }}">
 <h2>{{ service.name }} <small>Coverage <span data-coverage="{{ service.id }}">{{ service.coverage.text }}</span></small></h2>
+<p data-tolerance="{{ service.id }}">Impact Tolerance: <span data-field="tolerance">{{ service.impact_tolerance.text }}</span> ({{ service.impact_tolerance.label }})</p>
+{% if service.disruption %}
+<p data-disruption="{{ service.id }}" data-lower-bound="{{ 'true' if service.disruption.lower_bound else 'false' }}">Measured Disruption Duration: <span data-field="duration">{{ service.disruption.text }}</span> (latest Result: {{ service.disruption.component }}, record {{ service.disruption.record_id }})</p>
+{% else %}
+<p data-disruption="{{ service.id }}" data-lower-bound="false">Measured Disruption Duration: <span data-field="duration">none</span> (no Result yet)</p>
+{% endif %}
 <table>
 <thead><tr><th>Component</th><th>Status</th><th>Latest record</th><th>Recorded at</th></tr></thead>
 <tbody>
@@ -31,6 +37,30 @@ footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
 </table>
 </section>
 {% endfor %}
+<section data-section="concentration-risks">
+<h2>Concentration Risks</h2>
+{% if site.concentration_risks %}
+<ul>
+{% for risk in site.concentration_risks %}
+<li data-concentration="{{ risk.component }}">{{ risk.component }}: {{ risk.business_services | join(", ") }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None.</p>
+{% endif %}
+</section>
+<section data-section="third-party-components">
+<h2>Third-Party Components</h2>
+{% if site.third_party_components %}
+<ul>
+{% for risk in site.third_party_components %}
+<li data-third-party="{{ risk.component }}">{{ risk.component }}: {{ risk.business_services | join(", ") }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None.</p>
+{% endif %}
+</section>
 <footer>Graph basis: {{ site.graph.basis }}; graph as of {{ site.graph.as_of }}; report as of {{ site.as_of }}.</footer>
 </body>
 </html>

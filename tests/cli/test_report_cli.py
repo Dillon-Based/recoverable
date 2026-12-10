@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -126,3 +127,66 @@ def test_schemas_check_passes():
     result = subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "schemas", "--check"],
                             cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def _page(tmp_path, **kwargs) -> tuple[str, dict]:
+    result = _run("--out", str(tmp_path), **kwargs)
+    assert result.returncode == 0, result.stderr
+    return (
+        (tmp_path / "index.html").read_text(encoding="utf-8"),
+        json.loads((tmp_path / "data/site-data.json").read_text(encoding="utf-8")),
+    )
+
+
+def _field(html: str, attribute: str, service: str, field: str) -> str:
+    block = re.search(rf'<p data-{attribute}="{service}"[^>]*>(.*?)</p>', html)[1]
+    return re.search(rf'data-field="{field}">([^<]+)<', block)[1]
+
+
+def test_page_shows_tolerance_and_duration_of_both_services(tmp_path):
+    html, data = _page(tmp_path)
+    for service in ("make-a-payment", "view-balance"):
+        assert _field(html, "tolerance", service, "tolerance") == "180 s"
+    # The latest Result of make-a-payment is card-network's 190 s; of view-balance, postgres's 12 s.
+    assert _field(html, "disruption", "make-a-payment", "duration") == "190 s"
+    assert _field(html, "disruption", "view-balance", "duration") == "12 s"
+    assert 'data-disruption="make-a-payment" data-lower-bound="false"' in html
+    assert [s["disruption"]["seconds"] for s in data["business_services"]] == [190.0, 12.0]
+
+
+def test_aborted_result_is_shown_as_a_lower_bound(tmp_path):
+    ledger = tmp_path / "ledger"
+    shutil.copytree(LEDGER, ledger)
+    path = next(ledger.rglob("*0000000M.jsonl"))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    result = record["body"]["results"][0]
+    result["aborted"], result["passed"] = True, False
+    path.write_text(json.dumps(record), encoding="utf-8")
+    html, _ = _page(tmp_path / "out", ledger=ledger)
+    assert _field(html, "disruption", "make-a-payment", "duration") == "at least 190 s"
+    assert 'data-disruption="make-a-payment" data-lower-bound="true"' in html
+    assert _field(html, "disruption", "view-balance", "duration") == "12 s"
+
+
+def test_concentration_risks_and_third_party_components_are_apart(tmp_path):
+    html, data = _page(tmp_path)
+    concentration = html.split('data-section="concentration-risks"')[1].split("</section>")[0]
+    third_party = html.split('data-section="third-party-components"')[1].split("</section>")[0]
+    assert re.findall(r'data-concentration="([^"]+)"', concentration) == ["api", "ledger-svc", "postgres"]
+    assert "card-network" not in concentration
+    assert re.findall(r'data-third-party="([^"]+)"', third_party) == ["card-network"]
+    assert [r["component"] for r in data["concentration_risks"]] == ["api", "ledger-svc", "postgres"]
+
+
+def test_empty_ledger_renders_every_dependency_untested_with_no_duration(tmp_path):
+    html, _ = _page(tmp_path, ledger=tmp_path / "nope")
+    assert set(_rows(html).values()) == {"Untested"}
+    assert _field(html, "disruption", "make-a-payment", "duration") == "none"
+    assert _field(html, "tolerance", "view-balance", "tolerance") == "180 s"
+    assert 'data-concentration="postgres"' in html and 'data-third-party="card-network"' in html
+
+
+def test_page_references_no_other_origin(tmp_path):
+    html, _ = _page(tmp_path)
+    assert not re.search(r"https?:|//[\w.-]+\.\w|@import|<script|<link|<img|<iframe|url\(", html, re.IGNORECASE)
+    assert "http" not in html.lower()

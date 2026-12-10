@@ -38,11 +38,43 @@ class DependencyView(_Frozen):
     evidence: Evidence | None
 
 
+class ImpactToleranceView(_Frozen):
+    """A Business Service's Impact Tolerance; `text` is the display form, such as `180 s`."""
+
+    seconds: float
+    label: str
+    text: str
+
+
+class DisruptionView(_Frozen):
+    """The measured Disruption Duration of a Business Service's latest Result.
+
+    `lower_bound` is set when the Experiment aborted, so the true duration is at least `seconds`;
+    `text` is the display form, such as `190 s` or `at least 190 s`.
+    """
+
+    component: KebabId
+    record_id: str
+    recorded_at: UtcDatetime
+    seconds: float
+    lower_bound: bool
+    text: str
+
+
 class BusinessServiceView(_Frozen):
     id: KebabId
     name: str
     coverage: Coverage
+    impact_tolerance: ImpactToleranceView
+    disruption: DisruptionView | None  # None when the service has no Result yet
     dependencies: tuple[DependencyView, ...]
+
+
+class ComponentRisk(_Frozen):
+    """A Component and the Business Services that critically depend on it."""
+
+    component: KebabId
+    business_services: tuple[KebabId, ...]
 
 
 class SiteData(_Frozen):
@@ -51,3 +83,5 @@ class SiteData(_Frozen):
     graph: GraphStamp
     coverage: Coverage
     business_services: tuple[BusinessServiceView, ...]
+    concentration_risks: tuple[ComponentRisk, ...]  # Components of this system, Third-Party ones excluded
+    third_party_components: tuple[ComponentRisk, ...]  # shown apart from the rest
