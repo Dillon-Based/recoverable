@@ -165,7 +165,26 @@ def main() -> None:
     experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
     experiment.add_argument("component", help="the Component to disrupt")
     experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
+    graphdb = commands.add_parser("graphdb", help="load graph.json and the catalog into Neo4j and query them")
+    graphdb_commands = graphdb.add_subparsers(dest="graphdb_command", required=True)
+    uri_help = "Neo4j bolt URI (default: bolt://127.0.0.1:7687)"
+    graphdb_load = graphdb_commands.add_parser("load", help="clear the database and load the graph and the catalog")
+    graphdb_load.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
+    graphdb_load.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    graphdb_load.add_argument("--uri", default="bolt://127.0.0.1:7687", help=uri_help)
+    graphdb_query = graphdb_commands.add_parser("query", help="run a named query").add_subparsers(dest="query", required=True)
+    graphdb_blast = graphdb_query.add_parser("blast-radius", help="the Business Services that depend on a Component")
+    graphdb_blast.add_argument("--component", required=True, help="the Component id")
+    graphdb_blast.add_argument("--queries", type=Path, default=Path("graphdb/queries"), help="query directory (default: graphdb/queries)")
+    graphdb_blast.add_argument("--uri", default="bolt://127.0.0.1:7687", help=uri_help)
     args = parser.parse_args()
+    if args.command == "graphdb":
+        from recoverable.cli import graphdb as graphdb_wiring
+
+        if args.graphdb_command == "load":
+            graphdb_wiring.load(args.graph, args.catalog, args.uri)
+        else:
+            graphdb_wiring.blast_radius(args.component, args.queries, args.uri)
     if args.command == "experiment":
         from recoverable.cli.experiment import experiment as run_experiment_command
 

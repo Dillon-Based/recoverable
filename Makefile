@@ -56,3 +56,16 @@ fixtures:
 # Operator only, on a deployed estate with AWS credentials. Never commits or pushes.
 experiment:
 	./scripts/experiment.sh
+
+.PHONY: graphdb-up graphdb-down test-graphdb
+
+# Local Neo4j Community in Docker (no AWS, no cost) for the graph-database queries.
+graphdb-up:
+	docker compose -f graphdb/compose.yaml up -d --wait
+
+graphdb-down:
+	docker compose -f graphdb/compose.yaml down -v
+
+# Fails (pytest exit 5) when no test is selected; the tests fail when the database is absent.
+test-graphdb:
+	uv run pytest -m graphdb

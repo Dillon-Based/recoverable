@@ -1,0 +1,15 @@
+# Local, no-cost Neo4j Community for the graph-database queries (R8). Operator: `make graphdb-up`.
+services:
+  neo4j:
+    image: neo4j:5.26.35-community
+    environment:
+      NEO4J_AUTH: none
+    ports:
+      - "127.0.0.1:7687:7687"
+      - "127.0.0.1:7474:7474"
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell 'RETURN 1' || exit 1"]
+      interval: 3s
+      timeout: 10s
+      retries: 40
+      start_period: 10s
