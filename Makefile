@@ -22,7 +22,12 @@ lint-imports:
 ci-local:
 	./scripts/ci-local.sh
 
-.PHONY: demo-up demo-down teardown-check
+.PHONY: demo demo-up demo-down teardown-check
+
+# Operator only: the whole loop (up, probe, discover, runbooks, one Experiment per target
+# Component, report, then checks). Leaves the estate up; commits and pushes nothing.
+demo:
+	./scripts/demo.sh demo
 
 demo-up:
 	./scripts/demo.sh up
