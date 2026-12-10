@@ -34,9 +34,13 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       TF_IN_AUTOMATION: "1"
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
-      UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv
     steps:
+      # The `runner` context does not exist at job level, so these two are set for the later steps here.
+      - name: Keep the plugin cache and the venv under the runner temp dir
+        run: |
+          echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/tf-plugin-cache" >> "$GITHUB_ENV"
+          echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -74,7 +78,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$TF_PLUGIN_CACHE_DIR" "$RUNNER_TEMP/plans"
-          # An empty state and no refresh: the plan is what the code declares (-backend=false keeps it local).
+          # An empty state and no refresh: the plan is what the code declares. `init -backend=false` leaves
+          # the s3 backend uninitialised and `plan` then refuses to run, so each side gets an override that
+          # swaps in a local backend, with its (empty) state under the runner temp dir.
+          for side in base head; do
+            printf 'terraform {\n  backend "local" {\n    path = "%s/%s.tfstate"\n  }\n}\n' "$RUNNER_TEMP" "$side" > "$side/infra/estate/backend_override.tf"
+          done
           plan() {
             side=$1
             export TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side"
@@ -83,7 +92,7 @@ jobs:
           }
           # Initialise one side after the other, so the two never write the provider cache together.
           for side in base head; do
-            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -backend=false -input=false
+            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -input=false
           done
           plan base & base_pid=$!
           plan head & head_pid=$!
