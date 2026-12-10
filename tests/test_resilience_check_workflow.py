@@ -66,7 +66,10 @@ def test_checks_out_base_and_head_without_credentials(job):
 
 def test_plans_both_sides_in_parallel_with_no_backend_no_refresh_under_runner_temp(job):
     plan = next(s for s in _steps(job) if "-refresh=false" in s)
-    assert "-backend=false" in plan and "-lock=false" in plan and "-input=false" in plan
+    # `init -backend=false` makes `plan` fail on the s3 backend, so a local-backend override stands in for it.
+    assert "-backend=false" not in plan
+    assert 'backend "local"' in plan and "backend_override.tf" in plan
+    assert "-lock=false" in plan and "-input=false" in plan
     assert re.search(r"^\s*plan base &", plan, re.MULTILINE) and re.search(r"^\s*plan head &", plan, re.MULTILINE)
     assert plan.count("wait ") == 2
     assert "-out=\"$RUNNER_TEMP/" in plan and "-out=base" not in plan and "-out=head" not in plan

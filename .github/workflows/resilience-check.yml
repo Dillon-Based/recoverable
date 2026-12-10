@@ -78,7 +78,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$TF_PLUGIN_CACHE_DIR" "$RUNNER_TEMP/plans"
-          # An empty state and no refresh: the plan is what the code declares (-backend=false keeps it local).
+          # An empty state and no refresh: the plan is what the code declares. `init -backend=false` leaves
+          # the s3 backend uninitialised and `plan` then refuses to run, so each side gets an override that
+          # swaps in a local backend, with its (empty) state under the runner temp dir.
+          for side in base head; do
+            printf 'terraform {\n  backend "local" {\n    path = "%s/%s.tfstate"\n  }\n}\n' "$RUNNER_TEMP" "$side" > "$side/infra/estate/backend_override.tf"
+          done
           plan() {
             side=$1
             export TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side"
@@ -87,7 +92,7 @@ jobs:
           }
           # Initialise one side after the other, so the two never write the provider cache together.
           for side in base head; do
-            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -backend=false -input=false
+            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -input=false
           done
           plan base & base_pid=$!
           plan head & head_pid=$!
