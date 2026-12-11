@@ -18,18 +18,19 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | --- | --- |
 | Everything that runs on a PR (default excludes `live`) | `make test` or `uv run pytest -n auto` |
 | P0 only, stop at first failure | `make test-p0` |
-| One priority band | `uv run pytest -m "p1 and not live"` |
+| One priority band | `uv run pytest -m "p1 and not live and not graphdb"` |
 | One file / one test | `uv run pytest tests/test_repo_guards.py -k shallow` |
 | Debug a failure | `uv run pytest -x --pdb -p no:xdist tests/...` |
 | Coverage | `uv run pytest --cov --cov-report=term-missing` |
 | Import contract (AD-1) | `make lint-imports` |
 | Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
+| Graph-database tests (local Neo4j in Docker) | `make graphdb-up`, `make test-graphdb`, `make graphdb-down` |
 | Mirror PR CI locally | `make ci-local` |
 | Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
 | Check a ledger change before pushing | `uv run recoverable ledger-guard --base origin/main` |
 
-`addopts` in `pyproject.toml` adds `-m "not live"`. A later `-m` on the command
-line replaces it, so always write `and not live` when you select by priority.
+`addopts` in `pyproject.toml` adds `-m "not live and not graphdb"`. A later `-m` on the command
+line replaces it, so always write `and not live and not graphdb` when you select by priority.
 `conftest.py` skips `live` tests anyway unless `RECOVERABLE_LIVE=1`, so a
 mistaken selector can never reach AWS.
 
@@ -44,6 +45,7 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 | `p2` | Medium (Tiers 2–3) | ≥90% pass |
 | `p3` | Low | best effort |
 | `live` | Needs the deployed estate and operator credentials | never in CI |
+| `graphdb` | Needs the local Neo4j from `make graphdb-up`; fails, never skips, when it is absent | outside the default selection and CI |
 
 ## Layout
 

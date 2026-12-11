@@ -81,16 +81,16 @@ jobs:
         run: uv run recoverable schemas --check
 
       - name: P0, fail fast
-        run: uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
+        run: uv run pytest -m "p0 and not live and not graphdb" -x --junitxml=test-results/junit-p0.xml
 
       - name: All non-live tests (parallel, coverage)
         run: >-
-          uv run pytest -m "not live" -n auto
+          uv run pytest -m "not live and not graphdb" -n auto
           --cov --cov-report=xml:test-results/coverage.xml --cov-report=term
           --junitxml=test-results/junit.xml
 
       - name: Reconcile executed vs discovered
-        run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+        run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
 
       # Evidence, not just debugging: JUnit and coverage.xml are the NFR artifacts
       # named in test-design-qa.md, so they upload on success too.

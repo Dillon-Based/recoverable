@@ -22,9 +22,9 @@ All three run in parallel; the PR is green only when all three pass.
 ```bash
 uv sync --locked
 uv run recoverable schemas --check
-uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
-uv run pytest -m "not live" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
-uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+uv run pytest -m "p0 and not live and not graphdb" -x --junitxml=test-results/junit-p0.xml
+uv run pytest -m "not live and not graphdb" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
+uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
 ```
 
 Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full

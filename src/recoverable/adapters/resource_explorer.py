@@ -55,7 +55,7 @@ def read_listing(path: Path) -> tuple[LiveResource, ...]:
 
 
 # The index lags deletions by up to 36 hours (AWS docs), and IAM and Elastic IPs are replaced on every deploy.
-_NOT_FOUND = {"NoSuchEntity", "InvalidAllocationID.NotFound"}
+_NOT_FOUND = {"NoSuchEntity", "InvalidAllocationID.NotFound", "InvalidInternetGatewayID.NotFound"}
 
 
 def resource_exists(item: LiveResource, clients: dict[str, Any] | None = None) -> bool:
@@ -81,6 +81,8 @@ def resource_exists(item: LiveResource, clients: dict[str, Any] | None = None) -
             client("iam").get_policy(PolicyArn=item.arn)
         elif item.type == "ec2:elastic-ip":
             client("ec2").describe_addresses(AllocationIds=[name])
+        elif item.type == "ec2:internet-gateway":
+            client("ec2").describe_internet_gateways(InternetGatewayIds=[name])
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") in _NOT_FOUND:
             return False
