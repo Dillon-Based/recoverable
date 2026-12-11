@@ -17,6 +17,9 @@ uv run recoverable validate
 echo "==> lint-imports (AD-1)"
 uv run lint-imports
 
+echo "==> policy tests (Conftest 0.71.1)"
+conftest verify --policy policies
+
 echo "==> schema drift"
 uv run recoverable schemas --check
 

@@ -91,3 +91,37 @@ def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
     assert result.returncode == 1
     assert result.stdout == ""
     assert str(culprit) in result.stderr and "Traceback" not in result.stderr
+
+
+def _third_party_head(tmp_path: Path) -> Path:
+    data = json.loads(GRAPH.read_text(encoding="utf-8"))
+    data["components"].append({"id": "ledger-api", "third_party": True, "entry_point": False})
+    path = tmp_path / "third-party-head.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_added_third_party_is_one_advisory_finding_and_exit_0(tmp_path):
+    head = _third_party_head(tmp_path)
+    before = _status()
+    result = _run(head=head)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.endswith("## Policy Findings\n\n- `third-party-added` (advisory): added Third-Party Component ledger-api\n")
+    assert _status() == before
+
+
+def test_no_added_third_party_has_no_policy_section(tmp_path):
+    assert "Policy Findings" not in _run(head=_head(tmp_path)).stdout
+
+
+def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_path):
+    missing = tmp_path / "nope"
+    args = [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
+            "--base-graph", str(GRAPH), "--head-graph", str(GRAPH), "--ledger", str(LEDGER),
+            "--catalog", str(CATALOG), "--as-of", AS_OF]
+    result = subprocess.run([*args, "--policies", str(missing)], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 1 and result.stdout == "" and str(missing) in result.stderr
+    import os
+    env = {**os.environ, "PATH": ""}
+    result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env)
+    assert result.returncode == 1 and result.stdout == "" and "conftest" in result.stderr
