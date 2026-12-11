@@ -152,6 +152,21 @@ def _ssm_parameter(runner: Runner, arn: str, rid: str) -> bool:
     return _lookup(runner, args, "Parameters")
 
 
+# FIS never deletes an experiment: finished runs stay listed (and tagged) as history
+# and cost nothing. Only a run still injecting faults counts as left behind.
+FIS_ACTIVE_STATES = frozenset({"pending", "initiating", "running", "stopping"})
+
+
+def _fis_experiment(runner: Runner, arn: str, rid: str) -> bool:
+    try:
+        found = runner(["fis", "get-experiment", "--id", rid])
+    except AwsError as error:
+        if error.code == "ResourceNotFoundException":
+            return False
+        raise
+    return found["experiment"]["state"]["status"] in FIS_ACTIVE_STATES
+
+
 VERIFIERS: dict[tuple[str, str], Verifier] = {
     ("ec2", "vpc"): _ec2("describe-vpcs", "vpc-id", "Vpcs"),
     ("ec2", "subnet"): _ec2("describe-subnets", "subnet-id", "Subnets"),
@@ -220,6 +235,7 @@ VERIFIERS: dict[tuple[str, str], Verifier] = {
     ("fis", "experiment-template"): _named(
         "fis get-experiment-template", "--id", "experimentTemplate", "ResourceNotFoundException"
     ),
+    ("fis", "experiment"): _fis_experiment,
 }
 
 
