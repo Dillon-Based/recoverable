@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +13,7 @@ import pytest
 import yaml
 
 from tests.support import plans
+from tests.support.github_replay import COMMENTS, Replay
 
 ROOT = Path(__file__).resolve().parents[2]
 ESTATE = ROOT / "tests/fixtures/estate"
@@ -49,8 +52,9 @@ def _graph(tmp_path: Path, plan: Path, name: str) -> Path:
     return work / "state/graph.json"
 
 
-def _from_plans(head: Path, base: Path = plans.COMMITTED_PLAN, observed: Path = OBSERVED, **kwargs) -> subprocess.CompletedProcess[str]:
-    return _check("--base-plan", str(base), "--head-plan", str(head), "--observed", str(observed), **kwargs)
+def _from_plans(head: Path, base: Path = plans.COMMITTED_PLAN, observed: Path = OBSERVED, policies: Path | None = None, **kwargs) -> subprocess.CompletedProcess[str]:
+    extra = ("--policies", str(policies)) if policies else ()
+    return _check("--base-plan", str(base), "--head-plan", str(head), "--observed", str(observed), *extra, **kwargs)
 
 
 @pytest.mark.covers("6.2:verify", "6.4:AC-2")
@@ -182,3 +186,72 @@ def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_
     assert "demo-tag-missing" not in _from_plans(plans.COMMITTED_PLAN).stdout
     assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "tagged.json", tags_all={"recoverable:demo": "true"})).stdout
     assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "untaggable.json", tags_all=None)).stdout
+
+
+def promoted_policies(tmp_path: Path) -> Path:
+    """A copy of `policies/` with (d)'s one severity line changed to gating."""
+    copy = tmp_path / "policies"
+    shutil.copytree(ROOT / "policies", copy)
+    path = copy / "demo_tag.rego"
+    text = path.read_text(encoding="utf-8")
+    assert text.count('severity := "advisory"') == 1
+    path.write_text(text.replace('severity := "advisory"', 'severity := "gating"'), encoding="utf-8")
+    return copy
+
+
+def test_every_shipped_policy_declares_advisory():
+    for rego in sorted((ROOT / "policies").glob("*.rego")):
+        if rego.name.endswith("_test.rego"):
+            continue
+        text = rego.read_text(encoding="utf-8")
+        assert 'severity := "advisory"' in text and "gating" not in text, rego.name
+
+
+def test_promoting_policy_d_changes_one_line_and_fails_the_check_on_the_untagged_fixture(tmp_path):
+    head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
+    copy = promoted_policies(tmp_path)
+    before = (ROOT / "policies/demo_tag.rego").read_text(encoding="utf-8").splitlines()
+    after = (copy / "demo_tag.rego").read_text(encoding="utf-8").splitlines()
+    assert len(before) == len(after)
+    assert [(a, b) for a, b in zip(before, after) if a != b] == [('severity := "advisory"', 'severity := "gating"')]
+
+    shipped = _from_plans(head)
+    promoted = _from_plans(head, policies=copy)
+
+    assert shipped.returncode == 0 and "demo-tag-missing` (advisory)" in shipped.stdout and "GATING" not in shipped.stdout
+    assert promoted.returncode == 1, promoted.stderr
+    assert "- **GATING** `demo-tag-missing` (gating): planned resource aws_s3_bucket.stray has no recoverable:demo tag" in promoted.stdout
+    assert "The check failed because of the gating Policy Findings" in promoted.stdout
+
+
+def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL")}
+    env.update(GITHUB_TOKEN="tok", GITHUB_API_URL=api)
+    return subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check", "--ledger", str(LEDGER), "--catalog", str(CATALOG),
+         "--as-of", AS_OF, "--base-plan", str(plans.COMMITTED_PLAN), "--head-plan", str(head), "--observed", str(OBSERVED),
+         "--policies", str(policies), "--post-to", "octo/demo#7"],
+        cwd=ROOT, capture_output=True, text=True, env=env,
+    )
+
+
+def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upsert_still_exits_1(tmp_path):
+    head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
+    copy = promoted_policies(tmp_path)
+    list_url = f"{COMMENTS}?per_page=100"
+    replay = Replay("", {("GET", list_url): ["list-empty"], ("POST", COMMENTS): ["create"]})
+    server, api = replay.serve()
+    try:
+        posted = _post(head, copy, api)
+    finally:
+        server.shutdown()
+    assert posted.returncode == 1 and "GATING" in posted.stdout
+    assert replay.requests[-1][:2] == ("POST", COMMENTS) and replay.requests[-1][2] == {"body": posted.stdout}
+
+    replay = Replay("", {("GET", list_url): ["forbidden"]})
+    server, api = replay.serve()
+    try:
+        failed = _post(head, copy, api)
+    finally:
+        server.shutdown()
+    assert failed.returncode == 1 and "403" in failed.stderr and "GATING" in failed.stdout

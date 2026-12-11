@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from recoverable.core.policy_input import PolicyFinding
 
 MARKER = "<!-- recoverable:resilience-check -->"
+GATING = "gating"
 NO_CHANGE = "No change to the resilience of any Business Service."
 
 Section = tuple[str, str]
@@ -52,8 +53,11 @@ def _concentration(base: Graph, head: Graph) -> Section | None:
 
 
 def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
-    lines = [f"- `{f.policy_id}` ({f.severity}): {f.message}" for f in findings]
-    return ("Policy Findings", "\n".join(lines)) if lines else None
+    findings = tuple(findings)
+    lines = [f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}" for f in findings]
+    if any(f.severity == GATING for f in findings):
+        lines += ["", "**The check failed because of the gating Policy Findings above.**"]
+    return ("Policy Findings", "\n".join(lines)) if findings else None
 
 
 def build(

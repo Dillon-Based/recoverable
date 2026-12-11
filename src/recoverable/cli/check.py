@@ -20,7 +20,7 @@ from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.discover import _fail
 from recoverable.cli.runbooks import _load_graph, load_templates
 from recoverable.core.catalog import business_services, lenient_errors
-from recoverable.core.check import build
+from recoverable.core.check import GATING, build
 from recoverable.core.graph import EntryPointNotFound, build as build_graph
 from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.policy_input import build as build_policy_input, to_bytes
@@ -72,7 +72,7 @@ def check(
 
     The graphs come from `base_graph` and `head_graph`, or from `base_plan` and `head_plan` with the
     `observed` edges of the base commit; both use `as_of`. With `post_to` (repository, pull request number) the comment is
-    also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A missing `ledger` means every Dependency is Untested.
+    also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A gating Policy Finding also exits 1, after printing and posting. A missing `ledger` means every Dependency is Untested.
     """
     token = os.environ.get("GITHUB_TOKEN")
     if post_to is not None and not token:
@@ -122,3 +122,5 @@ def check(
         except GithubError as exc:
             print(f"could not post the comment to {repo}#{number}: {exc}", file=sys.stderr)
             raise SystemExit(1) from None
+    if any(f.severity == GATING for f in findings):
+        raise SystemExit(1)
