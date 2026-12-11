@@ -54,3 +54,13 @@ def test_opening_has_the_loop_diagram(opening: str) -> None:
     assert match
     for step in ("Discover", "Runbook", "Experiment", "Evidence", "PR check"):
         assert step in match.group(1)
+
+
+@pytest.mark.p1
+def test_graph_database_section_has_the_commands_and_the_neptune_paragraph(readme: str) -> None:
+    section = readme[readme.index("\n## Graph database\n") :]
+    for command in ("make graphdb-up", "uv run recoverable graphdb load", "make test-graphdb"):
+        assert command in section
+    neptune = next(p for p in section.split("\n\n") if p.startswith("**Amazon Neptune.**"))
+    assert "openCypher" in neptune
+    assert "Neptune is not built" in neptune
