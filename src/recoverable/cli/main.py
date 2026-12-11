@@ -175,16 +175,24 @@ def main() -> None:
     graphdb_query = graphdb_commands.add_parser("query", help="run a named query").add_subparsers(dest="query", required=True)
     graphdb_blast = graphdb_query.add_parser("blast-radius", help="the Business Services that depend on a Component")
     graphdb_blast.add_argument("--component", required=True, help="the Component id")
-    graphdb_blast.add_argument("--queries", type=Path, default=Path("graphdb/queries"), help="query directory (default: graphdb/queries)")
-    graphdb_blast.add_argument("--uri", default="bolt://127.0.0.1:7687", help=uri_help)
+    graphdb_critical = graphdb_query.add_parser("critical-dependencies", help="every Component a Business Service depends on, and whether critically")
+    graphdb_critical.add_argument("--business-service", required=True, help="the Business Service id")
+    graphdb_risks = graphdb_query.add_parser("concentration-risks", help="the Components two or more Business Services critically depend on")
+    for query_parser in (graphdb_blast, graphdb_critical, graphdb_risks):
+        query_parser.add_argument("--queries", type=Path, default=Path("graphdb/queries"), help="query directory (default: graphdb/queries)")
+        query_parser.add_argument("--uri", default="bolt://127.0.0.1:7687", help=uri_help)
     args = parser.parse_args()
     if args.command == "graphdb":
         from recoverable.cli import graphdb as graphdb_wiring
 
         if args.graphdb_command == "load":
             graphdb_wiring.load(args.graph, args.catalog, args.uri)
-        else:
+        elif args.query == "blast-radius":
             graphdb_wiring.blast_radius(args.component, args.queries, args.uri)
+        elif args.query == "critical-dependencies":
+            graphdb_wiring.critical_dependencies(args.business_service, args.queries, args.uri)
+        else:
+            graphdb_wiring.concentration_risks(args.queries, args.uri)
     if args.command == "experiment":
         from recoverable.cli.experiment import experiment as run_experiment_command
 

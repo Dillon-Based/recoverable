@@ -412,3 +412,73 @@ make demo-down
 `make fixtures` reads the deployed state and a trace object, and creates both
 plans against isolated empty local state. It stages and scans the scrubbed files
 before replacing the corpus. See `tests/README.md` for output details.
+
+## Graph database
+
+The Blast Radius, Critical Dependency and Concentration Risk computations also run as named Cypher queries in a local Neo4j Community database. They check `core.graph` and feed no Runbook, report or check. Neo4j runs in Docker on 127.0.0.1 with authentication off, needs no AWS credentials and costs nothing. `recoverable graphdb load` clears the database and loads `state/graph.json` and `services.yaml` (`--graph` and `--catalog` change them): Components as nodes, `edges[]` as `CALLS` relationships with `hidden_coupling`, and each Business Service with its entry point and its does-not-call and non-critical Components. It never loads `dependencies[]`, so the queries recompute them.
+
+```sh
+make graphdb-up
+uv run recoverable graphdb load
+```
+
+The queries are in `graphdb/queries/`. On the committed graph they print:
+
+```sh
+uv run recoverable graphdb query blast-radius --component postgres
+```
+
+```json
+{
+  "component": "postgres",
+  "business_services": [
+    "make-a-payment",
+    "view-balance"
+  ]
+}
+```
+
+```sh
+uv run recoverable graphdb query critical-dependencies --business-service view-balance
+```
+
+```json
+{
+  "business_service": "view-balance",
+  "dependencies": [
+    {
+      "component": "api",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "component": "ledger-svc",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "component": "postgres",
+      "critical": true,
+      "noncritical_reason": null
+    }
+  ]
+}
+```
+
+```sh
+uv run recoverable graphdb query concentration-risks
+```
+
+```json
+{
+  "concentration_risks": [
+    "api",
+    "ledger-svc",
+    "postgres"
+  ]
+}
+```
+
+`make test-graphdb` runs the tests that compare each query with `core.graph` on the Discovery fixture (`tests/fixtures/discovery/graph.json`) and on hand-built graphs (a does-not-call Component, a non-critical Dependency, a cycle, `config-svc` behind `api`), and checks that the commands above print exactly the output shown. It fails, rather than skips, when the database is down or no test is selected; a plain `uv run pytest` leaves these tests out. `make graphdb-down` removes the container and its data.
+
+**Amazon Neptune.** Neptune is not built. Neptune runs openCypher, so the model carries over as it is: `Component` and `BusinessService` nodes, `CALLS` relationships with their `hidden_coupling` and `kind` properties, and the `ENTERS`, `DOES_NOT_CALL` and `NONCRITICAL` relationships. So does most of each query: `MATCH`, unbounded variable-length `CALLS` paths, `DISTINCT`, `OPTIONAL MATCH` and `count()`. The same Python driver connects over Bolt. Four things differ. Neptune is a cluster billed by the hour, where Neo4j here is a free container. Each Bolt connection needs a SigV4-signed IAM token, which expires after about five minutes, where Neo4j here has authentication off. Neptune's openCypher compliance list does not include the `EXISTS { MATCH ... }` subqueries the queries use, or the `DETACH DELETE` that `load` uses to clear the database, so both would need testing and perhaps rewriting. A large graph would load through Neptune's openCypher CSV bulk loader from S3 rather than through `UNWIND ... CREATE` statements.

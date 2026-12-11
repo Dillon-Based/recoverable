@@ -36,11 +36,18 @@ def running(handler_class: type) -> Iterator[str]:
         server.server_close()
 
 
+_RESERVED_PORTS: list = []
+
+
 def closed_port_url() -> str:
-    """A localhost URL nothing listens on: an unreachable downstream."""
+    """A localhost URL nothing listens on: an unreachable downstream.
+
+    The socket stays bound (never listening) for the life of the process, so a
+    parallel test's server cannot take the port, while connects still get ECONNREFUSED."""
     import socket
 
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    _RESERVED_PORTS.append(sock)
+    port = sock.getsockname()[1]
     return f"http://127.0.0.1:{port}"

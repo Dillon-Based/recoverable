@@ -9,12 +9,13 @@ The workflows that reach AWS today are `aws-oidc.yml` and `experiment.yml` (belo
 
 ## Jobs
 
-All three run in parallel; the PR is green only when all three pass.
+Every job runs in parallel; the PR is green only when all of them pass.
 
 | Job | What it proves | Command |
 | --- | --- | --- |
 | `import contract (AD-1)` | `recoverable.core` imports no adapters, cli, boto3/botocore, httpx, ulid or subprocess; layers run cli → adapters → core | `uv run lint-imports` |
 | `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
+| `graph-database equivalence (Neo4j)` | The named Cypher queries in `graphdb/queries/` equal `core.graph` (P2-004, R-012) against a Neo4j Community service container, the same image as `graphdb/compose.yaml`; it fails when the database is unreachable or no `graphdb` test runs, never skips | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
 
 `pytest (non-live)` steps:
@@ -26,6 +27,17 @@ uv run pytest -m "p0 and not live and not graphdb" -x --junitxml=test-results/ju
 uv run pytest -m "not live and not graphdb" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
 uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
 ```
+
+`graph-database equivalence (Neo4j)` steps, once the service container reports healthy (`cypher-shell 'RETURN 1'`):
+
+```bash
+uv sync --locked
+PYTEST_ADDOPTS=--junitxml=test-results/junit-graphdb.xml make test-graphdb
+uv run python scripts/reconcile_test_counts.py test-results/junit-graphdb.xml graphdb
+```
+
+The import contracts also hold the queries to oracles: no report, Runbook, check or
+export module may import the graph-database adapter, `cli.graphdb` or `neo4j` (AD-3).
 
 Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full
 `git log` history and fails on a shallow clone.
@@ -91,7 +103,7 @@ to fix, not to re-run.
 
 ## Artifacts
 
-`test-results/` (JUnit for P0 and the full run, `coverage.xml`) uploads on
+`test-results/` (JUnit for P0, the full run and the graph-database run, `coverage.xml`) uploads on
 every non-cancelled run, kept 30 days. These are the evidence files named in
 the test design's NFR table, so they upload on success too, not only on failure.
 
@@ -165,7 +177,7 @@ of AWS access and that the build command is deterministic.
 ## Running it locally
 
 ```bash
-make ci-local      # same commands, same order; gitleaks runs if installed (brew install gitleaks)
+make ci-local      # same commands, same order; the graph-database tests run if Docker is up, gitleaks if installed (brew install gitleaks)
 ```
 
 ## Coming later

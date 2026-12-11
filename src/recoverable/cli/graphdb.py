@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from recoverable.adapters.neo4j_graph import GraphDatabaseError, load as load_graph, run_query
 from recoverable.cli.discover import _fail, valid_catalog
@@ -22,13 +23,33 @@ def load(graph: Path, catalog: Path, uri: str) -> None:
 
 def blast_radius(component: str, queries: Path, uri: str) -> None:
     """Print the Business Services that depend on `component` as JSON."""
-    path = queries / "blast-radius.cypher"
+    rows = _query(queries / "blast-radius.cypher", uri, {"component": component})
+    print(json.dumps({"component": component, "business_services": [row["id"] for row in rows]}, indent=2))
+
+
+def critical_dependencies(business_service: str, queries: Path, uri: str) -> None:
+    """Print every Component `business_service` depends on, and whether critically, as JSON."""
+    rows = _query(queries / "critical-dependencies.cypher", uri, {"business_service": business_service})
+    dependencies = [
+        {"component": row["component"], "critical": row["critical"], "noncritical_reason": row["noncritical_reason"]}
+        for row in rows
+    ]
+    print(json.dumps({"business_service": business_service, "dependencies": dependencies}, indent=2))
+
+
+def concentration_risks(queries: Path, uri: str) -> None:
+    """Print the Components two or more Business Services critically depend on as JSON."""
+    rows = _query(queries / "concentration-risks.cypher", uri, {})
+    print(json.dumps({"concentration_risks": [row["component"] for row in rows]}, indent=2))
+
+
+def _query(path: Path, uri: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of the query in `path`; exit 1 if the file or the database is unusable."""
     try:
         cypher = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         _fail(path, exc)
     try:
-        rows = run_query(uri, cypher, {"component": component})
+        return run_query(uri, cypher, params)
     except GraphDatabaseError as exc:
         _fail("graphdb", exc)
-    print(json.dumps({"component": component, "business_services": [row["id"] for row in rows]}, indent=2))

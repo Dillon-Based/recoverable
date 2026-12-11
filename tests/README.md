@@ -45,7 +45,7 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 | `p2` | Medium (Tiers 2–3) | ≥90% pass |
 | `p3` | Low | best effort |
 | `live` | Needs the deployed estate and operator credentials | never in CI |
-| `graphdb` | Needs the local Neo4j from `make graphdb-up`; fails, never skips, when it is absent | outside the default selection and CI |
+| `graphdb` | Needs Neo4j (`make graphdb-up` locally, a service container in CI); fails, never skips, when it is absent | outside the default selection; CI job `graphdb` runs `make test-graphdb` against a Neo4j service container |
 
 ## Layout
 

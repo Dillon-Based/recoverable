@@ -1,5 +1,6 @@
 # PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
-# Runs every non-live test, the AD-1 import contract and gitleaks, with no AWS
+# Runs every non-live test, the graph-database equivalence tests against a Neo4j
+# service container, the import contracts and gitleaks, with no AWS
 # credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -99,6 +100,57 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+  # The Neo4j equivalence tests (P2-004, R-012): the named Cypher queries must equal
+  # core.graph. `make test-graphdb` exits 5 when no graphdb test is selected, the tests
+  # fail (never skip) when the database is unreachable, and the reconcile step fails on
+  # zero tests or a count that differs from discovery. Same image as graphdb/compose.yaml.
+  graphdb:
+    name: graph-database equivalence (Neo4j)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      neo4j:
+        image: neo4j:5.26.35-community
+        env:
+          NEO4J_AUTH: none
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell 'RETURN 1' || exit 1"
+          --health-interval 3s
+          --health-timeout 10s
+          --health-retries 40
+          --health-start-period 10s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Graph-database tests
+        env:
+          PYTEST_ADDOPTS: --junitxml=test-results/junit-graphdb.xml
+        run: make test-graphdb
+
+      - name: Reconcile executed vs discovered
+        run: uv run python scripts/reconcile_test_counts.py test-results/junit-graphdb.xml graphdb
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-graphdb-${{ github.run_attempt }}
           path: test-results/
           retention-days: 30
           if-no-files-found: warn
