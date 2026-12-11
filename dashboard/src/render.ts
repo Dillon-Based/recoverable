@@ -1,7 +1,7 @@
-import type { ComponentRisk, DependencyView, SiteData } from "./generated/site-data";
+import type { ComponentRisk, ControlView, DependencyView, SiteData } from "./generated/site-data";
 import { componentDetail, LEDGER_URL, mountGraph, NO_COMPONENTS, type MountedGraph } from "./graph";
 
-export type View = "overview" | "graph";
+export type View = "overview" | "graph" | "controls";
 export interface RenderOptions {
   view?: View;
   /** Run Cytoscape without a canvas; for tests. */
@@ -31,21 +31,31 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** The rail lists the views of the design brief; Control status does not exist yet. */
+export type ControlStatus = ControlView["status"];
+
+export const CONTROL_MARKS: Record<ControlStatus, string> = {
+  Evidenced: "✓",
+  Lapsed: "◷",
+  "No Evidence": "○",
+};
+export const CONTROL_STATUSES: ControlStatus[] = ["Evidenced", "Lapsed", "No Evidence"];
+export const NO_CONTROLS = "No Controls in the export";
+
+/** The rail lists the views of the design brief. */
 function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
   const nav = el(doc, "nav", undefined, "rail");
   nav.setAttribute("aria-label", "Views");
   nav.append(el(doc, "p", "Recoverable", "brand"));
   const list = el(doc, "ul");
-  const views: [string, View | null][] = [
+  const views: [string, View][] = [
     ["Overview", "overview"],
     ["Dependency graph", "graph"],
-    ["Control status", null],
+    ["Control status", "controls"],
   ];
   for (const [name, view] of views) {
     const active = view === current;
-    const item = el(doc, "li", undefined, active ? "view active" : view ? "view" : "view inactive");
-    if (view && navigate) {
+    const item = el(doc, "li", undefined, active ? "view active" : "view");
+    if (navigate) {
       const button = el(doc, "button", name);
       button.type = "button";
       button.addEventListener("click", () => navigate(view));
@@ -54,7 +64,6 @@ function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
       item.textContent = name;
     }
     if (active) item.setAttribute("aria-current", "page");
-    else if (!view) item.setAttribute("aria-disabled", "true");
     list.append(item);
   }
   nav.append(list);
@@ -178,6 +187,75 @@ function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
   return content;
 }
 
+function controlItem(doc: Document, control: ControlView): HTMLElement {
+  const item = el(doc, "li", undefined, `control control-${control.status.toLowerCase().replace(" ", "-")}`);
+  item.dataset.status = control.status;
+  const mark = el(doc, "span", CONTROL_MARKS[control.status], "mark");
+  mark.setAttribute("aria-hidden", "true");
+  const records = el(doc, "span", undefined, "control-records");
+  for (const id of control.record_ids) {
+    const link = el(doc, "a", id, "record-link");
+    link.href = LEDGER_URL;
+    link.target = "_blank";
+    link.rel = "noopener";
+    records.append(link, " ");
+  }
+  item.append(
+    el(doc, "span", control.id, "control-id"),
+    mark,
+    el(doc, "span", control.status, "status"),
+    el(doc, "span", control.latest_recorded_at ? day(control.latest_recorded_at) : "No record", "date"),
+    records,
+  );
+  return item;
+}
+
+/** Controls grouped by framework in export order; `filter` keeps only one Control Status. */
+function controlGroups(doc: Document, controls: ControlView[], filter: ControlStatus | null): HTMLElement {
+  const wrap = el(doc, "div", undefined, "control-groups");
+  const shown = controls.filter((c) => filter === null || c.status === filter);
+  if (shown.length === 0) {
+    wrap.append(el(doc, "p", filter ? `No Controls are ${filter}` : NO_CONTROLS, "empty"));
+    return wrap;
+  }
+  const frameworks = [...new Set(shown.map((c) => c.framework))];
+  for (const framework of frameworks) {
+    const group = el(doc, "section", undefined, "control-group");
+    group.dataset.framework = framework;
+    group.append(el(doc, "h2", framework));
+    const list = el(doc, "ul", undefined, "controls");
+    for (const control of shown.filter((c) => c.framework === framework)) list.append(controlItem(doc, control));
+    group.append(list);
+    wrap.append(group);
+  }
+  return wrap;
+}
+
+function controlsContent(doc: Document, data: SiteData): HTMLElement[] {
+  const h1 = el(doc, "h1", "Control status");
+  if (data.controls.length === 0) return [h1, el(doc, "p", NO_CONTROLS, "empty")];
+  const filters = el(doc, "div", undefined, "control-filters");
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "Filter by Control Status");
+  const groups = el(doc, "div");
+  let active: ControlStatus | null = null;
+  const buttons = new Map<ControlStatus | null, HTMLButtonElement>();
+  const show = (next: ControlStatus | null): void => {
+    active = next;
+    for (const [status, button] of buttons) button.setAttribute("aria-pressed", String(status === active));
+    groups.replaceChildren(controlGroups(doc, data.controls, active));
+  };
+  for (const status of [null, ...CONTROL_STATUSES]) {
+    const button = el(doc, "button", status ?? "All");
+    button.type = "button";
+    button.addEventListener("click", () => show(status));
+    buttons.set(status, button);
+    filters.append(button);
+  }
+  show(null);
+  return [h1, filters, groups];
+}
+
 function fillDetail(doc: Document, panel: Element, data: SiteData, id: string | null): void {
   const detail = id ? componentDetail(data, id) : null;
   if (!detail) {
@@ -288,6 +366,8 @@ export function render(root: HTMLElement, data: SiteData, options: RenderOptions
     const { content, start } = graphContent(doc, data, options, graphs);
     mount(root, figuresStrip(doc, data), content, view, navigate);
     start(root);
+  } else if (view === "controls") {
+    mount(root, figuresStrip(doc, data), controlsContent(doc, data), view, navigate);
   } else {
     mount(root, figuresStrip(doc, data), overviewContent(doc, data), view, navigate);
   }

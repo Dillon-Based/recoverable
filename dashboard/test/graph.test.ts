@@ -177,13 +177,6 @@ describe("graph view", () => {
     expect(root.querySelector(".detail .empty")?.textContent).toContain("Select a Component");
   });
 
-  it("keeps Control status disabled with no button", () => {
-    render(root, data, { view: "graph", headless: true });
-    const item = [...root.querySelectorAll(".rail li")].find((li) => li.textContent === "Control status")!;
-    expect(item.getAttribute("aria-disabled")).toBe("true");
-    expect(item.querySelector("button")).toBeNull();
-  });
-
   it("mountGraph reports selection", () => {
     const seen: (string | null)[] = [];
     const graph = mountGraph(document.createElement("div"), data, (id) => seen.push(id), { headless: true });

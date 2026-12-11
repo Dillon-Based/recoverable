@@ -136,3 +136,35 @@ section {
 .service-status.status-stale .mark, .service-status.status-stale .status { color: var(--stale); }
 .service-status.status-untested .mark, .service-status.status-untested .status, .status.none { color: var(--muted); }
 .record-link { color: var(--amber); overflow-wrap: anywhere; }
+
+.control-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.control-filters button {
+  font: inherit;
+  background: var(--ground);
+  color: var(--chalk);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.control-filters button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.control-filters button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.control-groups { display: grid; gap: 16px; }
+.controls { list-style: none; margin: 0; padding: 0; }
+.control {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 1.5rem 7rem 7rem minmax(0, 14rem);
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.control:first-child { border-top: 0; }
+@media (max-width: 600px) {
+  .control { grid-template-columns: 1.5rem 1fr; }
+  .control .control-id, .control .status, .control .date, .control .control-records { grid-column: 2; }
+  .control .mark { grid-column: 1; grid-row: 1; }
+}
+.control .date { color: var(--muted); }
+.control-records { overflow-wrap: anywhere; }
+.control-lapsed .mark, .control-lapsed .status { color: var(--stale); }
+.control-no-evidence .mark, .control-no-evidence .status { color: var(--muted); }
