@@ -165,16 +165,13 @@ def test_an_entry_point_missing_from_the_plans_blames_the_catalog(tmp_path):
 
 def _plan_with(tmp_path: Path, name: str, *, tags_all: dict | None) -> Path:
     """The committed plan plus one S3 bucket whose `tags_all` is `tags_all`, or with no such key when None."""
-    document = json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8"))
-    values = {} if tags_all is None else {"tags_all": tags_all}
-    document["planned_values"]["root_module"]["resources"].append(
-        {"address": "aws_s3_bucket.stray", "mode": "managed", "type": "aws_s3_bucket", "name": "stray", "values": values}
-    )
+    document = plans.with_planned_resource(json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8")), "aws_s3_bucket.stray", tags_all)
     path = tmp_path / name
     path.write_text(json.dumps(document), encoding="utf-8")
     return path
 
 
+@pytest.mark.covers("11.5:verify")
 def test_untagged_planned_resource_is_a_named_advisory_finding_and_exit_0(tmp_path):
     result = _from_plans(_plan_with(tmp_path, "head.json", tags_all={"team": "x"}))
 
@@ -182,6 +179,7 @@ def test_untagged_planned_resource_is_a_named_advisory_finding_and_exit_0(tmp_pa
     assert "- `demo-tag-missing` (advisory): planned resource aws_s3_bucket.stray has no recoverable:demo tag" in result.stdout
 
 
+@pytest.mark.covers("11.5:verify")
 def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_finding(tmp_path):
     assert "demo-tag-missing" not in _from_plans(plans.COMMITTED_PLAN).stdout
     assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "tagged.json", tags_all={"recoverable:demo": "true"})).stdout
@@ -199,14 +197,16 @@ def promoted_policies(tmp_path: Path) -> Path:
     return copy
 
 
+@pytest.mark.covers("11.6:verify")
 def test_every_shipped_policy_declares_advisory():
     for rego in sorted((ROOT / "policies").glob("*.rego")):
-        if rego.name.endswith("_test.rego"):
+        if rego.name.endswith("_test.rego") or rego.name == "lib.rego":
             continue
         text = rego.read_text(encoding="utf-8")
         assert 'severity := "advisory"' in text and "gating" not in text, rego.name
 
 
+@pytest.mark.covers("11.6:verify")
 def test_promoting_policy_d_changes_one_line_and_fails_the_check_on_the_untagged_fixture(tmp_path):
     head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
     copy = promoted_policies(tmp_path)
@@ -235,6 +235,7 @@ def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[s
     )
 
 
+@pytest.mark.covers("11.6:verify")
 def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upsert_still_exits_1(tmp_path):
     head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
     copy = promoted_policies(tmp_path)

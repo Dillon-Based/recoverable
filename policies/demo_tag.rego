@@ -5,6 +5,8 @@ package recoverable.demo_tag
 
 import rego.v1
 
+import data.recoverable.lib
+
 policy_id := "demo-tag-missing"
 
 version := "1.0.0"
@@ -14,10 +16,5 @@ severity := "advisory"
 deny contains result if {
 	some resource in input.planned_resources
 	object.get(resource.tags_all, "recoverable:demo", "") != "true"
-	result := {
-		"msg": sprintf("planned resource %s has no recoverable:demo tag", [resource.address]),
-		"policy_id": policy_id,
-		"version": version,
-		"severity": severity,
-	}
+	result := lib.finding(sprintf("planned resource %s has no recoverable:demo tag", [resource.address]), policy_id, version, severity)
 }

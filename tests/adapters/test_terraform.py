@@ -275,6 +275,7 @@ def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them
     assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc", "EXTabc", "rtbassoc-0abc", "Z0abc"}
 
 
+@pytest.mark.covers("11.5:verify")
 def test_planned_resources_list_address_type_and_tags_all_of_taggable_resources_only(tmp_path: Path) -> None:
     from recoverable.adapters.terraform import planned_resources
 
@@ -296,6 +297,7 @@ def test_planned_resources_list_address_type_and_tags_all_of_taggable_resources_
     ]
 
 
+@pytest.mark.covers("11.5:verify")
 def test_the_committed_plan_has_no_untagged_taggable_resource() -> None:
     from recoverable.adapters.terraform import planned_resources
 
