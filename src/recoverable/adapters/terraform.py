@@ -42,6 +42,7 @@ class _Resource(BaseModel):
 
 
 class _PlannedResource(_Resource):
+    address: str = ""
     values: dict[str, Any] = {}
 
 
@@ -98,6 +99,18 @@ def read_plan(path: Path) -> Snapshot:
     return _snapshot(flags, owners, plan, _peers(plan.planned_values.outputs, TerraformPlanError))
 
 
+def planned_resources(path: Path) -> list[dict[str, Any]]:
+    """Address, type and `tags_all` of each planned managed resource whose planned values have a `tags_all` key.
+
+    A resource without that key cannot carry tags, so it is left out. Raises OSError and TerraformPlanError as `read_plan` does.
+    """
+    return [
+        {"address": r.address or f"{r.type}.{r.name}", "type": r.type, "tags_all": r.values["tags_all"] or {}}
+        for r in _plan(path).planned_values.root_module.resources
+        if r.mode == "managed" and "tags_all" in r.values
+    ]
+
+
 def read_state(state_path: Path, plan_path: Path) -> Snapshot:
     """The deployed estate: Components and peer addresses from state, Declared Dependencies from the plan.
 
@@ -124,11 +137,11 @@ def read_state(state_path: Path, plan_path: Path) -> Snapshot:
 
 
 # Ids AWS makes for a managed resource, which Terraform records on it.
-_MADE_FOR_MANAGED = ("default_security_group_id", "default_network_acl_id", "main_route_table_id", "default_route_table_id")
+_MADE_FOR_MANAGED = ("default_security_group_id", "default_network_acl_id", "main_route_table_id", "default_route_table_id", "hosted_zone")
 
 
 # Types whose state `id` is the AWS resource id and which record no `arn`.
-_ID_IS_RESOURCE = {"aws_fis_experiment_template"}
+_ID_IS_RESOURCE = {"aws_fis_experiment_template", "aws_route_table_association"}
 
 
 def _managed(resources: list[_PlannedResource]) -> tuple[frozenset[str], frozenset[str]]:

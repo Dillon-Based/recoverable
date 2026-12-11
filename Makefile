@@ -1,6 +1,9 @@
 # Test targets. Stage targets (`demo`, `demo-up`, ...) arrive with
 # epic-sample-estate and call `recoverable <stage>`.
-.PHONY: install test test-p0 test-live lint-imports ci-local
+.PHONY: install test test-p0 test-live lint-imports ci-local policy-test
+
+# Conftest runs the Policies; CI installs this release (README, "Policies").
+CONFTEST_VERSION := 0.71.1
 
 install:
 	uv sync --locked
@@ -12,23 +15,36 @@ test-p0:
 	uv run pytest -m "p0 and not live" -x
 
 # Operator only, after `make demo`: needs the deployed estate and AWS credentials.
+# Records each live test's outcome per criterion it covers, for the traceability trace.
+# Planning files live only in the main checkout, so a worktree writes there too.
+LIVE_RESULTS ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/_bmad-output/test-artifacts/live-verification-results.json
+
+# Keep the option and path together so pytest does not treat an existing file as a test path.
 test-live:
-	RECOVERABLE_LIVE=1 uv run pytest -m live
+	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results="$(LIVE_RESULTS)"
 
 lint-imports:
 	uv run lint-imports
+
+policy-test:
+	conftest verify --policy policies
 
 # Same steps as the PR workflow (.github/workflows/test.yml), minus gitleaks.
 ci-local:
 	./scripts/ci-local.sh
 
-.PHONY: demo-up demo-down teardown-check
+.PHONY: demo demo-up demo-down teardown-check
+
+# Operator only: the whole loop (up, probe, discover, runbooks, one Experiment per target
+# Component, report, then checks). Leaves the estate up; commits and pushes nothing.
+demo:
+	RECOVERABLE_LIVE_RESULTS="$(LIVE_RESULTS)" ./scripts/demo.sh demo
 
 demo-up:
 	./scripts/demo.sh up
 
 demo-down:
-	./scripts/demo.sh down
+	RECOVERABLE_LIVE_RESULTS="$(LIVE_RESULTS)" ./scripts/demo.sh down
 
 # Read-only; `demo-down` already ends with it.
 teardown-check:
@@ -51,3 +67,33 @@ fixtures:
 # Operator only, on a deployed estate with AWS credentials. Never commits or pushes.
 experiment:
 	./scripts/experiment.sh
+
+.PHONY: graphdb-up graphdb-down test-graphdb
+
+# Local Neo4j Community in Docker (no AWS, no cost) for the graph-database queries.
+graphdb-up:
+	docker compose -f graphdb/compose.yaml up -d --wait
+
+graphdb-down:
+	docker compose -f graphdb/compose.yaml down -v
+
+# Fails (pytest exit 5) when no test is selected; the tests fail when the database is absent.
+# No xdist: every test clears and reloads the one shared database, so parallel workers would interleave.
+test-graphdb:
+	uv run pytest -m graphdb -p no:xdist
+
+.PHONY: dashboard dashboard-preview dashboard-smoke
+
+# Builds the whole published site into site/: the dashboard at the root, the report at site/report/
+# (scripts/build-pages.sh, as_of the HEAD commit time).
+dashboard:
+	./scripts/build-pages.sh
+
+# Serves the built site/ at http://localhost:4173 (run `make dashboard` first).
+dashboard-preview:
+	cd dashboard && npm run preview
+
+# The Playwright smoke test (P2-016) against vite preview of site/: every request is a static file
+# from the page's own origin. Needs a browser once: `cd dashboard && npx playwright install chromium`.
+dashboard-smoke: dashboard
+	cd dashboard && npm run smoke

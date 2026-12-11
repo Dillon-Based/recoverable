@@ -27,6 +27,7 @@ def _result(record: ExperimentRecord, business_service: str):
 
 @pytest.mark.live
 @pytest.mark.p1
+@pytest.mark.covers("5.5:verify")
 def test_card_network_passes_make_a_payment_without_aborting() -> None:
     record = _experiments("card-network")[-1]
     result = _result(record, "make-a-payment")
@@ -35,6 +36,7 @@ def test_card_network_passes_make_a_payment_without_aborting() -> None:
 
 @pytest.mark.live
 @pytest.mark.p1
+@pytest.mark.covers("5.5:verify")
 def test_forced_abort_is_recorded_and_the_normal_redis_run_follows_it() -> None:
     redis = _experiments("redis")
     aborted = [r for r in redis if r.body.aborted]
@@ -47,6 +49,7 @@ def test_forced_abort_is_recorded_and_the_normal_redis_run_follows_it() -> None:
 
 @pytest.mark.live
 @pytest.mark.p1
+@pytest.mark.covers("5.5:verify")
 def test_normal_redis_fails_make_a_payment_with_a_measured_recovery() -> None:
     record = next(r for r in reversed(_experiments("redis")) if not r.body.aborted)
     result = _result(record, "make-a-payment")

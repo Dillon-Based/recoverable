@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-09T16:43:09Z",
+  "as_of": "2026-12-11T19:07:38Z",
   "basis": "state",
   "components": [
     {
@@ -134,44 +134,6 @@
     }
   ],
   "schema_version": 1,
-  "unmanaged_resources": [
-    {
-      "id": "elastic-ip/eipalloc-028d3811874be4f78",
-      "type": "ec2:elastic-ip"
-    },
-    {
-      "id": "elastic-ip/eipalloc-06f004c198144eab4",
-      "type": "ec2:elastic-ip"
-    },
-    {
-      "id": "elastic-ip/eipalloc-0b4e0fddd62469569",
-      "type": "ec2:elastic-ip"
-    },
-    {
-      "id": "elastic-ip/eipalloc-0db58032665e02350",
-      "type": "ec2:elastic-ip"
-    },
-    {
-      "id": "experiment-template/EXTEhamkeFUs5xxBi",
-      "type": "fis:experiment-template"
-    },
-    {
-      "id": "policy/recoverable-fis-sidecar-20261208172339642000000007",
-      "type": "iam:policy"
-    },
-    {
-      "id": "role/recoverable-api-task-20261208172339112600000006",
-      "type": "iam:role"
-    },
-    {
-      "id": "role/recoverable-ledger-task-20261208172339112400000002",
-      "type": "iam:role"
-    }
-  ],
-  "unmapped_peers": [
-    {
-      "from": "payments-svc",
-      "peer": "card-network.recoverable.local"
-    }
-  ]
+  "unmanaged_resources": [],
+  "unmapped_peers": []
 }

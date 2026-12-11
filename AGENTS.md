@@ -8,21 +8,26 @@ The operator runs `make demo-up`, `make test-live` and `make demo-down`, because
 
 - **One estate per session:** most of the time is creating and deleting Multi-AZ RDS (about 15 min up, 10 min down). Redeploying is incremental. Keep one estate up for a working session: `make demo-up` once at the start, `make demo-up` again after each story (it applies only what changed and pushes new images), that story's live checks, then a single `make demo-down` at the end of the session. That teardown also checks each story's teardown criterion. Group stories whose acceptance needs the deployed estate into the same session, and verify the rest without AWS. Tear down before stopping for the day, since the estate bills by the hour.
 - **Checkout:** every checkout and worktree shares one Terraform state (`recoverable/estate.tfstate` in the bootstrap bucket). `make demo-up` deploys whatever code is in the current directory and replaces the estate from any other checkout. A live run that selects 0 tests ran in a checkout without the branch's live tests.
-- **Credentials for Terraform:** the pinned AWS provider (5.100) cannot read `aws login` credentials. It falls through to EC2 instance metadata (IMDS) and fails with `No valid credential sources found`. Export the login session into the shell first:
-
-  ```sh
-  aws login
-  eval "$(aws configure export-credentials --format env)"
-  aws sts get-caller-identity   # must print the role ARN before any make target
-  ```
-
-- **Expired exports:** exported keys outlive their session and override `aws login`, so every call fails with `Credentials were refreshed, but the refreshed credentials are still expired`. Recover with:
+- **Credentials for Terraform:** the pinned AWS provider (5.100) cannot read `aws login` credentials; it falls through to EC2 instance metadata (IMDS) and fails with `No valid credential sources found`. `aws login` keys also last only 15 minutes: the CLI and boto3 refresh them from the login cache, but an exported copy cannot refresh. The operator's `~/.aws/config` has a `recoverable-terraform` profile whose `credential_process` runs `aws configure export-credentials --profile default`, so the provider refreshes its own keys mid-apply (README, "AWS credentials"). Hand over this login block, and never one that `eval`s `export-credentials` into the shell:
 
   ```sh
   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
+  aws login --profile default            # aws login writes to $AWS_PROFILE, so name it
+  export AWS_PROFILE=recoverable-terraform
+  aws sts get-caller-identity            # must print the role ARN before any make target
   ```
 
-  Then repeat the login block above. If keys expire mid-apply (the first `demo-up` waits 15-20 min on Multi-AZ RDS), refresh and run `make demo-up` again. Terraform resumes from state.
+  Raw `terraform` commands then need nothing more: `terraform -chdir=infra/estate output -raw api_url`. `make demo`, `demo-up`, `demo-down` and `discover` source `scripts/aws-creds.sh`, which uses the profile when it exists (falling back to a fresh export per Terraform call) and refuses to start while `AWS_CREDENTIAL_EXPIRATION` shows exported keys.
+
+- **Expired exports:** exported keys outlive their 15-minute session and override `aws login`, so every call fails with `ExpiredToken` or `Credentials were refreshed, but the refreshed credentials are still expired`. Run the login block above, which starts with the `unset`.
+
+- **`errored.tfstate` after a failed apply:** when keys expire during an apply, Terraform cannot write state to S3 and saves `infra/estate/errored.tfstate` in the checkout that ran it. Running `make demo-up` again before pushing it re-creates resources that already exist (`DBInstanceAlreadyExists`). Before pushing, compare it with `terraform state pull`: same `lineage`, a serial at least as high, and no resource present only in S3. Also list resources whose instance has `"status": "tainted"`: a create whose wait failed is tainted even when the resource finished, and pushing it makes the next apply destroy and re-create it (for RDS, another 20 minutes). Then push, untaint what is healthy, and check the plan replaces nothing:
+
+  ```sh
+  terraform -chdir=infra/estate state push errored.tfstate     # -force only when serials match and the file is a strict superset
+  terraform -chdir=infra/estate untaint aws_db_instance.postgres   # only if `available` in RDS
+  terraform -chdir=infra/estate plan | grep -E 'must be replaced|will be destroyed'   # expect nothing
+  ```
 
 ## AWS skills and MCP tools
 

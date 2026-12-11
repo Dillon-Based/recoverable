@@ -133,6 +133,7 @@ def test_boundary_value_is_accepted(document, path, field, value):
     _parse(document)
 
 
+@pytest.mark.covers("2.2:AC-2")
 def test_aborted_result_cannot_pass(document):
     _at(document, RESULT).update(aborted=True, passed=True)
 
@@ -147,6 +148,7 @@ def test_aborted_and_failed_result_is_accepted(document):
     assert (result.aborted, result.passed) == (True, False)
 
 
+@pytest.mark.covers("2.2:AC-2")
 def test_result_without_a_timeline_is_refused(document):
     del document["body"]["probe_timelines"]["view-balance"]
 

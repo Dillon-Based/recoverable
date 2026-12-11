@@ -58,6 +58,19 @@ jobs:
           enable-cache: true
           cache-dependency-glob: head/uv.lock
 
+      - name: Install Conftest 0.71.1
+        env:
+          CONFTEST_VERSION: "0.71.1"
+          CONFTEST_SHA256: c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/conftest.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          echo "${CONFTEST_SHA256}  $archive" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/conftest-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/conftest-bin" conftest
+          echo "$RUNNER_TEMP/conftest-bin" >> "$GITHUB_PATH"
+
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false

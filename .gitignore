@@ -15,6 +15,7 @@ coverage.xml
 
 # Build outputs never committed (AD-10)
 site/
+dashboard/node_modules/
 
 # Local environment
 .env

@@ -37,6 +37,12 @@ Set up once more, for `experiment.yml` (it reuses the environment and the variab
 - [ ] `main` must let `github-actions[bot]` push directly. If `main` is branch-protected, add the bot to the bypass list, or the workflow cannot commit the record
 - [ ] After merge, with the estate up: Actions → `experiment` → **Run workflow** on `main` with `component` = `card-network`. One `evidence/ledger/*-experiment-*.jsonl` and the affected Runbooks appear on `main`
 
+Set up once, for `sli.yml` (it uses no AWS role, variable or secret, only the run's own `github.token`):
+
+- [ ] `main` must let `github-actions[bot]` push directly (the same bypass as for `experiment.yml`), or the workflow cannot commit the day's file
+- [ ] Settings → Actions → General → Workflow permissions: the workflow asks for `actions: read` and `contents: write` itself, so the repository default can stay read-only
+- [ ] After merge: Actions → `sli` → **Run workflow** on `main`. One `slo/sli/<yesterday>.jsonl` appears on `main` and Pages rebuilds; a second run makes no commit
+
 The ARN contains the account id. It is not a credential, but a variable is not
 masked, so it can show in this public repository's run logs.
 

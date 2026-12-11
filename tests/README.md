@@ -10,6 +10,8 @@ scenario list are in `_bmad-output/test-artifacts/test-design/`.
 uv sync --locked          # creates .venv with Python 3.12 and the dev group
 ```
 
+The check CLI tests also need Conftest 0.71.1 on PATH (`brew install conftest`); `make policy-test` runs `conftest verify --policy policies`.
+
 `cp .env.example .env` is needed only for live verifications.
 
 ## Running
@@ -18,18 +20,19 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | --- | --- |
 | Everything that runs on a PR (default excludes `live`) | `make test` or `uv run pytest -n auto` |
 | P0 only, stop at first failure | `make test-p0` |
-| One priority band | `uv run pytest -m "p1 and not live"` |
+| One priority band | `uv run pytest -m "p1 and not live and not graphdb"` |
 | One file / one test | `uv run pytest tests/test_repo_guards.py -k shallow` |
 | Debug a failure | `uv run pytest -x --pdb -p no:xdist tests/...` |
 | Coverage | `uv run pytest --cov --cov-report=term-missing` |
 | Import contract (AD-1) | `make lint-imports` |
-| Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
+| Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`; records results, see below) |
+| Graph-database tests (local Neo4j in Docker) | `make graphdb-up`, `make test-graphdb`, `make graphdb-down` |
 | Mirror PR CI locally | `make ci-local` |
 | Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
 | Check a ledger change before pushing | `uv run recoverable ledger-guard --base origin/main` |
 
-`addopts` in `pyproject.toml` adds `-m "not live"`. A later `-m` on the command
-line replaces it, so always write `and not live` when you select by priority.
+`addopts` in `pyproject.toml` adds `-m "not live and not graphdb"`. A later `-m` on the command
+line replaces it, so always write `and not live and not graphdb` when you select by priority.
 `conftest.py` skips `live` tests anyway unless `RECOVERABLE_LIVE=1`, so a
 mistaken selector can never reach AWS.
 
@@ -44,6 +47,42 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 | `p2` | Medium (Tiers 2–3) | ≥90% pass |
 | `p3` | Low | best effort |
 | `live` | Needs the deployed estate and operator credentials | never in CI |
+| `graphdb` | Needs Neo4j (`make graphdb-up` locally, a service container in CI); fails, never skips, when it is absent | outside the default selection; CI job `graphdb` runs `make test-graphdb` against a Neo4j service container |
+| `covers("5.2:AC-3", ...)` | The acceptance criteria the test establishes, as `<epic>.<story>:<AC-n\|verify>` | traceability only; never selects or skips. `conftest.py` rejects a malformed id at collection |
+
+### Tracing a test to its criterion
+
+Mark a test with the criteria its assertions establish, not every criterion it touches:
+`@pytest.mark.covers("5.2:AC-3")`. The id is the story ref and the criterion's local id
+from its plan (`AC-n`), or `verify` for a story whose ticket has only a `verify` line. Vitest
+and Playwright titles carry the same ids as a prefix: `it("[8.5:AC-2] lists both Business
+Services", ...)`. Find a criterion's tests with `grep -rn '5.2:AC-3' tests dashboard`. The
+traceability trace still reads each test's assertions; a marker makes the lookup exact, it is
+not evidence by itself.
+
+### Live results for the trace
+
+`make test-live` passes `--live-results`, which writes each live test's outcome once per
+criterion it `covers` into `_bmad-output/test-artifacts/live-verification-results.json` of the
+main checkout (override with `make test-live LIVE_RESULTS=path`). That is the file the
+traceability trace reads as live evidence. Status is `pass`, `fail`, `blocked` (setup failed,
+e.g. no estate) or `skipped`. A re-run replaces the records of the tests it ran and keeps the
+rest. Each record carries the commit it observed; the trace counts only a `pass` at the commit
+it traces, so redeploy, re-run and re-trace together. Run from a clean tree: with uncommitted
+changes the producer notes it, and records carry no SHA so the trace will not count them.
+Pass `--live-results=PATH` with `RECOVERABLE_LIVE=1` to record a targeted run. A live test with no
+`covers` marker runs but is not recorded; the run lists it.
+
+`make demo` and `make demo-down` also write to this manifest. Start with a clean checkout
+and use the same checkout, commit, estate and `LIVE_RESULTS` path for both commands.
+The recorder verifies the deployed ALB Probes, Discovery graph and stamped record,
+the report, and the calibration results when a completed RDS failover is observed.
+Teardown supplies the clean estate check and bootstrap bucket evidence, and records
+trace-bucket removal if it observed exported traces beforehand. The combined
+`7.6:verify` result stays blocked until the matching teardown passes. The
+`.demo-session.json` sidecar holds the pending demo; keep it until teardown.
+Demo-generated state, Runbooks and new ledger files do not invalidate the starting SHA.
+The recorder preserves the command's exit status and keeps other producers' rows.
 
 ## Layout
 

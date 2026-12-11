@@ -14,17 +14,21 @@ pytestmark = pytest.mark.p1
 
 BUILDS = "only core.evidence builds records (AD-6)"
 WRITES = "only adapters.ledger_store writes records (AD-6)"
+NEO4J_ADAPTER = "only cli.graphdb uses the Neo4j adapter (AD-1, AD-3)"
+NEO4J_DRIVER = "only adapters.neo4j_graph imports neo4j (AD-3)"
 READS = "only cli.discover and cli.check read Terraform and traces (AD-2, AD-8)"
 
 
-def _lint(repo_root: Path, workspace: Path, planted: str | None) -> subprocess.CompletedProcess:
-    """Run lint-imports on a copy of the source, optionally with an extra adapter."""
+def _lint(
+    repo_root: Path, workspace: Path, planted: str | None, where: str = "adapters"
+) -> subprocess.CompletedProcess:
+    """Run lint-imports on a copy of the source, optionally with an extra module in `where`."""
     shutil.copy(repo_root / "pyproject.toml", workspace)
     shutil.copytree(
         repo_root / "src", workspace / "src", ignore=shutil.ignore_patterns("__pycache__")
     )
     if planted:
-        module = workspace / "src/recoverable/adapters/planted.py"
+        module = workspace / f"src/recoverable/{where}/planted.py"
         module.write_text(planted + "\n", encoding="utf-8")
     # PYTHONPATH puts the copy ahead of the editable install of the real source.
     return subprocess.run(
@@ -37,6 +41,7 @@ def _lint(repo_root: Path, workspace: Path, planted: str | None) -> subprocess.C
     )
 
 
+@pytest.mark.covers("1.1:AC-4", "1.5:AC-1", "1.12:verify", "1.13:AC-3", "2.1:AC-3", "2.7:AC-1", "3.1:AC-3", "3.2:AC-2", "3.3:AC-4", "3.4:AC-3", "3.5:AC-3", "4.1:AC-4", "4.2:verify", "5.1:AC-4", "5.2:AC-4", "5.4:AC-4", "6.2:verify", "8.3:verify", "10.1:AC-3", "10.2:AC-2", "10.3:AC-3")
 def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
     result = _lint(repo_root, tmp_path, None)
 
@@ -53,9 +58,29 @@ def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
         ("from recoverable.adapters import otel_s3", READS),
     ],
 )
+@pytest.mark.covers("2.1:AC-3", "3.3:AC-3", "6.2:verify")
 def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken):
     result = _lint(repo_root, tmp_path, planted)
 
     assert result.returncode != 0
     assert f"{broken} BROKEN" in result.stdout, result.stdout + result.stderr
     assert "recoverable.adapters.planted" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("where", "planted", "broken"),
+    [
+        ("core", "from recoverable.adapters import neo4j_graph", NEO4J_ADAPTER),
+        ("adapters", "from recoverable.adapters.neo4j_graph import load", NEO4J_ADAPTER),
+        ("core", "import neo4j", NEO4J_DRIVER),
+        ("adapters", "from neo4j import GraphDatabase", NEO4J_DRIVER),
+        ("cli", "import neo4j", NEO4J_DRIVER),
+    ],
+)
+@pytest.mark.covers("10.1:AC-3", "10.3:AC-3")
+def test_planted_neo4j_import_breaks_its_contract(repo_root, tmp_path, where, planted, broken):
+    result = _lint(repo_root, tmp_path, planted, where)
+
+    assert result.returncode != 0
+    assert f"{broken} BROKEN" in result.stdout, result.stdout + result.stderr
+    assert f"recoverable.{where}.planted" in result.stdout

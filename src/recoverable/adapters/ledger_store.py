@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -44,3 +45,12 @@ def load_records(ledger_root: Path) -> list[Record]:
         except ValueError as error:
             raise ValueError(f"{path}: {error}") from error
     return records
+
+
+def write_sli_file(root: Path, day: datetime.date, data: bytes) -> Path:
+    """Write `<root>/<day>.jsonl` to a new file; raise FileExistsError if it is there."""
+    path = root / f"{day.isoformat()}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as stream:
+        stream.write(data)
+    return path

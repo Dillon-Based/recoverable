@@ -9,23 +9,36 @@ The workflows that reach AWS today are `aws-oidc.yml` and `experiment.yml` (belo
 
 ## Jobs
 
-All three run in parallel; the PR is green only when all three pass.
+Every job runs in parallel; the PR is green only when all of them pass.
 
 | Job | What it proves | Command |
 | --- | --- | --- |
 | `import contract (AD-1)` | `recoverable.core` imports no adapters, cli, boto3/botocore, httpx, ulid or subprocess; layers run cli → adapters → core | `uv run lint-imports` |
 | `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
+| `graph-database equivalence (Neo4j)` | The named Cypher queries in `graphdb/queries/` equal `core.graph` (P2-004, R-012) against a Neo4j Community service container, the same image as `graphdb/compose.yaml`; it fails when the database is unreachable or no `graphdb` test runs, never skips | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
+| `dashboard (Tier 2)` | In `dashboard/` on Node 24: the generated types match `schemas/site-data.schema.json`, the TypeScript compiles, the Vitest tests pass, and the built site loads in Chromium with only same-origin static requests (P2-016) | `npm ci`, `npm run types:check`, `npx tsc --noEmit`, `npm test`, `./scripts/build-pages.sh`, `npm run smoke` |
 
 `pytest (non-live)` steps:
 
 ```bash
 uv sync --locked
 uv run recoverable schemas --check
-uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
-uv run pytest -m "not live" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
-uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+uv run pytest -m "p0 and not live and not graphdb" -x --junitxml=test-results/junit-p0.xml
+uv run pytest -m "not live and not graphdb" -n auto --cov --cov-report=xml:test-results/coverage.xml --cov-report=term --junitxml=test-results/junit.xml
+uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
 ```
+
+`graph-database equivalence (Neo4j)` steps, once the service container reports healthy (`cypher-shell 'RETURN 1'`):
+
+```bash
+uv sync --locked
+PYTEST_ADDOPTS=--junitxml=test-results/junit-graphdb.xml make test-graphdb
+uv run python scripts/reconcile_test_counts.py test-results/junit-graphdb.xml graphdb
+```
+
+The import contracts also hold the queries to oracles: no report, Runbook, check or
+export module may import the graph-database adapter, `cli.graphdb` or `neo4j` (AD-3).
 
 Checkout uses `fetch-depth: 0` because the P0-002 ledger guard reads full
 `git log` history and fails on a shallow clone.
@@ -91,7 +104,7 @@ to fix, not to re-run.
 
 ## Artifacts
 
-`test-results/` (JUnit for P0 and the full run, `coverage.xml`) uploads on
+`test-results/` (JUnit for P0, the full run and the graph-database run, `coverage.xml`) uploads on
 every non-cancelled run, kept 30 days. These are the evidence files named in
 the test design's NFR table, so they upload on success too, not only on failure.
 
@@ -136,18 +149,70 @@ shares the `repo-writer` concurrency group with every other writer of generated
 files (AD-13) and never cancels a run in progress. A run that fails after writing
 a record still pushes the record, then fails the job. `tests/test_experiment_workflow.py`
 pins the trigger, the environment, the group and the guard-before-push order.
-Setup is in `ci-secrets-checklist.md`. The Pages rebuild AD-13 calls after a
-push is not wired: no Pages workflow exists yet.
+Setup is in `ci-secrets-checklist.md`. `pages.yml` (below) rebuilds the
+report after a push to `main`.
+
+## `sli.yml`: the daily SLI file
+
+Runs daily at 00:17 UTC (`schedule`) and by hand (`workflow_dispatch`) with an optional `day`
+(`YYYY-MM-DD`, default yesterday in UTC; a malformed day, or today or a later day, fails before checkout (a partial day would be frozen by the write-once rule)). It
+harvests that day with `recoverable slo harvest` and the run's own `github.token`
+(`actions: read`, `contents: write` on the job; `permissions: {}` on top), runs the ledger guard,
+commits only `slo/sli` as "sli: harvest DAY" and pushes to `main` with rebase-and-retry (the
+guard runs before every attempt, up to 5). It shares the `repo-writer` group and never cancels a
+run in progress. Its `pages` job calls `pages.yml` after the push, and only when one happened
+(a push made with `GITHUB_TOKEN` starts no workflow, AD-13).
+
+- **A run does nothing if the day's file is already on `main`:** no harvest, no commit, no Pages
+  call, exit 0. A day is written once and never merged into. A real harvest failure (API 403, a
+  bad graph) still fails the run.
+- **No AWS role and no secret.** It needs a `main` that lets `github-actions[bot]` push
+  (`ci-secrets-checklist.md`).
+- Scheduled workflows run only from the default branch, and GitHub disables them after 60 days
+  without repository activity; re-enable one under Actions if that happens.
+
+`tests/test_sli_workflow.py` pins the triggers, the permissions, the group, the guard-before-push
+loop and the Pages call, runs `actionlint` when installed, and dry-runs the steps against a local
+bare origin and recorded API responses (first run, repeat run, a lost race, a rebase conflict).
+
+## `pages.yml`: the published site
+
+Runs on every push to `main`, on manual dispatch and when called (`workflow_call`). The
+`build` job checks out the tip of `main`, installs Node 24 and uv, runs
+`./scripts/build-pages.sh` (`npm ci`, then the build) and uploads `site/`; the `deploy` job, in
+the `github-pages` environment, publishes it. The dashboard is at
+https://dillon-based.github.io/recoverable/ and the Jinja report at `/report/`.
+
+- **Called by `experiment.yml` and `sli.yml`:** a push made with `GITHUB_TOKEN` starts no workflow, so
+  each one's `pages` job calls this one after its push (when the push happened; for the
+  Experiment workflow whatever the Experiment's exit code), with `contents: read`, `pages: write` and
+  `id-token: write` (AD-13). The build checks out `main`, not the calling commit, so it
+  includes that push.
+
+- **as_of is the HEAD commit time** (UTC, from `git show`), so one commit gives one page
+  (AD-5). Run `./scripts/build-pages.sh` locally to write the same `site/` the workflow
+  publishes; `--out DIR` changes the directory and other arguments go to `recoverable report`.
+- **Permissions:** `contents: read`, `pages: write` and `id-token: write` (the last is what
+  `deploy-pages` uses to prove the deployment). No AWS role, no secret, no
+  `configure-aws-credentials`. Actions are pinned to commit SHAs, and checkout runs with
+  `persist-credentials: false`.
+- **Concurrency:** group `pages`, never cancelling a deployment in progress.
+- **Repository setting (once, by the owner):** Settings > Pages > Build and deployment >
+  Source: **GitHub Actions**. Until it is set, the first run's `configure-pages` step
+  fails with a Pages-not-enabled error; set it and re-run the workflow.
+- `site/` is never committed (AD-10); the Pages artifact is the only copy.
+
+`tests/test_pages_workflow.py` pins the triggers, the permissions, the SHA pins, the absence
+of AWS access and that the build command is deterministic.
 
 ## Running it locally
 
 ```bash
-make ci-local      # same commands, same order; gitleaks runs if installed (brew install gitleaks)
+make ci-local      # same commands, same order; the graph-database tests run if Docker is up, gitleaks if installed (brew install gitleaks)
 ```
 
 ## Coming later
 
-- **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
 - **`conftest verify` (P2-012)** becomes a step of this workflow when `policies/` exists.
 - **More workflows that reach AWS** (the Resilience Check) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
 

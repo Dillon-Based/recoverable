@@ -1,6 +1,8 @@
 # PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
-# Runs every non-live test, the AD-1 import contract and gitleaks, with no AWS
-# credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
+# Runs every non-live test, the graph-database equivalence tests against a Neo4j
+# service container, the import contracts, `terraform validate` and `terraform test` on
+# infra/estate (no backend, no credentials), the dashboard checks (types, tsc,
+# Vitest, a Playwright smoke test) and gitleaks, with no AWS credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: test
@@ -58,6 +60,44 @@ jobs:
       - name: lint-imports
         run: uv run lint-imports
 
+  # infra/estate must stay valid and keep passing its mock-provider tests (epic-experiments 5.3,
+  # epic-resilience-check 6.4). `-backend=false` keeps it off the shared state bucket, and the
+  # mock providers in tests/*.tftest.hcl make no AWS call, so no credentials are present.
+  terraform:
+    name: terraform validate and test (infra/estate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TF_IN_AUTOMATION: "1"
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Cache the provider downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tf-plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/estate/.terraform.lock.hcl') }}
+
+      - name: Init without a backend
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          terraform -chdir=infra/estate init -backend=false -input=false
+
+      - name: Validate
+        run: terraform -chdir=infra/estate validate
+
+      - name: Test
+        run: terraform -chdir=infra/estate test
+
   test:
     name: pytest (non-live)
     runs-on: ubuntu-latest
@@ -77,20 +117,36 @@ jobs:
       - name: Install
         run: uv sync --locked
 
+      - name: Install Conftest 0.71.1
+        env:
+          CONFTEST_VERSION: "0.71.1"
+          CONFTEST_SHA256: c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/conftest.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          echo "${CONFTEST_SHA256}  $archive" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/conftest-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/conftest-bin" conftest
+          echo "$RUNNER_TEMP/conftest-bin" >> "$GITHUB_PATH"
+
+      - name: Policy tests
+        run: conftest verify --policy policies
+
       - name: Schema drift
         run: uv run recoverable schemas --check
 
       - name: P0, fail fast
-        run: uv run pytest -m "p0 and not live" -x --junitxml=test-results/junit-p0.xml
+        run: uv run pytest -m "p0 and not live and not graphdb" -x --junitxml=test-results/junit-p0.xml
 
       - name: All non-live tests (parallel, coverage)
         run: >-
-          uv run pytest -m "not live" -n auto
+          uv run pytest -m "not live and not graphdb" -n auto
           --cov --cov-report=xml:test-results/coverage.xml --cov-report=term
           --junitxml=test-results/junit.xml
 
       - name: Reconcile executed vs discovered
-        run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live"
+        run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
 
       # Evidence, not just debugging: JUnit and coverage.xml are the NFR artifacts
       # named in test-design-qa.md, so they upload on success too.
@@ -99,6 +155,57 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+  # The Neo4j equivalence tests (P2-004, R-012): the named Cypher queries must equal
+  # core.graph. `make test-graphdb` exits 5 when no graphdb test is selected, the tests
+  # fail (never skip) when the database is unreachable, and the reconcile step fails on
+  # zero tests or a count that differs from discovery. Same image as graphdb/compose.yaml.
+  graphdb:
+    name: graph-database equivalence (Neo4j)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      neo4j:
+        image: neo4j:5.26.35-community
+        env:
+          NEO4J_AUTH: none
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell 'RETURN 1' || exit 1"
+          --health-interval 3s
+          --health-timeout 10s
+          --health-retries 40
+          --health-start-period 10s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Graph-database tests
+        env:
+          PYTEST_ADDOPTS: --junitxml=test-results/junit-graphdb.xml
+        run: make test-graphdb
+
+      - name: Reconcile executed vs discovered
+        run: uv run python scripts/reconcile_test_counts.py test-results/junit-graphdb.xml graphdb
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-graphdb-${{ github.run_attempt }}
           path: test-results/
           retention-days: 30
           if-no-files-found: warn
@@ -122,6 +229,47 @@ jobs:
           # Personal-account repo: no GITLEAKS_LICENSE needed. Read-only token, so no PR comments.
           GITLEAKS_ENABLE_COMMENTS: "false"
 
-  # Tier 2 (epic-dashboard) adds a job here: `npm ci`, `tsc --noEmit`,
-  # `npm test` (Vitest) and one Playwright smoke test against `vite preview`
-  # of the built site (P2-016). Deferred by decision on 2026-12-07.
+  dashboard:
+    name: dashboard (Tier 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - run: npm ci
+
+      - name: generated types match the schema
+        run: npm run types:check
+
+      - run: npx tsc --noEmit
+
+      - run: npm test
+
+      # P2-016: build the whole site as Pages does, then load it in a browser through `vite preview`
+      # and assert that every request is a static file from its own origin.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --locked
+        working-directory: .
+
+      - run: ./scripts/build-pages.sh
+        working-directory: .
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: smoke test on vite preview
+        run: npm run smoke

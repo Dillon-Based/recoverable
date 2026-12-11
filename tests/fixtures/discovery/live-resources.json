@@ -109,5 +109,10 @@
     "arn": "arn:aws:ec2:us-east-1:000000000000:elastic-ip/eipalloc-0b4e0fddd62469569",
     "type": "ec2:elastic-ip",
     "tags": {}
+  },
+  {
+    "arn": "arn:aws:ec2:us-east-1:000000000000:vpc-block-public-access-options",
+    "type": "ec2:vpc-block-public-access-options",
+    "tags": {}
   }
 ]

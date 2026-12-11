@@ -35,6 +35,7 @@ def repo(tmp_path: Path) -> Path:
     return repo
 
 
+@pytest.mark.covers("2.4:AC-1")
 def test_only_a_new_file_exits_0(repo):
     write(repo, "evidence/ledger/2026/second.jsonl", "{}\n")
     commit_all(repo)
@@ -53,6 +54,7 @@ def test_only_a_new_file_exits_0(repo):
     ],
     ids=["modified-line", "renamed", "deleted"],
 )
+@pytest.mark.covers("2.4:AC-1")
 def test_a_rewrite_exits_1_naming_status_and_path(repo, change, reported):
     change(repo)
     commit_all(repo)
@@ -92,6 +94,7 @@ def test_outside_a_repository_exits_2(tmp_path):
     assert "Traceback" not in result.stderr
 
 
+@pytest.mark.covers("2.4:AC-3")
 def test_schemas_check_names_the_file_and_schemas_rewrites_it(tmp_path):
     missing = _run(tmp_path, "schemas", "--check")
     assert missing.returncode == 1

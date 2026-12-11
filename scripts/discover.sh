@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Terraform gets refreshing credentials; the Python steps refresh from the login cache themselves.
+# shellcheck source=scripts/aws-creds.sh
+source scripts/aws-creds.sh
+
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
   echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2
   exit 1

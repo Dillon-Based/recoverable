@@ -9,6 +9,7 @@ from tests.support.sample_app import REPO_ROOT
 
 
 @pytest.mark.skipif(not os.environ.get("RECOVERABLE_S3_TEST_ENDPOINT"), reason="requires disposable Moto S3 endpoint")
+@pytest.mark.covers("1.9:AC-4")
 def test_force_destroy_removes_unmanaged_trace_object(tmp_path):
     endpoint = os.environ["RECOVERABLE_S3_TEST_ENDPOINT"]
     source = (REPO_ROOT / "infra/estate/tracing.tf").read_text()

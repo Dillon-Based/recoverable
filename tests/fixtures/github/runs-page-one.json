@@ -1,0 +1,35 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<{api}/repos/octo/demo/actions/workflows/resilience-check.yml/runs?status=completed&created=2026-12-10&per_page=100&page=2>; rel=\"next\""
+  },
+  "body": {
+    "total_count": 5,
+    "workflow_runs": [
+      {
+        "id": 101,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "run_started_at": "2026-12-10T10:00:00Z",
+        "updated_at": "2026-12-10T10:01:59Z"
+      },
+      {
+        "id": 102,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "run_started_at": "2026-12-10T11:00:00Z",
+        "updated_at": "2026-12-10T11:02:01Z"
+      },
+      {
+        "id": 103,
+        "name": "resilience-check",
+        "conclusion": "failure",
+        "status": "completed",
+        "run_started_at": "2026-12-10T12:00:00Z",
+        "updated_at": "2026-12-10T12:00:30Z"
+      }
+    ]
+  }
+}

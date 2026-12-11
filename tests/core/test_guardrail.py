@@ -16,6 +16,7 @@ def test_allows_tagged_single_component() -> None:
     assert decision.allowed and decision.reasons == ()
 
 
+@pytest.mark.covers("5.2:AC-1")
 def test_reports_every_reason() -> None:
     decision = guardrail_decision(
         ["redis", "api"], "redis", {"redis": {}, "/p": {DEMO_TAG: "false"}}

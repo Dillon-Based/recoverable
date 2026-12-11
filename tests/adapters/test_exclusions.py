@@ -16,6 +16,7 @@ SAMPLE = ROOT / "tests/fixtures/discovery/live-resources.json"
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.5:AC-1")
 def test_the_sample_listing_leaves_nothing_unmanaged() -> None:
     assert find_unmanaged(read_listing(SAMPLE), [], [], load_exclusions(COMMITTED)) == ()
 
@@ -74,6 +75,7 @@ _NEAR_MISSES = [
     _near("bucket", "s3:bucket", {"projects": "x"}),
     _near("role/ticketscope-hand-made", "iam:role"),
     _near("security-group/sg-1", "ec2:security-group"),
+    _near("vpc-block-public-access-options", "ec2:vpc"),
     _near("elastic-ip/eipalloc-1", "ec2:vpc-endpoint"),
     _near("vpc/vpc-1", "ec2:vpc"),
     _near("managed-instance/mi-1", "ssm:managed-instance", {"OTHER": "x"}),

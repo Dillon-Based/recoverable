@@ -1,10 +1,49 @@
 # Recoverable
 
-A minimal, disposable payments estate and a continuous health probe.
+Recoverable is a minimal, disposable payments estate with a tool that discovers what each Business Service depends on and writes a Runbook for it. It then injects real faults (Experiments) into the running estate and records how long each service stayed disrupted as evidence in an append-only ledger. A pull request that changes the infrastructure gets a Resilience Check comment showing the Runbook Diffs, Untested Dependencies and new Concentration Risks it would cause.
+
+```mermaid
+flowchart LR
+    D[Discover<br/>Components and Dependencies] --> R[Runbook<br/>per Business Service]
+    R --> E[Experiment<br/>inject a fault]
+    E --> L[Evidence<br/>ledger record]
+    L --> C[PR check<br/>Resilience Check comment]
+    C -.->|the next change| D
+    L -.->|status and Coverage| R
+```
+
+**How this was built.** The project was built with AI-assisted tools: Claude Code wrote the code and tests, working story by story under the BMad method under a person's direction, with the live AWS steps run by the operator.
+
+- [Dashboard](https://dillon-based.github.io/recoverable/) and [report](https://dillon-based.github.io/recoverable/report/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-site)).
+- [Sample Runbook](runbooks/make-a-payment.md): the generated Runbook for the Make a payment Business Service.
+- Control Map: the Controls each record type evidences, in [NIST CSF 2.0](controls/nist-csf-2.0.yaml), [DORA](controls/dora.yaml) and [PRA/FCA](controls/pra-fca.yaml).
+
+The sections below are for the operator who runs the estate.
 
 ## Prerequisites
 
-Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished.
+Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished. The Resilience Check and its tests also need Conftest 0.71.1 on PATH (`brew install conftest`, or the pinned release from the Conftest GitHub releases); `make policy-test` runs the Policies' own tests.
+
+### AWS credentials
+
+Sign in with `aws login`. Its keys last 15 minutes; the AWS CLI and boto3 refresh them from the login cache for up to 12 hours, but the pinned Terraform AWS provider (5.100) cannot read that cache. Add this profile to `~/.aws/config` once, so Terraform gets the same refreshing keys through `credential_process`:
+
+```ini
+[profile recoverable-terraform]
+region = us-east-1
+credential_process = aws configure export-credentials --profile default --format process
+```
+
+Then, in each terminal:
+
+```sh
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
+aws login --profile default            # always name it: aws login writes to $AWS_PROFILE
+export AWS_PROFILE=recoverable-terraform
+aws sts get-caller-identity            # prints the role ARN
+```
+
+Exporting the profile name is safe: it never goes stale, so the CLI, boto3, raw `terraform` commands and the `make` targets all refresh mid-run, including the 15-20 minute Multi-AZ RDS wait of a first `make demo-up`. Never `eval "$(aws configure export-credentials --format env)"` into the shell: the exported keys expire 15 minutes later, override `aws login` for every tool, and a first `make demo-up` dies partway with an `errored.tfstate`. `make demo`, `demo-up`, `demo-down` and `discover` refuse to start while such keys are exported. Without the profile they still give each Terraform call a fresh export, but one call that waits on RDS can outlive it.
 
 ## Bootstrap (manual, persistent)
 
@@ -18,8 +57,8 @@ The account must already have the GitHub OIDC provider (`token.actions.githubuse
 
 ```sh
 cd PATH_TO_CHECKOUT_TO_APPLY      # the branch under test before merge, main after
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 export RECOVERABLE_STATE_BUCKET=YOUR_UNIQUE_BUCKET
 export TF_VAR_state_bucket_name="$RECOVERABLE_STATE_BUCKET"
@@ -65,6 +104,18 @@ make demo-down
 ```
 
 `demo-up` prints the health URL after the ECS services reach steady state. It initializes the S3 backend, creates the three ECR repositories, builds an AMD64 image per service from `sample-app/Dockerfile` (`--build-arg SERVICE=api|payments-svc|ledger-svc`) and pushes it, applies the remaining resources, then force-redeploys all three services. The first run takes roughly 15-20 minutes, mostly the Multi-AZ RDS instance. Repeat it to deploy new images. `demo-down` destroys only the estate, including RDS (no final snapshot), ElastiCache, the SSM parameter and all ECR images; the bootstrap bucket and its state remain. Both commands require `RECOVERABLE_STATE_BUCKET` and AWS credentials. Do not run multiple operators against the same state concurrently.
+
+### One command for the whole loop
+
+```sh
+make demo
+```
+
+Operator only, signed in as in "AWS credentials" above, and with `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`). The run outlasts the 15-minute `aws login` keys: Terraform refreshes through the `recoverable-terraform` profile (or, without it, gets a fresh export per call) and the Python steps refresh from the login cache. `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `./scripts/build-pages.sh` (the dashboard at `site/`, the report at `site/report/`, as of now). It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html` and `site/report/index.html`, and prints what to commit.
+
+It stops at the first failing step and says which (`demo: step failed: experiment api`). It leaves the estate up, so run `make demo-down` when finished. It commits and pushes nothing. After it, run `uv run recoverable ledger-guard --base origin/main`, then commit `evidence/ledger`, `runbooks` and `state` yourself.
+
+For trace evidence, start `make demo` from a clean checkout, then run `make demo-down` from that same checkout and commit, against the same estate. Both targets write criterion-level results to the main checkout's `_bmad-output/test-artifacts/live-verification-results.json`. Use the same `LIVE_RESULTS=path` on both commands to choose a different file. Keep the generated ledger, state and Runbook changes in the checkout until teardown. The end-to-end result stays blocked until teardown completes and the bootstrap bucket is verified.
 
 ### Teardown check
 
@@ -156,8 +207,8 @@ Each request uses a distinct key. The operator runs the stop command.
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/accd/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 API=$(terraform -chdir=infra/estate output -raw api_url)
@@ -213,8 +264,8 @@ On a deployed estate, `make discover` runs one Discovery against it. Probe it fi
 
 ```sh
 cd PATH_TO_CHECKOUT_THAT_DEPLOYED   # Declared Dependencies come from this code
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 export RECOVERABLE_STATE_BUCKET=YOUR_BOOTSTRAP_BUCKET
 make demo-up                        # once per session
@@ -272,6 +323,8 @@ estate for other live checks in the session, then run `make demo-down` once.
 
 Files under `evidence/ledger` and `slo/sli` are append-only. Before pushing a commit that adds one, run `uv run recoverable ledger-guard --base origin/main` (after fetch and rebase) and push only if it exits 0. `schemas/record.schema.json` describes a ledger file; regenerate it with `uv run recoverable schemas` after changing a record model. Details and exit codes are in [`docs/ci.md`](docs/ci.md).
 
+`uv run recoverable slo harvest --day YYYY-MM-DD` reads that UTC day's completed `resilience-check` runs from the Actions API (`GITHUB_TOKEN`, `GITHUB_API_URL`, `--repo` or `GITHUB_REPOSITORY`) and writes `slo/sli/<day>.jsonl` with a latency and a success point per run and one `evidence-freshness` point (good when `core.status` finds no Stale Critical Dependency in `--graph`, `--catalog` and `--ledger` as of the day's end), so a day with no runs still has one; it exits 1 and leaves the file alone if one exists. The `sli` workflow (`.github/workflows/sli.yml`) runs it daily at 00:17 UTC for the previous day, or by dispatch with a `day`, then commits the file to `main` and rebuilds Pages; it does nothing if that day's file is already on `main`, and uses no AWS role or secret ([`docs/ci.md`](docs/ci.md)).
+
 ### Catalog probes
 
 Run both catalog-defined transactions against the estate origin with
@@ -288,8 +341,8 @@ both timelines; keep the estate running for other checks in the session.
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/e361/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity   # confirm the role ARN before deployment
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_catalog_probes_preserve_ordinary_balance
@@ -302,8 +355,8 @@ During the shared live session, run the following from the checkout containing t
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/5ed3/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
@@ -325,6 +378,12 @@ Each Critical Dependency also carries that Component's recovery steps, from `tem
 
 It writes nothing unless every input is valid, including every ledger file: a missing or invalid graph, catalog or template, a catalog Business Service the graph has no Dependencies for (the graph predates the catalog), or an `--out` that cannot be created exits 1 with one line naming the file. Generated Runbooks are committed only from a real run, never from a fixture or test (AD-13).
 
+## Report
+
+`uv run recoverable report` writes `site/data/site-data.json` (the validated export, [schema](schemas/site-data.schema.json)) and renders `site/index.html` from that file alone (the published site has the report at `/report/`, see below), with the template `templates/report/report.html.j2`. The page shows overall and per-Business-Service Coverage, each Critical Dependency's Dependency Status, each Business Service's Impact Tolerance against the measured Disruption Duration of its latest Result (`at least N s` where the Experiment aborted), the Concentration Risks, and the Third-Party Components in a section of their own; the export also carries `slos[]`, each Pipeline SLO's attainment and remaining error budget from `core.slo` over the committed `slo/sli` points (seeded ones flagged); it computes nothing and loads nothing from another origin. Defaults: `--graph state/graph.json`, `--catalog services.yaml`, `--ledger evidence/ledger` (missing means all Untested), `--slos slo/slos.yaml`, `--sli slo/sli` (missing means no points), `--templates templates/report`, `--out site`, `--as-of` now. The same inputs and `--as-of` give byte-identical files. Any bad input exits 1 with `path: reason` and writes nothing. `site/` is untracked (gitignored). A push to `main` publishes it to GitHub Pages with `--as-of` set to the HEAD commit time; `./scripts/build-pages.sh` builds the same site locally (the report goes to `site/report/`, `--out DIR` changes the site directory and other options go to `recoverable report`).
+
+`make dashboard` runs `./scripts/build-pages.sh`, which builds the whole published site into `site/`: the Tier 2 dashboard (`dashboard/`, Vite and TypeScript, Node 24 or later) at the root, and the report above at `site/report/`, both from the one `site-data.json` that `recoverable report` writes (the dashboard reads `site/data/site-data.json`, a copy of it). `make dashboard-preview` serves `site/` at http://localhost:4173, and `make dashboard-smoke` builds it and runs the Playwright smoke test (P2-016), which loads the dashboard and the report and asserts that every request is a static GET from the page's own origin (once: `cd dashboard && npx playwright install chromium`). `make demo` builds the same site. A push to `main` publishes it to GitHub Pages, and `experiment.yml` calls `pages.yml` after its own push, since a push made with `GITHUB_TOKEN` starts no workflow. After a schema change, run `npm run types` in `dashboard/` to regenerate its types.
+
 ## Resilience Check
 
 `uv run recoverable check --base-graph PATH --head-graph PATH [--ledger DIR] [--catalog PATH] [--as-of TIME]` prints the Resilience Check comment for a change to stdout and writes no file. It starts with the marker `<!-- recoverable:resilience-check -->` and lists titled sections, each left out when empty: Runbook Diffs (one `diff` block per changed Business Service), Untested Dependencies (per Business Service, from the head graph) and Concentration Risks that are in the head graph and not in the base. With nothing to report it prints the marker and one no-change line. Defaults match `runbooks`: `--catalog services.yaml`, `--ledger evidence/ledger` (missing means all Untested), `--as-of` now. A missing or invalid graph, catalog or ledger, or a catalog Business Service absent from a graph, names the path on stderr and exits 1 with nothing on stdout.
@@ -333,7 +392,7 @@ Instead of the graphs, `--base-plan PATH --head-plan PATH --observed PATH` take 
 
 The import contract that lets only `cli.discover` read Terraform plans and traces now also lets `cli.check` read the plans (never traces), because the check builds its graphs from the pull request's plans. `recoverable.core.check` stays pure. `tests/support/plans.py` `with_config_svc` makes the hand-made head plan used in tests; only the real pull request proves it against Terraform's own output.
 
-`--post-to OWNER/REPO#N` also creates or updates the one pull request comment that starts with the marker (a later run patches it; a second comment is never made). It prints the comment first, then posts it with `GITHUB_TOKEN` against `GITHUB_API_URL` (default `https://api.github.com`), using only the standard library. A missing token, or a post the API refuses or cannot be reached for, names the repository and pull request on stderr and exits 1; findings alone never change the exit code. `.github/workflows/resilience-check.yml` runs this on every non-fork pull request as the read-only `recoverable-check` role: it plans the base and the head side by side on a local backend (an override file replaces the `s3` backend, because `plan` fails after `init -backend=false`), an empty state and `-refresh=false`, passes the head commit time as `--as-of` and the base commit's `evidence/ledger` and `state/observed.json`, and needs the repository variable `AWS_CHECK_ROLE_ARN` ([checklist](docs/ci-secrets-checklist.md#aws-identity)). Only a real pull request proves the workflow end to end.
+`--post-to OWNER/REPO#N` also creates or updates the one pull request comment that starts with the marker (a later run patches it; a second comment is never made). It prints the comment first, then posts it with `GITHUB_TOKEN` against `GITHUB_API_URL` (default `https://api.github.com`), using only the standard library. A missing token, or a post the API refuses or cannot be reached for, names the repository and pull request on stderr and exits 1. An advisory Policy Finding never changes the exit code; a finding whose severity is `gating` is marked `**GATING**` in the comment, which says the check failed because of it, and the command exits 1 after printing and posting the comment. Every shipped Policy is advisory. `.github/workflows/resilience-check.yml` runs this on every non-fork pull request as the read-only `recoverable-check` role: it plans the base and the head side by side on a local backend (an override file replaces the `s3` backend, because `plan` fails after `init -backend=false`), an empty state and `-refresh=false`, passes the head commit time as `--as-of` and the base commit's `evidence/ledger` and `state/observed.json`, and needs the repository variable `AWS_CHECK_ROLE_ARN` ([checklist](docs/ci-secrets-checklist.md#aws-identity)). Only a real pull request proves the workflow end to end.
 
 ### Run an Experiment
 
@@ -365,8 +424,8 @@ Operator only, from this checkout, with exported credentials (see `AGENTS.md`), 
 From the checkout under test, during the shared live estate session:
 
 ```sh
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
@@ -380,3 +439,73 @@ make demo-down
 `make fixtures` reads the deployed state and a trace object, and creates both
 plans against isolated empty local state. It stages and scans the scrubbed files
 before replacing the corpus. See `tests/README.md` for output details.
+
+## Graph database
+
+The Blast Radius, Critical Dependency and Concentration Risk computations also run as named Cypher queries in a local Neo4j Community database. They check `core.graph` and feed no Runbook, report or check. Neo4j runs in Docker on 127.0.0.1 with authentication off, needs no AWS credentials and costs nothing. `recoverable graphdb load` clears the database and loads `state/graph.json` and `services.yaml` (`--graph` and `--catalog` change them): Components as nodes, `edges[]` as `CALLS` relationships with `hidden_coupling`, and each Business Service with its entry point and its does-not-call and non-critical Components. It never loads `dependencies[]`, so the queries recompute them.
+
+```sh
+make graphdb-up
+uv run recoverable graphdb load
+```
+
+The queries are in `graphdb/queries/`. On the committed graph they print:
+
+```sh
+uv run recoverable graphdb query blast-radius --component postgres
+```
+
+```json
+{
+  "component": "postgres",
+  "business_services": [
+    "make-a-payment",
+    "view-balance"
+  ]
+}
+```
+
+```sh
+uv run recoverable graphdb query critical-dependencies --business-service view-balance
+```
+
+```json
+{
+  "business_service": "view-balance",
+  "dependencies": [
+    {
+      "component": "api",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "component": "ledger-svc",
+      "critical": true,
+      "noncritical_reason": null
+    },
+    {
+      "component": "postgres",
+      "critical": true,
+      "noncritical_reason": null
+    }
+  ]
+}
+```
+
+```sh
+uv run recoverable graphdb query concentration-risks
+```
+
+```json
+{
+  "concentration_risks": [
+    "api",
+    "ledger-svc",
+    "postgres"
+  ]
+}
+```
+
+`make test-graphdb` runs the tests that compare each query with `core.graph` on the Discovery fixture (`tests/fixtures/discovery/graph.json`) and on hand-built graphs (a does-not-call Component, a non-critical Dependency, a cycle, `config-svc` behind `api`), and checks that the commands above print exactly the output shown. It fails, rather than skips, when the database is down or no test is selected; a plain `uv run pytest` leaves these tests out. `make graphdb-down` removes the container and its data.
+
+**Amazon Neptune.** Neptune is not built. Neptune runs openCypher, so the model carries over as it is: `Component` and `BusinessService` nodes, `CALLS` relationships with their `hidden_coupling` and `kind` properties, and the `ENTERS`, `DOES_NOT_CALL` and `NONCRITICAL` relationships. So does most of each query: `MATCH`, unbounded variable-length `CALLS` paths, `DISTINCT`, `OPTIONAL MATCH` and `count()`. The same Python driver connects over Bolt. Four things differ. Neptune is a cluster billed by the hour, where Neo4j here is a free container. Each Bolt connection needs a SigV4-signed IAM token, which expires after about five minutes, where Neo4j here has authentication off. Neptune's openCypher compliance list does not include the `EXISTS { MATCH ... }` subqueries the queries use, or the `DETACH DELETE` that `load` uses to clear the database, so both would need testing and perhaps rewriting. A large graph would load through Neptune's openCypher CSV bulk loader from S3 rather than through `UNWIND ... CREATE` statements.

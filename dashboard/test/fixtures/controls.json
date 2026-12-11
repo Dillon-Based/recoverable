@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-10T02:29:44Z",
+  "graph": {
+    "basis": "state",
+    "as_of": "2026-12-09T16:43:09Z"
+  },
+  "concentration_risks": [
+    {
+      "component": "api",
+      "business_services": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "component": "ledger-svc",
+      "business_services": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "component": "postgres",
+      "business_services": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "third_party_components": [
+    {
+      "component": "card-network",
+      "business_services": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "coverage": {
+    "passing": 1,
+    "total": 4,
+    "text": "1/4"
+  },
+  "business_services": [
+    {
+      "id": "make-a-payment",
+      "name": "Make a payment",
+      "coverage": {
+        "passing": 1,
+        "total": 4,
+        "text": "1/4"
+      },
+      "impact_tolerance": {
+        "seconds": 180,
+        "label": "180 s",
+        "text": "180 s"
+      },
+      "disruption": {
+        "component": "postgres",
+        "lower_bound": true,
+        "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
+        "recorded_at": "2026-12-09T21:29:04.349979Z",
+        "seconds": 190,
+        "text": "at least 190 s"
+      },
+      "dependencies": [
+        {
+          "component": "api",
+          "status": "Passing",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        },
+        {
+          "component": "postgres",
+          "status": "Untested",
+          "evidence": null
+        },
+        {
+          "component": "redis",
+          "status": "Failing",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF32",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        },
+        {
+          "component": "card-network",
+          "status": "Stale",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF33",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "api",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "card-network",
+      "third_party": true,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "postgres",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "redis",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "ledger-svc",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "edges": [],
+  "controls": [
+    {
+      "framework": "DORA",
+      "id": "DORA-Art-24",
+      "status": "Evidenced",
+      "record_ids": [
+        "exp-30d-a",
+        "exp-30d-b"
+      ],
+      "latest_recorded_at": "2026-11-10T12:00:00Z"
+    },
+    {
+      "framework": "DORA",
+      "id": "DORA-Art-25",
+      "status": "Lapsed",
+      "record_ids": [
+        "exp-120d"
+      ],
+      "latest_recorded_at": "2026-08-12T09:30:00Z"
+    },
+    {
+      "framework": "NIST-CSF-2.0",
+      "id": "NIST-CSF-2.0-RC.RP",
+      "status": "No Evidence",
+      "record_ids": [],
+      "latest_recorded_at": null
+    }
+  ],
+  "slos": []
+}

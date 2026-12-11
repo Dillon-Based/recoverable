@@ -1,0 +1,145 @@
+# Harvests one UTC day of Pipeline SLI points (epic-pipeline-slos; AD-13): runs
+# `recoverable slo harvest`, runs the ledger guard, commits `slo/sli/<day>.jsonl`
+# and pushes it to `main` with rebase-and-retry, then rebuilds Pages.
+# Daily, and by hand with an optional `day`. No AWS role and no secret: it reads
+# the Actions API with the run's own `github.token`. Needs a `main` that lets the
+# Actions bot push (docs/ci-secrets-checklist.md). If the day's file is already on
+# `main` the run does nothing.
+name: sli
+
+on:
+  schedule:
+    # After the UTC day has ended; off the hour to avoid scheduler congestion.
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+    inputs:
+      day:
+        description: UTC day to harvest, YYYY-MM-DD (default yesterday)
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  harvest:
+    name: harvest one day
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+    # Writers of generated files take turns (AD-13).
+    concurrency:
+      group: repo-writer
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Resolve the day
+        id: day
+        env:
+          INPUT_DAY: ${{ inputs.day }}
+        run: |
+          today=$(date -u +%F)
+          day="$INPUT_DAY"
+          if [[ -z "$day" ]]; then
+            day=$(date -u -d yesterday +%F)
+          fi
+          if [[ ! "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "day must be YYYY-MM-DD" >&2
+            exit 1
+          fi
+          if [[ "$(date -u -d "$day" +%F 2>/dev/null)" != "$day" ]]; then
+            echo "day is not a calendar date: $day" >&2
+            exit 1
+          fi
+          if [[ ! "$day" < "$today" ]]; then
+            echo "day is not complete yet: $day" >&2
+            exit 1
+          fi
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the ledger guard reads `git log` and refuses shallow clones.
+          fetch-depth: 0
+          ref: main
+
+      # Decided from the checked-out main, so a real harvest failure still fails the run.
+      - name: Skip a day that is already on main
+        id: exists
+        env:
+          DAY: ${{ steps.day.outputs.day }}
+        run: |
+          if [[ -e "slo/sli/${DAY}.jsonl" ]]; then
+            echo "slo/sli/${DAY}.jsonl is already on main; nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.exists.outputs.skip != 'true'
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        if: steps.exists.outputs.skip != 'true'
+        run: uv sync --locked
+
+      - name: Harvest the day
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          DAY: ${{ steps.day.outputs.day }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run recoverable slo harvest --day "$DAY"
+
+      - name: Ledger guard
+        if: steps.exists.outputs.skip != 'true'
+        run: uv run recoverable ledger-guard --base origin/main
+
+      - name: Commit and push
+        id: push
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          DAY: ${{ steps.day.outputs.day }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add slo/sli
+          if git diff --cached --quiet; then
+            echo "Nothing was written; nothing to push"
+            exit 0
+          fi
+          git commit -m "sli: harvest ${DAY}"
+          for attempt in 1 2 3 4 5; do
+            uv run recoverable ledger-guard --base origin/main
+            if git push origin HEAD:main; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Push attempt ${attempt} lost a race; rebasing onto main"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort
+              echo "Rebase conflict; resolve by hand" >&2
+              exit 1
+            fi
+          done
+          echo "Could not push after 5 attempts" >&2
+          exit 1
+
+  # A push made with GITHUB_TOKEN starts no workflow, so the Pages workflow is called here,
+  # after the push, and only when one happened (AD-13).
+  pages:
+    name: publish the site
+    needs: harvest
+    if: ${{ always() && needs.harvest.outputs.pushed == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

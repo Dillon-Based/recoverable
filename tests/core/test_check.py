@@ -44,6 +44,7 @@ def _comment(head: Graph = HEAD, records=RECORDS) -> str:
     return build(BASE, head, CATALOG, TEMPLATES, AS_OF, records)
 
 
+@pytest.mark.covers("6.1:AC-1", "6.5:verify")
 def test_added_dependency_shows_in_every_section():
     text = _comment()
     assert text.startswith(f"{MARKER}\n")
@@ -56,6 +57,7 @@ def test_added_dependency_shows_in_every_section():
     assert diffs.count("```diff") == 2 and diffs.count("+- `config-svc`") == 2
 
 
+@pytest.mark.covers("6.1:AC-2")
 def test_no_change_is_the_marker_and_one_line():
     text = _comment(BASE)
     assert text == f"{MARKER}\n{NO_CHANGE}\n"
@@ -78,3 +80,24 @@ def test_preexisting_concentration_risks_are_not_listed():
 
 def test_output_is_deterministic():
     assert _comment() == _comment(records=list(reversed(RECORDS)))
+
+
+def test_policy_findings_follow_concentration_risks_one_line_each():
+    from recoverable.core.policy_input import PolicyFinding
+
+    findings = (
+        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component card-network"),
+        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component other"),
+    )
+    text = build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS, findings)
+    assert text.index("## Concentration Risks") < text.index("## Policy Findings")
+    tail = text.split("## Policy Findings\n\n")[1]
+    assert tail == (
+        "- `third-party-added` (advisory): added Third-Party Component card-network\n"
+        "- `third-party-added` (advisory): added Third-Party Component other\n"
+    )
+
+
+def test_no_findings_leave_the_comment_unchanged():
+    assert "Policy Findings" not in build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS)
+    assert build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS, ()).count("##") == build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS).count("##")
