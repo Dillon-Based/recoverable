@@ -1,0 +1,6 @@
+schema_version: 1
+slos:
+  - id: check-latency
+    name: Check latency
+    sli: check-latency
+    target: 0.95

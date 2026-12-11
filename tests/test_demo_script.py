@@ -29,6 +29,7 @@ esac
     [(0, 0, 0), (0, 1, 1), (0, 2, 2), (1, 0, 1), (1, 1, 1)],
     ids=["clean", "leftovers", "check-failed", "destroy-failed-but-clean", "both-failed"],
 )
+@pytest.mark.covers("1.1:AC-3", "1.2:AC-4", "1.10:AC-1", "1.12:verify", "7.6:verify")
 def test_check_follows_destroy_and_either_failure_fails_the_run(
     repo_root: Path, tmp_path: Path, destroy: int, check: int, exit_code: int
 ) -> None:
@@ -63,6 +64,7 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
     ]
 
 
+@pytest.mark.covers("1.1:AC-1")
 def test_card_image_is_published_and_ledger_rolls_out_first(repo_root: Path) -> None:
     script = (repo_root / "scripts/demo.sh").read_text()
     assert "SERVICES=(api payments-svc ledger-svc card-network)" in script
@@ -149,6 +151,7 @@ TARGETS = ["card-network", "api", "payments-svc", "ledger-svc", "postgres", "red
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.4:AC-1", "7.6:verify")
 def test_a_full_run_calls_each_step_once_in_order_and_exits_zero(repo_root: Path, tmp_path: Path) -> None:
     result, calls = _demo(repo_root, tmp_path)
 
@@ -179,6 +182,7 @@ def test_only_terraform_gets_exported_credentials(repo_root: Path, tmp_path: Pat
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.4:AC-3")
 def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_path: Path) -> None:
     result, calls = _demo(repo_root, tmp_path)
 
@@ -206,6 +210,7 @@ def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_p
     ids=["experiment", "probe", "discover", "no-discovery-record", "no-experiment-record", "two-experiment-records",
          "two-discovery-records", "no-runbooks", "no-report", "no-dashboard", "report-fails"],
 )
+@pytest.mark.covers("7.4:AC-2", "7.6:verify")
 def test_a_failure_stops_the_run_and_names_the_step(
     repo_root: Path, tmp_path: Path, env: dict[str, str], named: str, later: str
 ) -> None:
@@ -218,6 +223,7 @@ def test_a_failure_stops_the_run_and_names_the_step(
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.4:AC-2")
 def test_an_older_record_does_not_stand_in_for_a_new_one(repo_root: Path, tmp_path: Path) -> None:
     result, _ = _demo(repo_root, tmp_path, seed=("20250101T000000Z-experiment-01OLD.jsonl",), STUB_NO_RECORD="redis")
 

@@ -32,7 +32,7 @@ def _latest(target: str) -> ExperimentRecord:
 
 @pytest.mark.live
 @pytest.mark.p1
-@pytest.mark.covers("recoverable--e5-s6--verify", "recoverable--e7-s6--verify")
+@pytest.mark.covers("5.6:verify", "7.6:verify")
 def test_exactly_one_failed_result_make_a_payment_with_redis() -> None:
     failed = [
         (target, result.business_service)
@@ -67,7 +67,7 @@ def test_tolerance_sits_between_the_redis_fault_and_half_of_it() -> None:
 @pytest.mark.live
 @pytest.mark.p1
 @pytest.mark.parametrize("service", ["make-a-payment", "view-balance"])
-@pytest.mark.covers("recoverable--e5-s6--verify")
+@pytest.mark.covers("5.6:verify")
 def test_runbook_shows_last_tested_data_for_every_critical_dependency(service: str) -> None:
     text = (ROOT / "runbooks" / f"{service}.md").read_text()
     section = text.split("## Critical Dependencies", 1)[1]

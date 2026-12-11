@@ -29,28 +29,33 @@ def job(lines: list[str]) -> list[str]:
     return jobs["check"]
 
 
+@pytest.mark.covers("6.3:AC-2")
 def test_runs_only_on_pull_request_never_pull_request_target(lines):
     assert _child(lines, "on", 0).split() == ["pull_request:"]
     assert "pull_request_target" not in "\n".join(lines)
 
 
+@pytest.mark.covers("6.3:AC-2")
 def test_asks_for_exactly_three_permissions(lines, job):
     assert _child(lines, "permissions", 0).strip() == "{}"
     granted = [l.strip() for l in _child(job, "permissions", 4).splitlines() if l.strip()]
     assert sorted(granted) == ["contents: read", "id-token: write", "pull-requests: write"]
 
 
+@pytest.mark.covers("6.3:AC-2")
 def test_uses_no_secrets_and_posts_with_the_run_token(text):
     assert "secrets." not in text
     assert "GITHUB_TOKEN: ${{ github.token }}" in text
 
 
+@pytest.mark.covers("6.3:AC-2")
 def test_every_action_is_pinned_and_passes_the_oidc_checks(text):
     refs = re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
     assert refs and all(re.search(r"@[0-9a-f]{40}$", ref) for ref in refs)
     assert workflow_violations("resilience-check.yml", text) == []
 
 
+@pytest.mark.covers("6.3:AC-2")
 def test_skips_forks_and_takes_the_role_from_the_variable(job, text):
     assert _child(job, "if", 4).strip() == (
         "github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'")

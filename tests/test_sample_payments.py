@@ -155,6 +155,7 @@ def estate():
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.2:AC-1")
 def test_new_payment_returns_201_with_id_and_records_one_row(estate):
     status, body = pay(estate)
 
@@ -165,6 +166,7 @@ def test_new_payment_returns_201_with_id_and_records_one_row(estate):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.14:AC-2")
 def test_repeat_key_returns_same_body_without_second_row(estate):
     first = pay(estate)
     second = pay(estate)
@@ -182,6 +184,7 @@ def test_distinct_keys_record_distinct_rows(estate):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.2:AC-1")
 def test_lookup_reads_the_row_back_from_ledger(estate):
     _, created = pay(estate)
 
@@ -340,7 +343,7 @@ def _deployed_api_url() -> str:
 
 @pytest.mark.live
 @pytest.mark.p1
-@pytest.mark.covers("recoverable--e1-s2--AC-1")
+@pytest.mark.covers("1.2:AC-1")
 def test_live_payment_through_alb_is_read_back_from_postgres():
     url = _deployed_api_url()
     key = f"live-{uuid.uuid4()}"
@@ -359,6 +362,7 @@ def test_live_payment_through_alb_is_read_back_from_postgres():
 
 @pytest.mark.p1
 @pytest.mark.parametrize("failure", ["transport", "incomplete"])
+@pytest.mark.covers("1.14:AC-2", "1.14:AC-3")
 def test_http_client_retries_once_with_same_request(monkeypatch, failure):
     from http.client import IncompleteRead
     from urllib.error import URLError
@@ -391,6 +395,7 @@ def test_http_client_retries_once_with_same_request(monkeypatch, failure):
 
 @pytest.mark.p1
 @pytest.mark.parametrize("failure", ["transport", "incomplete"])
+@pytest.mark.covers("1.14:AC-2")
 def test_http_client_bounds_transport_failures(monkeypatch, failure):
     from http.client import IncompleteRead
     from urllib.error import URLError
@@ -407,6 +412,7 @@ def test_http_client_bounds_transport_failures(monkeypatch, failure):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.14:AC-2")
 def test_http_client_returns_http_status_without_retry(monkeypatch):
     from io import BytesIO
     from urllib.error import HTTPError
@@ -420,6 +426,7 @@ def test_http_client_returns_http_status_without_retry(monkeypatch):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.14:AC-2")
 def test_ambiguous_payment_retry_while_first_request_is_in_flight():
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
@@ -462,6 +469,7 @@ def test_http_client_retries_failed_http_error_body_read(monkeypatch):
     assert len(calls) == 2
 
 
+@pytest.mark.covers("1.6:AC-1", "1.6:AC-2", "1.6:AC-3", "1.6:AC-4", "1.8:AC-1")
 def test_balance_synthetic_and_legacy_replay(estate):
     assert pay(estate)[0] == 201
     assert pay(estate, {"from_account": "acct-b", "to_account": "acct-a", "amount_cents": 250}, "back")[0] == 201
@@ -497,7 +505,7 @@ def test_old_ledger_does_not_accept_synthetic_payment():
 
 
 @pytest.mark.live
-@pytest.mark.covers("recoverable--e1-s6--AC-4")
+@pytest.mark.covers("1.6:AC-4")
 def test_live_balance_and_synthetic_isolation():
     url = _deployed_api_url()
     suffix = str(uuid.uuid4())
@@ -511,6 +519,7 @@ def test_live_balance_and_synthetic_isolation():
     assert call(url + "/balance?account=" + account)[1]["balance_cents"] == -7
 
 
+@pytest.mark.covers("1.6:AC-2")
 def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
     import sqlite3
     db = sqlite3.connect(":memory:")
@@ -524,6 +533,7 @@ def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
     assert db.execute(sql, ("synthetic-a", "synthetic-a", True)).fetchone()[0] == -100
 
 
+@pytest.mark.covers("1.7:AC-1", "1.7:AC-2", "5.5:verify")
 def test_pending_recovers_in_background_without_client_traffic():
     import time
     from threading import Event
@@ -559,6 +569,7 @@ def test_pending_recovers_in_background_without_client_traffic():
             poll_thread.join(timeout=2)
 
 
+@pytest.mark.covers("1.7:AC-1")
 def test_card_switch_fails_closed_when_read_stalls():
     import time
     from threading import Event
@@ -624,6 +635,7 @@ def test_slow_card_times_out_and_persists_pending():
             gate.set()
 
 
+@pytest.mark.covers("1.7:AC-2")
 def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
     import time
     from threading import Event
@@ -670,7 +682,7 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
 
 @pytest.mark.live
 @pytest.mark.timeout(90)
-@pytest.mark.covers("recoverable--e1-s8--AC-1")
+@pytest.mark.covers("1.8:AC-1")
 def test_live_catalog_probes_preserve_ordinary_balance():
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes

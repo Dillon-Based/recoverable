@@ -65,6 +65,7 @@ def _run(capsys: pytest.CaptureFixture[str], responses: dict | None = None) -> t
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.10:AC-1")
 def test_empty_account_is_clean(capsys: pytest.CaptureFixture[str]) -> None:
     code, out, _ = _run(capsys)
 
@@ -163,6 +164,10 @@ CASES = {
     ("fis", "experiment-template"): (
         _arn("fis", "experiment-template/EXT1"), "fis get-experiment-template",
         {"experimentTemplate": {"id": "EXT1"}}, _error("ResourceNotFoundException")),
+    ("fis", "experiment"): (
+        _arn("fis", "experiment/EXP1"), "fis get-experiment",
+        {"experiment": {"state": {"status": "running"}}},
+        {"experiment": {"state": {"status": "completed"}}}),
 }
 
 
@@ -183,6 +188,7 @@ def test_every_verified_type_has_a_case() -> None:
 
 @pytest.mark.p1
 @pytest.mark.parametrize("arn, call, exists, gone", CASES.values(), ids=map("-".join, CASES))
+@pytest.mark.covers("1.1:AC-3", "1.2:AC-4", "1.9:AC-4", "1.10:AC-2", "1.10:AC-3")
 def test_tagged_resource_that_still_exists_is_listed_once(
     capsys: pytest.CaptureFixture[str], arn: str, call: str, exists: dict, gone: object
 ) -> None:
@@ -196,10 +202,36 @@ def test_tagged_resource_that_still_exists_is_listed_once(
 
 @pytest.mark.p1
 @pytest.mark.parametrize("arn, call, exists, gone", CASES.values(), ids=map("-".join, CASES))
+@pytest.mark.covers("1.2:AC-4", "1.10:AC-3")
 def test_ghost_of_a_deleted_resource_is_clean(
     capsys: pytest.CaptureFixture[str], arn: str, call: str, exists: dict, gone: object
 ) -> None:
     code, out, _ = _run(capsys, _case_responses(arn, call, gone))
+
+    assert code == 0, out
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("status", ["completed", "stopped", "failed", "cancelled"])
+def test_finished_fis_experiment_is_history_not_a_leftover(
+    capsys: pytest.CaptureFixture[str], status: str
+) -> None:
+    arn = _arn("fis", "experiment/EXP1")
+    response = {"experiment": {"state": {"status": status}}}
+    responses = _case_responses(arn, "fis get-experiment", response)
+
+    code, out, _ = _run(capsys, responses)
+
+    assert code == 0, out
+
+
+@pytest.mark.p1
+def test_fis_experiment_that_no_longer_exists_is_clean(capsys: pytest.CaptureFixture[str]) -> None:
+    arn = _arn("fis", "experiment/EXP1")
+
+    gone = _error("ResourceNotFoundException")
+
+    code, out, _ = _run(capsys, _case_responses(arn, "fis get-experiment", gone))
 
     assert code == 0, out
 
@@ -218,6 +250,7 @@ def test_ghost_of_a_deleted_resource_is_clean(
     ],
     ids=["deleted-task-definition", "cluster-gone", "task-missing", "cluster-missing"],
 )
+@pytest.mark.covers("1.10:AC-3")
 def test_ecs_ghost_the_service_no_longer_knows_is_clean(
     capsys: pytest.CaptureFixture[str], resource: str, call: str, response: object
 ) -> None:
@@ -326,6 +359,7 @@ def test_load_balancer_tags_are_asked_for_in_batches_of_twenty() -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.1:AC-3", "1.5:AC-5", "1.10:AC-1")
 def test_bootstrap_resources_are_not_listed(capsys: pytest.CaptureFixture[str]) -> None:
     responses = _balancers_and_cache_snapshot(tags=BOOTSTRAP)
     responses |= _serverless_snapshot(tags=BOOTSTRAP)
@@ -364,6 +398,7 @@ def test_bootstrap_resources_are_not_listed(capsys: pytest.CaptureFixture[str]) 
     [_arn("sqs", "queue-name"), _arn("ec2", "volume/vol-1")],
     ids=["unknown-service", "unknown-ec2-type"],
 )
+@pytest.mark.covers("1.10:AC-2")
 def test_tagged_type_without_a_verifier_is_listed_as_unverified(
     capsys: pytest.CaptureFixture[str], arn: str
 ) -> None:
@@ -379,6 +414,7 @@ def test_tagged_type_without_a_verifier_is_listed_as_unverified(
     [*EMPTY_ACCOUNT, "rds describe-db-instances"],
 )
 @pytest.mark.parametrize("error_code", ["ExpiredToken", "AccessDenied", "Throttling"])
+@pytest.mark.covers("1.10:AC-2")
 def test_failed_aws_call_is_never_clean(
     capsys: pytest.CaptureFixture[str], call: str, error_code: str
 ) -> None:

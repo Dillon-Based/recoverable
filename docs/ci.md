@@ -152,6 +152,29 @@ pins the trigger, the environment, the group and the guard-before-push order.
 Setup is in `ci-secrets-checklist.md`. `pages.yml` (below) rebuilds the
 report after a push to `main`.
 
+## `sli.yml`: the daily SLI file
+
+Runs daily at 00:17 UTC (`schedule`) and by hand (`workflow_dispatch`) with an optional `day`
+(`YYYY-MM-DD`, default yesterday in UTC; a malformed day, or today or a later day, fails before checkout (a partial day would be frozen by the write-once rule)). It
+harvests that day with `recoverable slo harvest` and the run's own `github.token`
+(`actions: read`, `contents: write` on the job; `permissions: {}` on top), runs the ledger guard,
+commits only `slo/sli` as "sli: harvest DAY" and pushes to `main` with rebase-and-retry (the
+guard runs before every attempt, up to 5). It shares the `repo-writer` group and never cancels a
+run in progress. Its `pages` job calls `pages.yml` after the push, and only when one happened
+(a push made with `GITHUB_TOKEN` starts no workflow, AD-13).
+
+- **A run does nothing if the day's file is already on `main`:** no harvest, no commit, no Pages
+  call, exit 0. A day is written once and never merged into. A real harvest failure (API 403, a
+  bad graph) still fails the run.
+- **No AWS role and no secret.** It needs a `main` that lets `github-actions[bot]` push
+  (`ci-secrets-checklist.md`).
+- Scheduled workflows run only from the default branch, and GitHub disables them after 60 days
+  without repository activity; re-enable one under Actions if that happens.
+
+`tests/test_sli_workflow.py` pins the triggers, the permissions, the group, the guard-before-push
+loop and the Pages call, runs `actionlint` when installed, and dry-runs the steps against a local
+bare origin and recorded API responses (first run, repeat run, a lost race, a rebase conflict).
+
 ## `pages.yml`: the published site
 
 Runs on every push to `main`, on manual dispatch and when called (`workflow_call`). The
@@ -160,9 +183,9 @@ Runs on every push to `main`, on manual dispatch and when called (`workflow_call
 the `github-pages` environment, publishes it. The dashboard is at
 https://dillon-based.github.io/recoverable/ and the Jinja report at `/report/`.
 
-- **Called by `experiment.yml`:** a push made with `GITHUB_TOKEN` starts no workflow, so the
-  Experiment workflow's `pages` job calls this one after its push (when the push happened,
-  whatever the Experiment's exit code), with `contents: read`, `pages: write` and
+- **Called by `experiment.yml` and `sli.yml`:** a push made with `GITHUB_TOKEN` starts no workflow, so
+  each one's `pages` job calls this one after its push (when the push happened; for the
+  Experiment workflow whatever the Experiment's exit code), with `contents: read`, `pages: write` and
   `id-token: write` (AD-13). The build checks out `main`, not the calling commit, so it
   includes that push.
 

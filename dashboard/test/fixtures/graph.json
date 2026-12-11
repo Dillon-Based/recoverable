@@ -219,5 +219,6 @@
       "hidden_coupling": true
     }
   ],
-  "controls": []
+  "controls": [],
+  "slos": []
 }

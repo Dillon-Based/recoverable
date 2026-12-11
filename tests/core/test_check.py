@@ -44,6 +44,7 @@ def _comment(head: Graph = HEAD, records=RECORDS) -> str:
     return build(BASE, head, CATALOG, TEMPLATES, AS_OF, records)
 
 
+@pytest.mark.covers("6.1:AC-1", "6.5:verify")
 def test_added_dependency_shows_in_every_section():
     text = _comment()
     assert text.startswith(f"{MARKER}\n")
@@ -56,6 +57,7 @@ def test_added_dependency_shows_in_every_section():
     assert diffs.count("```diff") == 2 and diffs.count("+- `config-svc`") == 2
 
 
+@pytest.mark.covers("6.1:AC-2")
 def test_no_change_is_the_marker_and_one_line():
     text = _comment(BASE)
     assert text == f"{MARKER}\n{NO_CHANGE}\n"

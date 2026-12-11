@@ -14,6 +14,7 @@ def catalog():
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.4:AC-1")
 def test_committed_catalog(catalog):
     assert validate_catalog(catalog) == []
     assert 202 in catalog["services"]["make-a-payment"]["probe"]["expect_status"]
@@ -31,6 +32,7 @@ def test_committed_catalog(catalog):
     ("dependencies", {"api": {"critical": False}}, "noncritical_reason"),
     ("dependencies", {"api": {"critical": "false"}}, "critical"),
 ])
+@pytest.mark.covers("1.4:AC-2")
 def test_invalid_service_fields(catalog, field, value, expected):
     catalog = deepcopy(catalog)
     catalog["services"]["make-a-payment"][field] = value

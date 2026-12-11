@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -24,9 +24,12 @@ from recoverable.core.model.site_data import (
     GraphStamp,
     ImpactToleranceView,
     SiteData,
+    SloView,
 )
 from recoverable.core.evidence import control_statuses
 from recoverable.core.graph import blast_radius, concentration_risks
+from recoverable.core.model.slo import SliPoint, SloDefinition
+from recoverable.core.slo import evaluate
 from recoverable.core.status import Coverage as StatusCoverage
 from recoverable.core.status import DependencyState, dependency_statuses
 
@@ -69,7 +72,14 @@ def _risk(graph: Graph, component: str) -> ComponentRisk:
 
 
 def build(
-    graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetime, *, control_map: ControlMap
+    graph: Graph,
+    catalog: dict,
+    records: Iterable[Record],
+    as_of: datetime,
+    *,
+    control_map: ControlMap,
+    slos: Sequence[SloDefinition] = (),
+    points: Iterable[SliPoint] = (),
 ) -> SiteData:
     """The export for every Business Service in the validated `catalog` and Control in `control_map`; `as_of` is injected."""
     records = tuple(records)
@@ -137,6 +147,17 @@ def build(
                 latest_recorded_at=row.latest_recorded_at,
             )
             for row in control_statuses(records, control_map=control_map, as_of=as_of)
+        ),
+        slos=tuple(
+            SloView(
+                id=status.id,
+                name=definition.name,
+                target=status.target,
+                attainment=status.attainment,
+                remaining_budget=status.remaining_budget,
+                seeded=status.seeded,
+            )
+            for definition, status in zip(slos, evaluate(slos, points, as_of), strict=True)
         ),
     )
 

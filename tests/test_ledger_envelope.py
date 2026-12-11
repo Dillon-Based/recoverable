@@ -64,6 +64,7 @@ def schema(repo_root: Path) -> dict:
     return document
 
 
+@pytest.mark.covers("2.4:AC-2")
 def test_this_repositorys_ledger_is_valid(repo_root: Path, schema: dict) -> None:
     assert envelope_errors(repo_root / "evidence/ledger", schema) == []
 

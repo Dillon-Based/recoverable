@@ -18,7 +18,7 @@ const rows = () => [...root.querySelectorAll<HTMLElement>("li.control")];
 const status = (row: HTMLElement) => row.querySelector(".status")?.textContent;
 
 describe("control status view", () => {
-  it("shows Evidenced, Lapsed and No Evidence as exported (P2-015)", () => {
+  it("[8.6:verify] shows Evidenced, Lapsed and No Evidence as exported (P2-015)", () => {
     render(root, fixture("controls"), { view: "controls" });
     expect(rows().map(status)).toEqual(["Evidenced", "Lapsed", "No Evidence"]);
   });
@@ -37,7 +37,7 @@ describe("control status view", () => {
     expect(groups.map((g) => g.querySelectorAll("li.control").length)).toEqual([2, 1]);
   });
 
-  it("prints the latest record date and links each record id", () => {
+  it("[8.6:verify] prints the latest record date and links each record id", () => {
     const data = fixture("controls");
     render(root, data, { view: "controls" });
     const [evidenced, lapsed, none] = rows();
@@ -52,7 +52,7 @@ describe("control status view", () => {
     expect(none.querySelectorAll("a")).toHaveLength(0);
   });
 
-  it("filters by status", () => {
+  it("[8.6:verify] filters by status", () => {
     render(root, fixture("controls"), { view: "controls" });
     const button = (name: string) =>
       [...root.querySelectorAll<HTMLButtonElement>(".control-filters button")].find((b) => b.textContent === name)!;

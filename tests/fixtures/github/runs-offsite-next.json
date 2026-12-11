@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<https://evil.example/runs?page=2>; rel=\"next\""
+  },
+  "body": {
+    "total_count": 1,
+    "workflow_runs": []
+  }
+}

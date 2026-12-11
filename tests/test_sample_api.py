@@ -8,6 +8,7 @@ from tests.support.sample_app import closed_port_url, load, running
 
 @pytest.mark.p1
 @pytest.mark.parametrize("module", ["api", "payments_svc", "ledger_svc"])
+@pytest.mark.covers("1.1:AC-1")
 def test_health_endpoint(module):
     if module == "api":
         handler = load("api").make_handler(closed_port_url(), load("common").HttpClient())

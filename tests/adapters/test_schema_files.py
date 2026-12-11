@@ -14,6 +14,7 @@ from recoverable.core.schemas import schema_files
 pytestmark = pytest.mark.p0
 
 
+@pytest.mark.covers("2.4:AC-2", "2.7:AC-1", "3.1:AC-3", "3.2:AC-2", "3.3:AC-4", "3.4:AC-3", "3.5:AC-3")
 def test_committed_schemas_match_the_models(repo_root: Path) -> None:
     assert schema_drift(repo_root / "schemas", schema_files()) == []
 
@@ -25,6 +26,7 @@ def test_schema_bytes_are_canonical_json() -> None:
     assert canonical_json_bytes({"b": 1, "a": [2]}) == b'{\n  "a": [\n    2\n  ],\n  "b": 1\n}\n'
 
 
+@pytest.mark.covers("2.4:AC-3")
 def test_every_missing_or_differing_file_in_the_set_is_named(tmp_path: Path) -> None:
     schemas = {"one.schema.json": b"1\n", "two.schema.json": b"2\n", "ok.schema.json": b"3\n"}
     write_schemas(tmp_path, schemas)

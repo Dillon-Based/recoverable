@@ -49,12 +49,14 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
     )
 
 
+@pytest.mark.covers("10.1:AC-1")
 def test_query_equals_core_for_every_component(graph, loaded):
     for component in graph.components:
         rows = run_query(DEFAULT_URI, QUERY, {"component": component.id})
         assert tuple(row["id"] for row in rows) == blast_radius(graph, component.id), component.id
 
 
+@pytest.mark.covers("10.1:AC-1")
 def test_fixture_answers(graph, loaded):
     expected = {"postgres": ["make-a-payment", "view-balance"], "redis": ["make-a-payment"]}
     for component, services in expected.items():
@@ -63,6 +65,7 @@ def test_fixture_answers(graph, loaded):
         assert [row["id"] for row in rows] == services
 
 
+@pytest.mark.covers("10.1:AC-1")
 def test_second_load_leaves_one_copy_of_each(graph, loaded):
     first = _counts()
     assert first["Component"] == len(graph.components)

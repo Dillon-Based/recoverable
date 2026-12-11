@@ -24,6 +24,7 @@ pytestmark = pytest.mark.p0
         ("FSSSFFFFFFSSS", 6.0, True),
     ],
 )
+@pytest.mark.covers("5.2:AC-3")
 def test_disruption_duration(pattern: str, expected: float, recovered: bool) -> None:
     assert disruption_duration(probe_timeline(pattern), float(len(pattern))) == (expected, recovered)
 
@@ -37,6 +38,7 @@ def test_empty_timeline_rejected() -> None:
     ("tolerances", "deadline"),
     [([180.0], 360.0), ([180.0, 400.0], 360.0), ([300.0], 600.0), ([400.0], 600.0)],
 )
+@pytest.mark.covers("5.2:AC-2")
 def test_abort_deadline(tolerances: list[float], deadline: float) -> None:
     assert abort_deadline_s(tolerances) == deadline
 

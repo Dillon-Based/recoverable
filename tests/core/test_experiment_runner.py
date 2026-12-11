@@ -89,6 +89,7 @@ def test_card_network_entry(spec) -> None:
     assert spec.resources == ("/recoverable/card-network/mode",)
 
 
+@pytest.mark.covers("5.1:AC-1", "5.1:AC-3", "5.2:AC-3")
 def test_happy_path_writes_one_record(run, tmp_path) -> None:
     record = run(BASELINE + "S")
     assert run.injector.names == ["start", "stop"]
@@ -121,6 +122,7 @@ def test_late_recovery_fails_over_tolerance(run) -> None:
     assert run.injector.names == ["start", "stop"]
 
 
+@pytest.mark.covers("5.2:AC-2")
 def test_never_recovers_aborts_at_tolerance_deadline(run) -> None:
     record = run(BASELINE + "F")
     [result] = record.body.results
@@ -129,6 +131,7 @@ def test_never_recovers_aborts_at_tolerance_deadline(run) -> None:
     assert run.injector.names == ["start", "stop"]
 
 
+@pytest.mark.covers("5.2:AC-2")
 def test_long_fault_is_stopped_once_by_the_deadline(run, spec) -> None:
     record = run(BASELINE + "F", target=replace(spec, fault_duration_s=480))
     start, stop = run.injector.times
@@ -160,6 +163,7 @@ def test_recovery_at_tolerance_passes_and_one_over_fails(run) -> None:
     ],
     ids=["untagged-target", "wrong-value", "untagged-resource", "two-components", "none"],
 )
+@pytest.mark.covers("5.2:AC-1", "5.4:AC-3", "5.5:verify")
 def test_guardrail_refuses_before_anything_happens(run, tmp_path, caplog, case) -> None:
     caplog.set_level(logging.ERROR)
     with pytest.raises(ExperimentRefused):
@@ -180,6 +184,7 @@ def test_tagged_run_reads_target_and_resources(run) -> None:
     assert tags.reads == ["card-network", RESOURCE]
 
 
+@pytest.mark.covers("5.1:AC-2")
 def test_failing_baseline(run, tmp_path) -> None:
     with pytest.raises(BaselineNotReached):
         run("S" * 29 + "F")
@@ -222,6 +227,7 @@ def test_parse_rejects(repo_root, change, field) -> None:
         parse_experiments(data)
 
 
+@pytest.mark.covers("5.5:verify")
 def test_component_defaults_to_the_entry_name_and_can_be_set(repo_root) -> None:
     specs = parse_experiments(load_catalog(repo_root / "experiments.yaml"))
     assert specs["card-network"].target_component == "card-network"
@@ -254,6 +260,7 @@ def test_parse_rejects_missing_key_and_bad_shapes(repo_root) -> None:
         parse_experiments({"card-network": ["x"]})
 
 
+@pytest.mark.covers("5.1:AC-3", "5.2:AC-3")
 def test_stored_timeline_reproduces_a_failed_result(run) -> None:
     record = run(BASELINE + "S" * 3 + "F" * 5 + "S")
     [result] = record.body.results

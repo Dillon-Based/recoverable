@@ -13,12 +13,14 @@ telemetry = load("telemetry")
 common = load("common")
 
 
+@pytest.mark.covers("1.9:AC-2", "1.9:AC-3")
 def test_peer_omits_url_secrets():
     assert telemetry.peer("http://user:password@db.example:5432/path?account=secret") == {
         "server.address": "db.example", "server.port": 5432,
     }
 
 
+@pytest.mark.covers("1.9:AC-2", "1.9:AC-3")
 def test_http_tracing_propagates_without_sensitive_attributes(monkeypatch):
     pytest.importorskip("opentelemetry.sdk")
     from opentelemetry import trace
@@ -46,6 +48,7 @@ def test_http_tracing_propagates_without_sensitive_attributes(monkeypatch):
     assert "password" not in str([(s.name, dict(s.attributes)) for s in spans])
 
 
+@pytest.mark.covers("1.9:AC-3")
 def test_unavailable_collector_does_not_change_request(monkeypatch):
     from opentelemetry import trace
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -80,6 +83,7 @@ def _trace_key(key):
     return bool(re.fullmatch(r"traces/year=\d{4}/month=\d{2}/day=\d{2}/hour=\d{2}/minute=\d{2}/.+", key))
 
 
+@pytest.mark.covers("1.9:AC-1")
 def test_live_input_shapes():
     # terraform output -json NAME emits the value itself, not an output envelope.
     peers = '[{"address":"db.example","component":"postgres"},{"address":"cache.example","component":"redis"}]'
@@ -88,6 +92,7 @@ def test_live_input_shapes():
     assert not _trace_key("traces/2026/12/08/trace.json")
 
 
+@pytest.mark.covers("1.9:AC-1", "1.9:AC-4")
 def test_terraform_trace_configuration():
     tracing = (REPO_ROOT / "infra/estate/tracing.tf").read_text()
     assert 'force_destroy = true' in tracing
@@ -120,7 +125,7 @@ def _missing_evidence(by_service, peers):
 @pytest.mark.live
 @pytest.mark.p1
 @pytest.mark.timeout(120)
-@pytest.mark.covers("recoverable--e1-s9--AC-1")
+@pytest.mark.covers("1.9:AC-1")
 def test_live_exported_trace_edges():
     import boto3
     from tests.test_sample_payments import _deployed_api_url, call

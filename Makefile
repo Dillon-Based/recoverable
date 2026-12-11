@@ -12,10 +12,10 @@ test-p0:
 	uv run pytest -m "p0 and not live" -x
 
 # Operator only, after `make demo`: needs the deployed estate and AWS credentials.
-# Also records each `covers`-marked test's outcome in LIVE_RESULTS (tests/support/live_results.py), which
-# /bmad-tea-trace reads as live evidence. It defaults to the main checkout, where that file is read, even
-# when run from a worktree. Only a run that selects live tests changes it; others are merged, never erased.
-LIVE_RESULTS ?= $(abspath $(shell git rev-parse --path-format=absolute --git-common-dir)/..)/_bmad-output/test-artifacts/live-verification-results.json
+# Records each live test's outcome per criterion it covers, for the traceability trace.
+# Planning files live only in the main checkout, so a worktree writes there too.
+LIVE_RESULTS ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/_bmad-output/test-artifacts/live-verification-results.json
+
 test-live:
 	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results "$(LIVE_RESULTS)"
 

@@ -90,6 +90,7 @@ def test_framework_without_records_has_no_evidence(ledger, repo_map, as_of):
 
 
 @pytest.mark.parametrize("case", builders.FIXTURE_LEDGER_CASES)
+@pytest.mark.covers("2.5:AC-1")
 def test_one_row_per_allowlisted_control_sorted_by_id(ledger, repo_map, as_of, case):
     rows = control_statuses(ledger(case), control_map=repo_map, as_of=as_of)
 
@@ -97,6 +98,7 @@ def test_one_row_per_allowlisted_control_sorted_by_id(ledger, repo_map, as_of, c
     assert [row.control for row in rows] == sorted(allowlisted)
 
 
+@pytest.mark.covers("2.5:AC-2")
 def test_record_order_does_not_change_the_result(ledger, repo_map, as_of):
     # Merged, so that some Controls have several evidencing records to reorder.
     records = [record for case in builders.FIXTURE_LEDGER_CASES for record in ledger(case)]
@@ -123,6 +125,7 @@ def test_90_day_boundary(record_aged, as_of, age, status):
 
 
 @pytest.mark.parametrize("newest_first", [False, True])
+@pytest.mark.covers("2.5:AC-2")
 def test_old_and_new_records_both_evidence(record_aged, as_of, newest_first):
     old = record_aged(timedelta(days=120))
     new = record_aged(timedelta(days=30))

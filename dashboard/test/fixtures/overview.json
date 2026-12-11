@@ -136,5 +136,31 @@
     }
   ],
   "edges": [],
-  "controls": []
+  "controls": [],
+  "slos": [
+    {
+      "id": "check-latency",
+      "name": "Check latency",
+      "target": 0.95,
+      "attainment": 0.97,
+      "remaining_budget": 0.4,
+      "seeded": true
+    },
+    {
+      "id": "check-success",
+      "name": "Check success",
+      "target": 0.99,
+      "attainment": 0.995,
+      "remaining_budget": 0.5,
+      "seeded": true
+    },
+    {
+      "id": "evidence-freshness",
+      "name": "Evidence freshness",
+      "target": 0.95,
+      "attainment": 1.0,
+      "remaining_budget": 1.0,
+      "seeded": true
+    }
+  ]
 }

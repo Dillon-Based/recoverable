@@ -39,6 +39,7 @@ def text(repo_root: Path) -> str:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-1")
 def test_the_only_trigger_is_manual(text: str) -> None:
     on = _child(_lines(text), "on", 0)
 
@@ -46,6 +47,7 @@ def test_the_only_trigger_is_manual(text: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-1")
 def test_it_runs_in_the_experiments_environment_with_the_experiment_role(text: str) -> None:
     job = _job(text)
 
@@ -57,6 +59,7 @@ def test_it_runs_in_the_experiments_environment_with_the_experiment_role(text: s
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-1")
 def test_writers_share_one_concurrency_group_and_never_cancel(text: str) -> None:
     concurrency = _child(_job(text), "concurrency", 4)
 
@@ -65,6 +68,7 @@ def test_writers_share_one_concurrency_group_and_never_cancel(text: str) -> None
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-1")
 def test_the_guard_runs_before_the_push_and_before_every_push_attempt(text: str) -> None:
     steps = _steps(_job(text))
     guard = next(i for i, s in enumerate(steps) if "ledger-guard" in _runs(s))
@@ -78,6 +82,7 @@ def test_the_guard_runs_before_the_push_and_before_every_push_attempt(text: str)
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-3")
 def test_it_stages_only_the_ledger_and_the_runbooks_and_never_forces(text: str) -> None:
     shell = "\n".join(_runs(s) for s in _steps(_job(text)))
 
@@ -107,6 +112,7 @@ def test_a_failed_run_still_pushes_its_record_and_then_fails_the_job(text: str) 
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-2")
 def test_it_passes_the_oidc_and_pinning_checks(text: str) -> None:
     assert workflow_violations(NAME, text) == []
     assert [r for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)

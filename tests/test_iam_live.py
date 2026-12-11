@@ -15,7 +15,7 @@ ACCOUNT = "123456789012"
 
 @pytest.mark.live
 @pytest.mark.p0
-@pytest.mark.covers("recoverable--e1-s5--AC-2")
+@pytest.mark.covers("1.5:AC-2")
 def test_live_simulator_denies_both_roles_and_allows_the_tagged_control() -> None:
     rows = simulate(aws_cli)
 
@@ -38,6 +38,7 @@ def _fake_runner(decision: str, attached: Sequence[dict] = ()):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.5:AC-2")
 def test_an_unrelated_deny_does_not_pass_a_denial_row() -> None:
     rows = simulate(_fake_runner("explicitDeny"))
 

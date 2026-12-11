@@ -1,124 +1,130 @@
-"""Pure helpers that turn live-test outcomes into `live-verification-results.json`.
+"""Live verification results for the traceability trace (`make test-live`).
 
-The file is the TEA trace workflow's record of runtime verification (schema 0.1.0). A result
-counts as coverage only with a unique id, a `requirement_id` the oracle knows, status `pass`
-and a `source_sha` equal to the commit under trace, so each result carries the commit it was
-observed on. Plain functions here; `live_results_plugin.py` only wires pytest to them.
+Pure functions: the conftest hooks collect outcomes and call these. The file
+format is the trace workflow's `live-verification-results.json` (schema 0.1.0):
+one result per live test per criterion it `covers`, keyed to the trace's
+qualified criterion id. A result counts as coverage only when it passed at the
+commit under trace, so every record carries its own `source_sha`.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from collections import defaultdict
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 SCHEMA_VERSION = "0.1.0"
+INITIATIVE = "recoverable"
+PRODUCER = "make test-live (pytest live results plugin)"
 STATUSES = ("pass", "fail", "blocked", "skipped")
-# `recoverable--e1-s5--AC-2` -> story "1.5". Any other requirement id is its own target.
-_STORY = re.compile(r"^[\w-]*?--e(\d+)-s(\d+)--")
-# The evidence of a result starts with the test's node id, which is how a later partial run
-# finds the entries it replaces: "`tests/x.py::test_y` passed in 3.2 s".
-_EVIDENCE_TEST = re.compile(r"^`([^`]+)` ")
+_COVERS = re.compile(r"^(\d+)\.(\d+):(AC-\d+|verify)$")
+_LEGACY_NODEID = re.compile(r"^`([^`]+)` ")
 
 
-@dataclass(frozen=True)
-class Outcome:
-    """What one live test did, for one requirement it covers."""
-
-    nodeid: str
-    requirement_id: str
-    status: str
-    detail: str
-    observed_at: str
+def requirement_id(covers_id: str) -> str:
+    """`1.5:AC-2` -> `recoverable--e1-s5--AC-2`, the id the trace's oracle uses."""
+    match = _COVERS.match(covers_id)
+    if not match:
+        raise ValueError(f"not a covers id: {covers_id!r}")
+    epic, story, local = match.groups()
+    return f"{INITIATIVE}--e{epic}-s{story}--{local}"
 
 
-def status_for(when: str, outcome: str) -> str | None:
-    """The result status of a pytest report, or None while the test is still running.
+def status_of(phases: dict[str, str]) -> str:
+    """One test's status from its pytest phase outcomes (`setup`, `call`, `teardown`).
 
-    A failing call is `fail`. A setup error means the check never ran, so it is `blocked`,
-    not a verdict on the estate. A skip or an expected failure is `skipped`.
+    A setup that fails (no estate, no credentials) never reached a verdict: blocked.
+    A failed call or teardown is a fail; a skip at any phase is skipped.
     """
-    if when == "call":
-        return {"passed": "pass", "failed": "fail", "skipped": "skipped"}[outcome]
-    if when == "setup" and outcome == "failed":
+    if phases.get("setup") == "failed":
         return "blocked"
-    if when == "setup" and outcome == "skipped":
+    if "skipped" in phases.values():
         return "skipped"
-    return None
+    if "failed" in phases.values():
+        return "fail"
+    return "pass" if phases.get("call") == "passed" else "blocked"
 
 
-def target_for(requirement_id: str) -> str:
-    match = _STORY.match(requirement_id)
-    return f"{match[1]}.{match[2]}" if match else requirement_id
-
-
-def utc_now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _result(outcome: Outcome, source_sha: str) -> dict:
-    return {
-        "requirement_id": outcome.requirement_id,
-        "title": outcome.nodeid.split("::", 1)[-1],
-        "status": outcome.status,
-        "evidence": f"`{outcome.nodeid}` {outcome.detail}",
-        "observed_at": outcome.observed_at,
-        "source_sha": source_sha,
-    }
-
-
-def _tested(result: Mapping) -> str | None:
-    match = _EVIDENCE_TEST.match(result.get("evidence", ""))
-    return match[1] if match else None
-
-
-def merge(
-    existing: Mapping | None, outcomes: Iterable[Outcome], *, source_sha: str, producer: str, observed_at: str
-) -> dict:
-    """The document after this run: its outcomes replace earlier ones for the same tests.
-
-    Results for tests this run did not execute are kept with the sha they were observed on,
-    so a partial run such as `-k test_iam` never erases the rest, and trace still flags the
-    old ones as stale once the commit has moved on. Ids are reassigned per target in order.
-    """
-    outcomes = list(outcomes)
-    ran = {o.nodeid for o in outcomes}
-    kept = [
-        r for r in (existing or {}).get("results", [])
-        if "requirement_id" in r and _tested(r) not in ran
+def observed(
+    nodeid: str, covers: list[str], status: str, evidence: str, observed_at: str, source_sha: str
+) -> list[dict]:
+    """The records one test run contributes: one per criterion it covers. Ids are assigned by `merge`."""
+    if status not in STATUSES:
+        raise ValueError(f"unknown status {status!r}")
+    return [
+        {
+            "requirement_id": requirement_id(c),
+            "title": nodeid,
+            "status": status,
+            "evidence": evidence,
+            "observed_at": observed_at,
+            "source_sha": source_sha,
+        }
+        for c in covers
     ]
-    fresh = [_result(o, source_sha) for o in sorted(outcomes, key=lambda o: (o.nodeid, o.requirement_id))]
-    counters: dict[str, int] = {}
-    results = []
-    for result in sorted(kept + fresh, key=lambda r: (target_for(r["requirement_id"]), r["requirement_id"], _tested(r) or "")):
-        target = target_for(result["requirement_id"])
-        counters[target] = counters.get(target, 0) + 1
-        results.append({"id": f"{target}-LIVE-{counters[target]:03d}", **result})
+
+
+def _story_ref(req_id: str) -> str:
+    match = re.match(rf"^{INITIATIVE}--e(\d+)-s(\d+)--", req_id)
+    return f"{match.group(1)}.{match.group(2)}" if match else "x"
+
+
+def _nodeid(record: dict) -> str:
+    title = record["title"]
+    # The PR recorder put the short test name in the title and the node id in evidence.
+    match = _LEGACY_NODEID.match(record.get("evidence", ""))
+    if match and match[1].partition("::")[2] == title:
+        return match[1]
+    return title
+
+
+def merge(existing: list[dict], new: list[dict]) -> list[dict]:
+    """Replace earlier records for the same test and criterion; keep the rest.
+
+    The trace treats a pass beside a fail for one criterion as contradicted, so a
+    re-run replaces its record rather than appending. Ids are `<epic>.<story>-LIVE-<NNN>`,
+    numbered in (criterion, test) order so the same set of records keeps the same ids.
+    """
+    replaced = {(r["requirement_id"], _nodeid(r)) for r in new}
+    kept = [r for r in existing if (r["requirement_id"], _nodeid(r)) not in replaced]
+    records = sorted(kept + new, key=lambda r: (r["requirement_id"], _nodeid(r)))
+    counters: dict[str, int] = defaultdict(int)
+    out = []
+    for r in records:
+        ref = _story_ref(r["requirement_id"])
+        counters[ref] += 1
+        out.append({"id": f"{ref}-LIVE-{counters[ref]:03d}", **{k: v for k, v in r.items() if k != "id"}})
+    return out
+
+
+def document(results: list[dict], source_sha: str, observed_at: str, *, dirty: bool = False) -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "source_sha": source_sha,
         "observed_at": observed_at,
-        "producer": producer,
+        "producer": f"{PRODUCER}; working tree had uncommitted changes" if dirty else PRODUCER,
         "results": results,
     }
 
 
-def load(path: Path) -> dict | None:
-    """The existing document, or None when there is none or it is not ours to extend."""
+def load(path: Path) -> list[dict]:
+    """Earlier results, or none when the file is missing, unreadable or another schema major."""
     try:
-        document = json.loads(path.read_text())
+        data = json.loads(path.read_text())
     except (OSError, ValueError):
-        return None
-    if not isinstance(document, dict) or str(document.get("schema_version", "")).split(".")[0] != SCHEMA_VERSION.split(".")[0]:
-        return None
-    return document
+        return []
+    if not isinstance(data, dict) or str(data.get("schema_version", "")).split(".")[0] != SCHEMA_VERSION.split(".")[0]:
+        return []
+    return [r for r in data.get("results", []) if isinstance(r, dict) and r.get("requirement_id") and r.get("title")]
 
 
-def write(path: Path, document: Mapping) -> None:
+def write(path: Path, document: dict) -> None:
+    """Write a complete document before replacing the prior results."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    scratch = path.with_name(path.name + ".tmp")
-    scratch.write_text(json.dumps(document, indent=2) + "\n")
-    scratch.replace(path)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete_on_close=False) as scratch:
+        json.dump(document, scratch, indent=2)
+        scratch.write("\n")
+        scratch.close()
+        Path(scratch.name).replace(path)

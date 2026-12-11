@@ -8,6 +8,7 @@ from jinja2 import TemplateError
 
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
+from recoverable.adapters.slo_file import load_sli_points, load_slos
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.cli.runbooks import _load_graph
 from recoverable.core.export import MissingDependencies, build, to_bytes
@@ -22,6 +23,8 @@ def report(
     templates: Path = Path("templates/report"),
     ledger: Path = Path("evidence/ledger"),
     controls: Path = Path("controls"),
+    slos: Path = Path("slo/slos.yaml"),
+    sli: Path = Path("slo/sli"),
 ) -> None:
     """Write `out/data/site-data.json` and `out/index.html`; nothing unless every input is usable.
 
@@ -37,13 +40,21 @@ def report(
         control_map = load_control_map(controls)
     except (OSError, UnicodeError, ValueError) as exc:
         _fail(controls, exc)
+    try:
+        definitions = load_slos(slos).slos
+    except ValueError as exc:
+        _fail(slos, exc)
+    try:
+        points = load_sli_points(sli)
+    except (OSError, UnicodeError, ValueError) as exc:
+        _fail(sli, exc)
     template = templates / TEMPLATE
     try:
         sources = {TEMPLATE: template.read_text(encoding="utf-8")}
     except (OSError, UnicodeError) as exc:
         _fail(template, exc)
     try:
-        exported = to_bytes(build(parsed, data, records, as_of, control_map=control_map))
+        exported = to_bytes(build(parsed, data, records, as_of, control_map=control_map, slos=definitions, points=points))
         # The page is a function of the written file, so render from it re-parsed.
         html = render(json.loads(exported), sources)
     except MissingDependencies as exc:

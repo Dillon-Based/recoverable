@@ -9,6 +9,7 @@ from recoverable.core.fixture_scrubber import REDACTED, scrub_terraform_json
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-1")
 def test_plan_scrubs_nested_masks_passwords_and_copies_without_mutation() -> None:
     secret = "secret-value"
     document = {
@@ -39,6 +40,7 @@ def test_plan_scrubs_nested_masks_passwords_and_copies_without_mutation() -> Non
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-1")
 def test_state_paths_outputs_and_key_collisions() -> None:
     document = {"resources": [{"type": "example", "instances": [{
         "attributes": {"nested": [{"password": "hidden"}], "safe": "kept"},
@@ -54,6 +56,7 @@ def test_state_paths_outputs_and_key_collisions() -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-1")
 def test_sensitive_object_keys_are_redacted_in_copies() -> None:
     document = {"outputs": {"x": {"value": {"private-key-name": "value"}, "sensitive": True}},
                 "copy-private-key-name": "contains private-key-name"}

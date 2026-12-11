@@ -27,6 +27,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
     )
 
 
+@pytest.mark.covers("10.4:verify")
 def test_documented_queries_print_the_documented_output() -> None:
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     section = readme[readme.index("\n## Graph database\n") :]

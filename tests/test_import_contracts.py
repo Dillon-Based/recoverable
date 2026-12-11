@@ -41,6 +41,7 @@ def _lint(
     )
 
 
+@pytest.mark.covers("1.1:AC-4", "1.5:AC-1", "1.12:verify", "1.13:AC-3", "2.1:AC-3", "2.7:AC-1", "3.1:AC-3", "3.2:AC-2", "3.3:AC-4", "3.4:AC-3", "3.5:AC-3", "4.1:AC-4", "4.2:verify", "5.1:AC-4", "5.2:AC-4", "5.4:AC-4", "6.2:verify", "8.3:verify", "10.1:AC-3", "10.2:AC-2", "10.3:AC-3")
 def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
     result = _lint(repo_root, tmp_path, None)
 
@@ -57,6 +58,7 @@ def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
         ("from recoverable.adapters import otel_s3", READS),
     ],
 )
+@pytest.mark.covers("2.1:AC-3", "3.3:AC-3", "6.2:verify")
 def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken):
     result = _lint(repo_root, tmp_path, planted)
 
@@ -75,6 +77,7 @@ def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken
         ("cli", "import neo4j", NEO4J_DRIVER),
     ],
 )
+@pytest.mark.covers("10.1:AC-3", "10.3:AC-3")
 def test_planted_neo4j_import_breaks_its_contract(repo_root, tmp_path, where, planted, broken):
     result = _lint(repo_root, tmp_path, planted, where)
 
