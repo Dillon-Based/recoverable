@@ -79,6 +79,23 @@ class Ssm:
         self.switch.mode = kw["Value"]
 
 
+class RecordingClient:
+    """A client that accepts no call: any method use is recorded, then raises."""
+
+    def __init__(self):
+        self.calls: list[str] = []
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+
+        def call(*args, **kw):
+            self.calls.append(name)
+            raise AssertionError(f"unexpected call: {name}")
+
+        return call
+
+
 class Elb:
     def __init__(self, dns):
         self.dns = dns
@@ -111,7 +128,9 @@ def estate(tmp_path, api):
 def _run(estate, *, component="card-network", variant=None, tags=DEMO, put_error=None, probe=_probe, clock=None, **kw):
     root, switch, dns = estate
     ssm = Ssm(switch, tags, put_error)
-    clients = {"elbv2": Elb(dns), "ssm": ssm, "fis": None, "sts": Sts(), "tagging": Tagging()}
+    fis = RecordingClient()
+    _run.ssm, _run.fis = ssm, fis  # still reachable when the command exits through SystemExit
+    clients = {"elbv2": Elb(dns), "ssm": ssm, "fis": fis, "sts": Sts(), "tagging": Tagging()}
     clock = clock or FakeClock()
     kw.setdefault("templates", ROOT / "templates/runbook")
     kw.setdefault("graph", root / "state/graph.json")
@@ -177,6 +196,10 @@ def test_untagged_makes_no_fault_call(estate, capsys):
     assert exc.value.code == 1
     assert "recoverable:demo" in capsys.readouterr().err
     assert not (root / "ledger").exists()
+    # P0-001 through the real adapters: no fault call reached either mechanism client.
+    assert _run.ssm.history == []  # no PutParameter, so the switch was never written
+    assert _run.fis.calls == []  # no FIS call
+    assert switch.mode == "ok"
 
 
 @pytest.mark.parametrize(

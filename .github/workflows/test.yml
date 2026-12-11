@@ -1,6 +1,7 @@
 # PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
 # Runs every non-live test, the graph-database equivalence tests against a Neo4j
-# service container, the import contracts, the dashboard checks (types, tsc,
+# service container, the import contracts, `terraform validate` and `terraform test` on
+# infra/estate (no backend, no credentials), the dashboard checks (types, tsc,
 # Vitest, a Playwright smoke test) and gitleaks, with no AWS credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -58,6 +59,43 @@ jobs:
 
       - name: lint-imports
         run: uv run lint-imports
+
+  # infra/estate must stay valid and keep passing its mock-provider tests (epic-experiments 5.3,
+  # epic-resilience-check 6.4). `-backend=false` keeps it off the shared state bucket, and the
+  # mock providers in tests/*.tftest.hcl make no AWS call, so no credentials are present.
+  terraform:
+    name: terraform validate and test (infra/estate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - name: Cache the provider downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tf-plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/estate/.terraform.lock.hcl') }}
+
+      - name: Init without a backend
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          terraform -chdir=infra/estate init -backend=false -input=false
+
+      - name: Validate
+        run: terraform -chdir=infra/estate validate
+
+      - name: Test
+        run: terraform -chdir=infra/estate test
 
   test:
     name: pytest (non-live)
