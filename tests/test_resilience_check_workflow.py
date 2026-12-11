@@ -106,6 +106,7 @@ def test_job_level_env_does_not_use_the_runner_context(job):
     assert "runner." not in env
 
 
+@pytest.mark.covers("11.1:verify")
 def test_conftest_install_precedes_the_check_pinned_and_verified(job):
     steps = _steps(job)
     install = next(i for i, s in enumerate(steps) if "0.71.1" in s and "conftest" in s.lower())

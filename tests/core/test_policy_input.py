@@ -22,10 +22,12 @@ CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(e
 pytestmark = pytest.mark.p1
 
 
+@pytest.mark.covers("11.1:verify")
 def test_same_inputs_give_identical_bytes():
     assert to_bytes(build(GRAPH, GRAPH, CATALOG, AS_OF)) == to_bytes(build(GRAPH, GRAPH, CATALOG, AS_OF))
 
 
+@pytest.mark.covers("11.1:verify")
 def test_keys_and_canonical_form():
     document = build(GRAPH, GRAPH, CATALOG, AS_OF)
     assert sorted(document) == ["as_of", "base", "catalog", "concentration_risks", "coverage", "planned_resources", "proposed"]
@@ -35,6 +37,7 @@ def test_keys_and_canonical_form():
     assert json.loads(raw)["base"]["edges"] and all("from" in e for e in json.loads(raw)["base"]["edges"])
 
 
+@pytest.mark.covers("11.2:verify")
 def test_coverage_equals_core_status_for_the_same_graph_and_records():
     records = load_records(ROOT / "tests/fixtures/ledgers/full-coverage-one-failed")
     report = dependency_statuses(GRAPH, records, as_of=AS_OF)
@@ -47,6 +50,7 @@ def test_coverage_equals_core_status_for_the_same_graph_and_records():
     assert any(c["passing"] < c["total"] for c in coverage.values())
 
 
+@pytest.mark.covers("11.3:verify")
 def test_concentration_risks_equal_core_graph_for_the_same_graphs():
     from recoverable.core.graph import concentration_risks
 
@@ -58,6 +62,7 @@ def test_concentration_risks_equal_core_graph_for_the_same_graphs():
             assert services == sorted(critical) and len(services) >= 2
 
 
+@pytest.mark.covers("11.5:verify")
 def test_planned_resources_are_passed_through_and_default_to_none():
     resource = {"address": "aws_s3_bucket.a", "type": "aws_s3_bucket", "tags_all": {}}
     assert build(GRAPH, GRAPH, CATALOG, AS_OF)["planned_resources"] == []

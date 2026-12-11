@@ -20,7 +20,7 @@ from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.discover import _fail
 from recoverable.cli.runbooks import _load_graph, load_templates
 from recoverable.core.catalog import business_services, lenient_errors
-from recoverable.core.check import GATING, build
+from recoverable.core.check import build, gating
 from recoverable.core.graph import EntryPointNotFound, build as build_graph
 from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.policy_input import build as build_policy_input, to_bytes
@@ -122,5 +122,5 @@ def check(
         except GithubError as exc:
             print(f"could not post the comment to {repo}#{number}: {exc}", file=sys.stderr)
             raise SystemExit(1) from None
-    if any(f.severity == GATING for f in findings):
+    if gating(findings):
         raise SystemExit(1)

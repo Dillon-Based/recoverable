@@ -4,6 +4,8 @@ package recoverable.third_party_added
 
 import rego.v1
 
+import data.recoverable.lib
+
 policy_id := "third-party-added"
 
 version := "1.0.0"
@@ -14,10 +16,5 @@ deny contains result if {
 	some c in input.proposed.components
 	c.third_party
 	not c.id in {x.id | some x in input.base.components}
-	result := {
-		"msg": sprintf("added Third-Party Component %s", [c.id]),
-		"policy_id": policy_id,
-		"version": version,
-		"severity": severity,
-	}
+	result := lib.finding(sprintf("added Third-Party Component %s", [c.id]), policy_id, version, severity)
 }

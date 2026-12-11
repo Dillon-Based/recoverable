@@ -82,6 +82,7 @@ def test_output_is_deterministic():
     assert _comment() == _comment(records=list(reversed(RECORDS)))
 
 
+@pytest.mark.covers("11.1:verify")
 def test_policy_findings_follow_concentration_risks_one_line_each():
     from recoverable.core.policy_input import PolicyFinding
 
@@ -98,6 +99,7 @@ def test_policy_findings_follow_concentration_risks_one_line_each():
     )
 
 
+@pytest.mark.covers("11.1:verify")
 def test_no_findings_leave_the_comment_unchanged():
     assert "Policy Findings" not in build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS)
     assert build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS, ()).count("##") == build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS).count("##")

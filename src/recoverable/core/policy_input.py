@@ -30,7 +30,8 @@ def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[
     """Per Business Service Coverage from `core.status`; Rego only compares these counts (AD-3)."""
     report = dependency_statuses(graph, records, as_of=as_of)
     services = sorted({d.business_service for d in report.dependencies})
-    return {s: {"passing": report.coverage(s).passing, "total": report.coverage(s).total} for s in services}
+    coverage = {s: report.coverage(s) for s in services}
+    return {s: {"passing": c.passing, "total": c.total} for s, c in coverage.items()}
 
 
 def _risks(graph: Graph) -> dict[str, list[str]]:

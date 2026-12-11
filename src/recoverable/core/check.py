@@ -52,10 +52,15 @@ def _concentration(base: Graph, head: Graph) -> Section | None:
     return ("Concentration Risks", "\n".join(lines)) if lines else None
 
 
+def gating(findings: Iterable[PolicyFinding]) -> bool:
+    """Whether any Policy Finding is gating: it adds the comment's failed line and fails the check."""
+    return any(f.severity == GATING for f in findings)
+
+
 def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
     findings = tuple(findings)
     lines = [f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}" for f in findings]
-    if any(f.severity == GATING for f in findings):
+    if gating(findings):
         lines += ["", "**The check failed because of the gating Policy Findings above.**"]
     return ("Policy Findings", "\n".join(lines)) if findings else None
 

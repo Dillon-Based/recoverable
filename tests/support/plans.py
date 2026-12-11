@@ -77,3 +77,14 @@ def with_config_svc(document: dict[str, Any], behind: str = "api") -> dict[str, 
             entry["expressions"]["container_definitions"]["references"].append("aws_ecs_task_definition.config_svc")
             return head
     raise ValueError(f"the plan has no task definition for {behind!r}")
+
+
+def with_planned_resource(document: dict[str, Any], address: str, tags_all: dict[str, str] | None) -> dict[str, Any]:
+    """A copy of `document` plus one root-module resource at `address` (`type.name`) whose `tags_all` is `tags_all`, or with no such key when None."""
+    head = copy.deepcopy(document)
+    resource_type, name = address.split(".")
+    values = {} if tags_all is None else {"tags_all": tags_all}
+    head["planned_values"]["root_module"]["resources"].append(
+        {"address": address, "mode": "managed", "type": resource_type, "name": name, "values": values}
+    )
+    return head

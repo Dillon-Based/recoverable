@@ -4,6 +4,8 @@ package recoverable.concentration
 
 import rego.v1
 
+import data.recoverable.lib
+
 policy_id := "concentration-risk-new-or-widened"
 
 version := "1.0.0"
@@ -13,7 +15,7 @@ severity := "advisory"
 deny contains result if {
 	some component, services in input.concentration_risks.proposed
 	not component in object.keys(input.concentration_risks.base)
-	result := _result(sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)]))
+	result := lib.finding(sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
 }
 
 deny contains result if {
@@ -21,12 +23,5 @@ deny contains result if {
 	before := input.concentration_risks.base[component]
 	added := {s | some s in services} - {s | some s in before}
 	count(added) > 0
-	result := _result(sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)]))
-}
-
-_result(msg) := {
-	"msg": msg,
-	"policy_id": policy_id,
-	"version": version,
-	"severity": severity,
+	result := lib.finding(sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
 }

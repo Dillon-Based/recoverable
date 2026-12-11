@@ -44,7 +44,7 @@ def _status() -> str:
     return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-@pytest.mark.covers("6.1:AC-1", "6.1:AC-3")
+@pytest.mark.covers("6.1:AC-1", "6.1:AC-3", "11.3:verify")
 def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_path):
     head = _head(tmp_path)
     before = _status()
@@ -103,6 +103,7 @@ def _third_party_head(tmp_path: Path) -> Path:
     return path
 
 
+@pytest.mark.covers("11.1:verify")
 def test_added_third_party_is_one_advisory_finding_and_exit_0(tmp_path):
     head = _third_party_head(tmp_path)
     before = _status()
@@ -112,10 +113,12 @@ def test_added_third_party_is_one_advisory_finding_and_exit_0(tmp_path):
     assert _status() == before
 
 
+@pytest.mark.covers("11.1:verify")
 def test_no_added_third_party_has_no_policy_section(tmp_path):
     assert "Policy Findings" not in _run().stdout
 
 
+@pytest.mark.covers("11.1:verify")
 def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_path):
     missing = tmp_path / "nope"
     args = [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
@@ -129,6 +132,7 @@ def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_pa
     assert result.returncode == 1 and result.stdout == "" and "conftest" in result.stderr
 
 
+@pytest.mark.covers("11.2:verify")
 def test_service_below_80_is_a_named_advisory_finding_and_exit_0(tmp_path):
     result = _run(head=_head(tmp_path))
     assert result.returncode == 0, result.stderr
@@ -138,6 +142,7 @@ def test_service_below_80_is_a_named_advisory_finding_and_exit_0(tmp_path):
     ) in result.stdout
 
 
+@pytest.mark.covers("11.2:verify")
 def test_services_at_or_above_80_have_no_coverage_finding():
     assert "coverage-below-80" not in _run().stdout
 
@@ -155,6 +160,7 @@ def _catalog_without(tmp_path: Path, field: str) -> Path:
 @pytest.mark.parametrize(
     ("field", "missing"), [("probe", "Probe"), ("impact_tolerance", "Impact Tolerance")]
 )
+@pytest.mark.covers("11.4:verify")
 def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_strict_validate_refuses(tmp_path, field, missing):
     catalog = _catalog_without(tmp_path, field)
     result = _run(catalog=catalog)
@@ -167,5 +173,6 @@ def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_s
     assert strict.returncode != 0 and "view-balance" in strict.stderr + strict.stdout
 
 
+@pytest.mark.covers("11.4:verify")
 def test_complete_catalog_has_no_catalog_finding():
     assert "catalog-entry-incomplete" not in _run().stdout

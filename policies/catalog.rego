@@ -5,6 +5,8 @@ package recoverable.catalog
 
 import rego.v1
 
+import data.recoverable.lib
+
 policy_id := "catalog-entry-incomplete"
 
 version := "1.0.0"
@@ -23,10 +25,5 @@ deny contains result if {
 	some service, entry in input.catalog.services
 	gaps := missing(entry)
 	count(gaps) > 0
-	result := {
-		"msg": sprintf("Business Service %s has no %s", [service, concat(" and no ", gaps)]),
-		"policy_id": policy_id,
-		"version": version,
-		"severity": severity,
-	}
+	result := lib.finding(sprintf("Business Service %s has no %s", [service, concat(" and no ", gaps)]), policy_id, version, severity)
 }
