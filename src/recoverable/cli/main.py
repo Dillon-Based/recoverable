@@ -179,6 +179,9 @@ def main() -> None:
     harvest.add_argument("--repo", help="OWNER/REPO (default: GITHUB_REPOSITORY)")
     harvest.add_argument("--slos", type=Path, default=Path("slo/slos.yaml"), help="SLO file (default: slo/slos.yaml)")
     harvest.add_argument("--out", type=Path, default=Path("slo/sli"), help="output directory (default: slo/sli)")
+    harvest.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
+    harvest.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    harvest.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
     experiment.add_argument("component", help="the Component to disrupt")
     experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
@@ -213,7 +216,7 @@ def main() -> None:
     if args.command == "slo":
         from recoverable.cli.slo import harvest as run_harvest
 
-        run_harvest(args.day, args.repo, args.slos, args.out)
+        run_harvest(args.day, args.repo, args.slos, args.out, args.graph, args.catalog, args.ledger)
     if args.command == "experiment":
         from recoverable.cli.experiment import experiment as run_experiment_command
 

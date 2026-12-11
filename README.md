@@ -300,7 +300,7 @@ estate for other live checks in the session, then run `make demo-down` once.
 
 Files under `evidence/ledger` and `slo/sli` are append-only. Before pushing a commit that adds one, run `uv run recoverable ledger-guard --base origin/main` (after fetch and rebase) and push only if it exits 0. `schemas/record.schema.json` describes a ledger file; regenerate it with `uv run recoverable schemas` after changing a record model. Details and exit codes are in [`docs/ci.md`](docs/ci.md).
 
-`uv run recoverable slo harvest --day YYYY-MM-DD` reads that UTC day's completed `resilience-check` runs from the Actions API (`GITHUB_TOKEN`, `GITHUB_API_URL`, `--repo` or `GITHUB_REPOSITORY`) and writes `slo/sli/<day>.jsonl` with a latency and a success point per run; it exits 1 and leaves the file alone if one exists.
+`uv run recoverable slo harvest --day YYYY-MM-DD` reads that UTC day's completed `resilience-check` runs from the Actions API (`GITHUB_TOKEN`, `GITHUB_API_URL`, `--repo` or `GITHUB_REPOSITORY`) and writes `slo/sli/<day>.jsonl` with a latency and a success point per run and one `evidence-freshness` point (good when `core.status` finds no Stale Critical Dependency in `--graph`, `--catalog` and `--ledger` as of the day's end), so a day with no runs still has one; it exits 1 and leaves the file alone if one exists.
 
 ### Catalog probes
 

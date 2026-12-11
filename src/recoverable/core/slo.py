@@ -8,6 +8,7 @@ from fractions import Fraction
 from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.model.slo import SliPoint, SloDefinition, SloStatus, WorkflowRun
+from recoverable.core.status import DependencyStatus, StatusReport
 
 _PLACES = 6
 
@@ -112,3 +113,17 @@ def harvest_points(
                 )
             )
     return tuple(points)
+
+
+def day_end(day: datetime.date) -> datetime.datetime:
+    """The last instant of the UTC `day`: the `as_of` its freshness point is judged at."""
+    return datetime.datetime.combine(day, datetime.time.max, tzinfo=datetime.UTC)
+
+
+def freshness_point(report: StatusReport, day: datetime.date) -> SliPoint:
+    """The day's evidence-freshness point: good when `report`, computed at `day_end(day)`, has no Stale dependency."""
+    stale = sum(1 for d in report.dependencies if d.status is DependencyStatus.STALE)
+    return SliPoint(
+        schema_version=1, sli="evidence-freshness", day=day, run_id=None, value=float(stale),
+        good=stale == 0, as_of=day_end(day), seeded=False,
+    )
