@@ -3,7 +3,7 @@ title: 'The export carries Control Status for every Control'
 type: 'feature'
 ticket: '3'
 created: '2026-12-11'
-status: built
+status: done
 route: 'oneshot'
 route_source: 'auto'
 risk: 'medium'
