@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-09T16:43:09Z",
+  "as_of": "2026-12-10T23:45:02Z",
   "basis": "state",
   "components": [
     {
@@ -136,42 +136,25 @@
   "schema_version": 1,
   "unmanaged_resources": [
     {
-      "id": "elastic-ip/eipalloc-028d3811874be4f78",
-      "type": "ec2:elastic-ip"
+      "id": "internet-gateway/igw-0f7cdf7899211d4b4",
+      "type": "ec2:internet-gateway"
     },
     {
-      "id": "elastic-ip/eipalloc-06f004c198144eab4",
-      "type": "ec2:elastic-ip"
+      "id": "subnet-route-table-association/rtbassoc-080cd135dc132d0ff",
+      "type": "ec2:subnet-route-table-association"
     },
     {
-      "id": "elastic-ip/eipalloc-0b4e0fddd62469569",
-      "type": "ec2:elastic-ip"
+      "id": "subnet-route-table-association/rtbassoc-0f0d43b6d2c7cde3e",
+      "type": "ec2:subnet-route-table-association"
     },
     {
-      "id": "elastic-ip/eipalloc-0db58032665e02350",
-      "type": "ec2:elastic-ip"
+      "id": "vpc-block-public-access-options",
+      "type": "ec2:vpc-block-public-access-options"
     },
     {
-      "id": "experiment-template/EXTEhamkeFUs5xxBi",
-      "type": "fis:experiment-template"
-    },
-    {
-      "id": "policy/recoverable-fis-sidecar-20261208172339642000000007",
-      "type": "iam:policy"
-    },
-    {
-      "id": "role/recoverable-api-task-20261208172339112600000006",
-      "type": "iam:role"
-    },
-    {
-      "id": "role/recoverable-ledger-task-20261208172339112400000002",
-      "type": "iam:role"
+      "id": "hostedzone/Z05482812IJ3J0AS8O782",
+      "type": "route53:hostedzone"
     }
   ],
-  "unmapped_peers": [
-    {
-      "from": "payments-svc",
-      "peer": "card-network.recoverable.local"
-    }
-  ]
+  "unmapped_peers": []
 }

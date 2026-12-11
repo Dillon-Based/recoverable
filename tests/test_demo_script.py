@@ -72,3 +72,155 @@ def test_card_image_is_published_and_ledger_rolls_out_first(repo_root: Path) -> 
     stable = script.index('aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc', deploy)
     full = script.index('terraform -chdir=infra/estate apply -input=false -auto-approve\n', ledger)
     assert build < ledger < deploy < stable < full
+
+
+# --- `demo.sh demo`: the whole loop against stubbed commands -------------------------------
+
+DEMO_LOG = """\
+echo "$(basename "$0") $*" >>"$STUB_ROOT/calls"
+echo "$(basename "$0") ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"
+if [[ -n "${STUB_FAIL:-}" && "$(basename "$0") $*" == *"$STUB_FAIL"* ]]; then exit 3; fi
+"""
+# Stubs write what the real commands would: a Discovery Record, Experiment Records, Runbooks, the report.
+DEMO_UV = DEMO_LOG + """\
+case "$*" in
+  *"recoverable discover"*)
+    [[ -n "${STUB_NO_DISCOVERY:-}" ]] || { mkdir -p evidence/ledger/2026; echo '{}' >evidence/ledger/2026/20261209T000000Z-discovery-01A.jsonl; }
+    [[ -z "${STUB_TWO_DISCOVERIES:-}" ]] || echo '{}' >evidence/ledger/2026/20261209T000002Z-discovery-01B.jsonl ;;
+  *"recoverable experiment "*)
+    component=${!#}
+    [[ "$component" == "${STUB_NO_RECORD:-}" ]] || { mkdir -p evidence/ledger/2026; printf '{"target_component": "%s"}\\n' "$component" >"evidence/ledger/2026/20261209T000001Z-experiment-$component.jsonl"; }
+    [[ "$component" != "${STUB_TWO_RECORDS:-}" ]] || printf '{"target_component": "%s"}\\n' "$component" >"evidence/ledger/2026/20261209T000003Z-experiment-$component-2.jsonl" ;;
+  *"recoverable runbooks"*) [[ -n "${STUB_NO_RUNBOOKS:-}" ]] || { mkdir -p runbooks; echo x >runbooks/view-balance.md; } ;;
+  *"recoverable report"*) [[ -n "${STUB_NO_REPORT:-}" ]] || { mkdir -p site; echo x >site/index.html; } ;;
+esac
+"""
+DEMO_STUBS = {
+    "aws": '[[ "$*" != "configure export-credentials --format env" ]] || echo "export AWS_ACCESS_KEY_ID=fresh"\n',
+    "docker": "exit 0\n",
+    "git": DEMO_LOG,
+    "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"\n'
+                 'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
+    "uv": DEMO_UV,
+}
+# The real scripts run as they would for an operator, except that they find their stubs on PATH.
+SUBSCRIPTS = '#!/usr/bin/env bash\ncd "$(dirname "$0")/.."\n{body}'
+
+
+def _demo(repo_root: Path, tmp_path: Path, seed: tuple[str, ...] = (), **env: str):
+    for name in seed:
+        old = tmp_path / "evidence" / "ledger" / "2025" / name
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text('{"target_component": "redis"}\n')
+    (tmp_path / "scripts").mkdir()
+    for name in ("demo.sh", "discover.sh", "experiment.sh"):
+        shutil.copy(repo_root / "scripts" / name, tmp_path / "scripts" / name)
+    shutil.copy(repo_root / "experiments.yaml", tmp_path / "experiments.yaml")
+    (tmp_path / "bin").mkdir()
+    for name, body in DEMO_STUBS.items():
+        stub = tmp_path / "bin" / name
+        stub.write_text(f"#!/usr/bin/env bash\n{body}")
+        stub.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(tmp_path / "scripts" / "demo.sh"), "demo"],
+        env={
+            "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "STUB_ROOT": str(tmp_path),
+            "RECOVERABLE_STATE_BUCKET": "stub-bucket",
+            **env,
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    calls = (tmp_path / "calls").read_text().splitlines() if (tmp_path / "calls").exists() else []
+    return result, calls
+
+
+TARGETS = ["card-network", "api", "payments-svc", "ledger-svc", "postgres", "redis"]
+
+
+@pytest.mark.p1
+def test_a_full_run_calls_each_step_once_in_order_and_exits_zero(repo_root: Path, tmp_path: Path) -> None:
+    result, calls = _demo(repo_root, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    steps = [
+        "recoverable probe --catalog http://alb.stub --duration 60",
+        "recoverable discover",
+        "recoverable runbooks",
+        *(f"recoverable experiment {component}" for component in TARGETS),
+        "recoverable report",
+    ]
+    seen = [step for call in calls for step in steps if f"uv run {step}" in call and not call.startswith("git")]
+    assert seen == steps
+    assert "forced-abort" not in " ".join(calls) and "--variant" not in " ".join(calls)
+    assert "make demo-down" in result.stdout and "git add" in result.stdout
+
+
+@pytest.mark.p1
+def test_only_terraform_gets_exported_credentials(repo_root: Path, tmp_path: Path) -> None:
+    """`aws login` credentials last 15 minutes: an export shared by the whole run expires during the
+    Experiments, so each Terraform call exports its own and the Python steps refresh from the login cache."""
+    result, _ = _demo(repo_root, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    keys = (tmp_path / "keys").read_text().splitlines()
+    assert {line for line in keys if line.startswith("terraform ")} == {"terraform fresh"}
+    assert {line for line in keys if line.startswith("uv ")} == {"uv none"}
+
+
+@pytest.mark.p1
+def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_path: Path) -> None:
+    result, calls = _demo(repo_root, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    git = {call for call in calls if call.startswith("git ")}
+    assert git == {"git fetch origin main"}
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    "env, named, later",
+    [
+        ({"STUB_FAIL": "recoverable experiment api"}, "step failed: experiment api", "recoverable report"),
+        ({"STUB_FAIL": "recoverable probe"}, "step failed: probe", "recoverable discover"),
+        ({"STUB_FAIL": "recoverable discover"}, "step failed: discover", "recoverable runbooks"),
+        ({"STUB_NO_DISCOVERY": "1"}, "step failed: check: expected exactly one new Discovery Record", "make demo-down"),
+        ({"STUB_NO_RECORD": "redis"}, "step failed: check: expected exactly one new Experiment Record for redis", "make demo-down"),
+        ({"STUB_TWO_RECORDS": "api"}, "step failed: check: expected exactly one new Experiment Record for api", "make demo-down"),
+        ({"STUB_TWO_DISCOVERIES": "1"}, "step failed: check: expected exactly one new Discovery Record", "make demo-down"),
+        ({"STUB_NO_RUNBOOKS": "1"}, "step failed: check: no Runbook was regenerated", "make demo-down"),
+        ({"STUB_NO_REPORT": "1"}, "step failed: check: report site/index.html was not built", "make demo-down"),
+        ({"STUB_FAIL": "recoverable report"}, "step failed: report", "make demo-down"),
+    ],
+    ids=["experiment", "probe", "discover", "no-discovery-record", "no-experiment-record", "two-experiment-records",
+         "two-discovery-records", "no-runbooks", "no-report", "report-fails"],
+)
+def test_a_failure_stops_the_run_and_names_the_step(
+    repo_root: Path, tmp_path: Path, env: dict[str, str], named: str, later: str
+) -> None:
+    result, calls = _demo(repo_root, tmp_path, **env)
+
+    assert result.returncode != 0
+    assert named in result.stderr
+    assert later not in " ".join(calls) + result.stdout
+    assert not [call for call in calls if call.startswith("terraform destroy")]
+
+
+@pytest.mark.p1
+def test_an_older_record_does_not_stand_in_for_a_new_one(repo_root: Path, tmp_path: Path) -> None:
+    result, _ = _demo(repo_root, tmp_path, seed=("20250101T000000Z-experiment-01OLD.jsonl",), STUB_NO_RECORD="redis")
+
+    assert result.returncode != 0
+    assert "expected exactly one new Experiment Record for redis" in result.stderr
+
+
+@pytest.mark.p1
+def test_the_estate_is_left_up_and_the_targets_are_the_normal_entries(repo_root: Path, tmp_path: Path) -> None:
+    result, calls = _demo(repo_root, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert "target Components: " + " ".join(TARGETS) in result.stderr
+    assert not any("destroy" in call for call in calls)
