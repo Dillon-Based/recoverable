@@ -270,6 +270,18 @@ def test_stored_timeline_reproduces_a_failed_result(run) -> None:
     assert disruption_duration(samples, ended)[0] == result.disruption_duration_s
 
 
+def test_stored_timeline_reproduces_an_aborted_result(run) -> None:
+    """P0-005: recomputing from the stored timeline equals the Result for an aborted run too."""
+    record = run(BASELINE + "F")
+    [result] = record.body.results
+    assert record.body.aborted and result.aborted and not result.passed
+    ended = (record.body.ended_at - record.body.started_at).total_seconds()
+    samples = [s.model_dump() for s in record.body.probe_timelines[SERVICE]]
+    duration, recovered = disruption_duration(samples, ended)
+    assert not recovered  # the outage was still open when the run was aborted
+    assert duration == result.disruption_duration_s == 360
+
+
 def test_slow_probes_keep_the_one_second_grid(run) -> None:
     record = run(BASELINE + "S", latency_s=0.4)
     offsets = [s.offset_s for s in record.body.probe_timelines[SERVICE]]
