@@ -41,11 +41,19 @@ def _risks(graph: Graph) -> dict[str, list[str]]:
     }
 
 
-def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime, records: Iterable[Record] = ()) -> dict:
+def build(
+    base: Graph,
+    proposed: Graph,
+    catalog: dict,
+    as_of: datetime,
+    records: Iterable[Record] = (),
+    planned_resources: Iterable[dict] = (),
+) -> dict:
     """The policy input; the same arguments give the same document.
 
     `coverage.proposed` maps each Business Service with a Critical Dependency in the proposed graph to its
-    passing and total counts, from the same ledger `records` and `as_of` as the rest of the check.
+    passing and total counts, from the same ledger `records` and `as_of` as the rest of the check. `planned_resources` are the proposed plan's
+    taggable resources (address, type, `tags_all`); a check from graphs has none.
     """
     records = tuple(records)
     return {
@@ -54,6 +62,7 @@ def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime, records:
         "proposed": proposed.model_dump(mode="json", by_alias=True),
         "catalog": catalog,
         "coverage": {"proposed": _coverage(proposed, records, as_of)},
+        "planned_resources": list(planned_resources),
         "concentration_risks": {"base": _risks(base), "proposed": _risks(proposed)},
     }
 

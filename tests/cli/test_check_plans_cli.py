@@ -157,3 +157,28 @@ def test_an_entry_point_missing_from_the_plans_blames_the_catalog(tmp_path):
 
     assert result.returncode == 1 and result.stdout == ""
     assert str(catalog) in result.stderr and "Traceback" not in result.stderr
+
+
+def _plan_with(tmp_path: Path, name: str, *, tags_all: dict | None) -> Path:
+    """The committed plan plus one S3 bucket whose `tags_all` is `tags_all`, or with no such key when None."""
+    document = json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8"))
+    values = {} if tags_all is None else {"tags_all": tags_all}
+    document["planned_values"]["root_module"]["resources"].append(
+        {"address": "aws_s3_bucket.stray", "mode": "managed", "type": "aws_s3_bucket", "name": "stray", "values": values}
+    )
+    path = tmp_path / name
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def test_untagged_planned_resource_is_a_named_advisory_finding_and_exit_0(tmp_path):
+    result = _from_plans(_plan_with(tmp_path, "head.json", tags_all={"team": "x"}))
+
+    assert result.returncode == 0, result.stderr
+    assert "- `demo-tag-missing` (advisory): planned resource aws_s3_bucket.stray has no recoverable:demo tag" in result.stdout
+
+
+def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_finding(tmp_path):
+    assert "demo-tag-missing" not in _from_plans(plans.COMMITTED_PLAN).stdout
+    assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "tagged.json", tags_all={"recoverable:demo": "true"})).stdout
+    assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "untaggable.json", tags_all=None)).stdout

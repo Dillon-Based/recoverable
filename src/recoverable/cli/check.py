@@ -16,7 +16,7 @@ from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
 from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.ledger_store import load_records
-from recoverable.adapters.terraform import read_plan
+from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.discover import _fail
 from recoverable.cli.runbooks import _load_graph, load_templates
 from recoverable.core.catalog import business_services, lenient_errors
@@ -86,8 +86,15 @@ def check(
             _fail(observed, exc)
         base = _plan_graph(base_plan, data, edges, as_of, catalog)
         head = _plan_graph(head_plan, data, edges, as_of, catalog)
+        try:
+            resources = planned_resources(head_plan)
+        except OSError as exc:
+            _fail(exc.filename or head_plan, exc)
+        except ValueError as exc:
+            _fail(head_plan, exc)
         base_graph, head_graph = base_plan, head_plan
     else:
+        resources = []
         base = _load_graph(base_graph)
         head = _load_graph(head_graph)
     try:
@@ -100,7 +107,7 @@ def check(
         if missing:
             _fail(path, MissingDependencies(f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"))
     try:
-        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records)), policies)
+        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records, resources)), policies)
     except ConftestError as exc:
         _fail("conftest" if isinstance(exc, ConftestMissing) else policies, exc)
     try:

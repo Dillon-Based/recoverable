@@ -28,7 +28,7 @@ def test_same_inputs_give_identical_bytes():
 
 def test_keys_and_canonical_form():
     document = build(GRAPH, GRAPH, CATALOG, AS_OF)
-    assert sorted(document) == ["as_of", "base", "catalog", "concentration_risks", "coverage", "proposed"]
+    assert sorted(document) == ["as_of", "base", "catalog", "concentration_risks", "coverage", "planned_resources", "proposed"]
     assert document["as_of"] == "2026-12-07T12:00:00Z"
     raw = to_bytes(document)
     assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()
@@ -56,3 +56,9 @@ def test_concentration_risks_equal_core_graph_for_the_same_graphs():
         for component, services in risks[side].items():
             critical = {d.business_service for d in GRAPH.dependencies if d.critical and d.component == component}
             assert services == sorted(critical) and len(services) >= 2
+
+
+def test_planned_resources_are_passed_through_and_default_to_none():
+    resource = {"address": "aws_s3_bucket.a", "type": "aws_s3_bucket", "tags_all": {}}
+    assert build(GRAPH, GRAPH, CATALOG, AS_OF)["planned_resources"] == []
+    assert build(GRAPH, GRAPH, CATALOG, AS_OF, planned_resources=[resource])["planned_resources"] == [resource]
