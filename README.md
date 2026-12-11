@@ -1,8 +1,24 @@
 # Recoverable
 
-A minimal, disposable payments estate and a continuous health probe.
+Recoverable is a minimal, disposable payments estate with a tool that discovers what each Business Service depends on and writes a Runbook for it. It then injects real faults (Experiments) into the running estate and records how long each service stayed disrupted as evidence in an append-only ledger. A pull request that changes the infrastructure gets a Resilience Check comment showing the Runbook Diffs, Untested Dependencies and new Concentration Risks it would cause.
 
-[Report](https://dillon-based.github.io/recoverable/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-report)).
+```mermaid
+flowchart LR
+    D[Discover<br/>Components and Dependencies] --> R[Runbook<br/>per Business Service]
+    R --> E[Experiment<br/>inject a fault]
+    E --> L[Evidence<br/>ledger record]
+    L --> C[PR check<br/>Resilience Check comment]
+    C -.->|the next change| D
+    L -.->|status and Coverage| R
+```
+
+**How this was built.** The project was built with AI-assisted tools: Claude Code wrote the code and tests, working story by story under the BMad method under a person's direction, with the live AWS steps run by the operator.
+
+- [Report](https://dillon-based.github.io/recoverable/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-report)).
+- [Sample Runbook](runbooks/make-a-payment.md): the generated Runbook for the Make a payment Business Service.
+- Control Map: the Controls each record type evidences, in [NIST CSF 2.0](controls/nist-csf-2.0.yaml), [DORA](controls/dora.yaml) and [PRA/FCA](controls/pra-fca.yaml).
+
+The sections below are for the operator who runs the estate.
 
 ## Prerequisites
 
