@@ -16,8 +16,9 @@ test-p0:
 # Planning files live only in the main checkout, so a worktree writes there too.
 LIVE_RESULTS ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/_bmad-output/test-artifacts/live-verification-results.json
 
+# Keep the option and path together so pytest does not treat an existing file as a test path.
 test-live:
-	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results "$(LIVE_RESULTS)"
+	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results="$(LIVE_RESULTS)"
 
 lint-imports:
 	uv run lint-imports

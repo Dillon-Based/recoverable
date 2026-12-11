@@ -68,6 +68,23 @@ def test_load_ignores_a_missing_unreadable_or_foreign_file(tmp_path):
     assert lr.load(tmp_path / "v1.json") == []
 
 
+def test_make_test_live_collects_when_results_file_already_exists(tmp_path):
+    out = tmp_path / "live results.json"
+    out.write_text("{}")
+
+    run = subprocess.run(
+        ["make", "test-live", f"LIVE_RESULTS={out}"],
+        cwd=ROOT,
+        env={**os.environ, "PYTEST_ADDOPTS": "--collect-only -q -p no:cacheprovider"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert out.read_text() == "{}"
+
+
 def _run_sample(out: Path, *args: str, live: bool = True) -> subprocess.CompletedProcess:
     env = {**os.environ, "RECOVERABLE_LIVE": "1" if live else "0"}
     command = [

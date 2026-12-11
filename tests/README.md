@@ -68,7 +68,7 @@ e.g. no estate) or `skipped`. A re-run replaces the records of the tests it ran 
 rest. Each record carries the commit it observed; the trace counts only a `pass` at the commit
 it traces, so redeploy, re-run and re-trace together. Run from a clean tree: with uncommitted
 changes the producer notes it, and records carry no SHA so the trace will not count them.
-Pass `--live-results PATH` with `RECOVERABLE_LIVE=1` to record a targeted run. A live test with no
+Pass `--live-results=PATH` with `RECOVERABLE_LIVE=1` to record a targeted run. A live test with no
 `covers` marker runs but is not recorded; the run lists it.
 
 ## Layout
