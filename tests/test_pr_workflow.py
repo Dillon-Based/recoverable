@@ -95,7 +95,8 @@ def test_the_guard_tests_are_collected_by_the_pr_selection(repo_root: Path) -> N
     envelope = (repo_root / "tests/test_ledger_envelope.py").read_text()
     schemas = (repo_root / "tests/adapters/test_schema_files.py").read_text()
 
-    assert re.search(r"@pytest\.mark\.p0\s+def test_this_repository_never_rewrote_ledger_or_sli_history", guard)
+    # Other decorators (such as `covers`) may sit between the marker and the def.
+    assert re.search(r"@pytest\.mark\.p0\s+(?:@[^\n]+\s+)*def test_this_repository_never_rewrote_ledger_or_sli_history", guard)
     assert "pytestmark = pytest.mark.p0" in envelope
     assert "pytestmark = pytest.mark.p0" in schemas
 
