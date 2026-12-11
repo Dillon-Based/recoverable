@@ -1,11 +1,12 @@
 import type { SiteData } from "./generated/site-data";
 import "./style.css";
-import { render, renderError } from "./render";
+import { render, renderError, renderLoading } from "./render";
 
 const DATA_FILE = "../data/site-data.json";
 const root = document.getElementById("app");
 
 async function load(app: HTMLElement): Promise<void> {
+  renderLoading(app, "site-data.json");
   try {
     const response = await fetch(DATA_FILE);
     if (!response.ok) {

@@ -9,7 +9,7 @@ async function loadPage(): Promise<void> {
 }
 
 beforeEach(() => {
-  document.body.innerHTML = '<main id="app"></main>';
+  document.body.innerHTML = '<div id="app"></div>';
 });
 afterEach(() => vi.unstubAllGlobals());
 

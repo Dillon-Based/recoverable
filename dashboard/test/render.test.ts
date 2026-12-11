@@ -10,7 +10,7 @@ function fixture(name: string): SiteData {
 
 let root: HTMLElement;
 beforeEach(() => {
-  document.body.innerHTML = '<main id="app"></main>';
+  document.body.innerHTML = '<div id="app"></div>';
   root = document.getElementById("app")!;
 });
 
@@ -44,8 +44,8 @@ describe("render", () => {
   it("lists a service with no dependencies and says so", () => {
     render(root, fixture("no-dependencies"));
     expect(root.textContent).toContain("View balance");
-    expect(root.querySelector(".empty")?.textContent).toBe("No Critical Dependencies");
-    expect(root.querySelectorAll("li")).toHaveLength(0);
+    expect(root.querySelector(".service .empty")?.textContent).toBe("No Critical Dependencies");
+    expect(root.querySelectorAll(".service li")).toHaveLength(0);
   });
 
   it("shows a plain error naming the file", () => {
