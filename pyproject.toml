@@ -49,6 +49,7 @@ addopts = [
   "-ra",
   "--strict-markers",
   "--strict-config",
+  "-p", "tests.support.live_results_plugin",
   "--import-mode=importlib",
   "-m", "not live and not graphdb",
 ]

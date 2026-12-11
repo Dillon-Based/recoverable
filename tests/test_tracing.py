@@ -120,6 +120,7 @@ def _missing_evidence(by_service, peers):
 @pytest.mark.live
 @pytest.mark.p1
 @pytest.mark.timeout(120)
+@pytest.mark.covers("recoverable--e1-s9--AC-1")
 def test_live_exported_trace_edges():
     import boto3
     from tests.test_sample_payments import _deployed_api_url, call

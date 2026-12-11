@@ -24,6 +24,7 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | Coverage | `uv run pytest --cov --cov-report=term-missing` |
 | Import contract (AD-1) | `make lint-imports` |
 | Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
+| Record live outcomes for `/bmad-tea-trace` | `make test-live` writes `LIVE_RESULTS` (default: the main checkout's `_bmad-output/test-artifacts/live-verification-results.json`); for one file add `--live-results PATH` yourself |
 | Graph-database tests (local Neo4j in Docker) | `make graphdb-up`, `make test-graphdb`, `make graphdb-down` |
 | Mirror PR CI locally | `make ci-local` |
 | Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
@@ -46,6 +47,17 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 | `p3` | Low | best effort |
 | `live` | Needs the deployed estate and operator credentials | never in CI |
 | `graphdb` | Needs Neo4j (`make graphdb-up` locally, a service container in CI); fails, never skips, when it is absent | outside the default selection; CI job `graphdb` runs `make test-graphdb` against a Neo4j service container |
+
+### Live results
+
+A live test names the criteria it establishes with `@pytest.mark.covers("recoverable--e1-s5--AC-2")`.
+`--live-results PATH` (needs `RECOVERABLE_LIVE=1`) writes one result per test and criterion in the trace
+workflow's schema 0.1.0: `status` pass, fail (the test failed), blocked (setup errored, so nothing was
+checked) or skipped, with the test's node id as evidence and the commit it ran on as `source_sha`. A run
+that selects only some live tests replaces those tests' results and keeps the rest, each with its own
+commit, so trace calls an old pass stale once the code has moved on. A dirty working tree is noted in
+`producer`; commit before the run you want to count. Add `covers` to every new live test, or its pass
+leaves no evidence.
 
 ## Layout
 

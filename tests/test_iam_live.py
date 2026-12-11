@@ -15,6 +15,7 @@ ACCOUNT = "123456789012"
 
 @pytest.mark.live
 @pytest.mark.p0
+@pytest.mark.covers("recoverable--e1-s5--AC-2")
 def test_live_simulator_denies_both_roles_and_allows_the_tagged_control() -> None:
     rows = simulate(aws_cli)
 

@@ -340,6 +340,7 @@ def _deployed_api_url() -> str:
 
 @pytest.mark.live
 @pytest.mark.p1
+@pytest.mark.covers("recoverable--e1-s2--AC-1")
 def test_live_payment_through_alb_is_read_back_from_postgres():
     url = _deployed_api_url()
     key = f"live-{uuid.uuid4()}"
@@ -496,6 +497,7 @@ def test_old_ledger_does_not_accept_synthetic_payment():
 
 
 @pytest.mark.live
+@pytest.mark.covers("recoverable--e1-s6--AC-4")
 def test_live_balance_and_synthetic_isolation():
     url = _deployed_api_url()
     suffix = str(uuid.uuid4())
@@ -668,6 +670,7 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
 
 @pytest.mark.live
 @pytest.mark.timeout(90)
+@pytest.mark.covers("recoverable--e1-s8--AC-1")
 def test_live_catalog_probes_preserve_ordinary_balance():
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
