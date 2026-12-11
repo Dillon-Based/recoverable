@@ -140,3 +140,32 @@ def test_service_below_80_is_a_named_advisory_finding_and_exit_0(tmp_path):
 
 def test_services_at_or_above_80_have_no_coverage_finding():
     assert "coverage-below-80" not in _run().stdout
+
+
+def _catalog_without(tmp_path: Path, field: str) -> Path:
+    import yaml
+
+    data = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    del data["services"]["view-balance"][field]
+    path = tmp_path / "services.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("field", "missing"), [("probe", "Probe"), ("impact_tolerance", "Impact Tolerance")]
+)
+def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_strict_validate_refuses(tmp_path, field, missing):
+    catalog = _catalog_without(tmp_path, field)
+    result = _run(catalog=catalog)
+    assert result.returncode == 0, result.stderr
+    assert f"- `catalog-entry-incomplete` (advisory): Business Service view-balance has no {missing}\n" in result.stdout
+    strict = subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", str(catalog)],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert strict.returncode != 0 and "view-balance" in strict.stderr + strict.stdout
+
+
+def test_complete_catalog_has_no_catalog_finding():
+    assert "catalog-entry-incomplete" not in _run().stdout
