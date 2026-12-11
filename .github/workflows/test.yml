@@ -69,7 +69,6 @@ jobs:
     timeout-minutes: 10
     env:
       TF_IN_AUTOMATION: "1"
-      TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
       AWS_EC2_METADATA_DISABLED: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,6 +86,8 @@ jobs:
           key: terraform-providers-${{ runner.os }}-${{ hashFiles('infra/estate/.terraform.lock.hcl') }}
 
       - name: Init without a backend
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
           terraform -chdir=infra/estate init -backend=false -input=false

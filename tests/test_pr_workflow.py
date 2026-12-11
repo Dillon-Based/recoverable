@@ -50,6 +50,21 @@ def test_the_pr_workflow_runs_on_pull_requests(workflow: dict) -> None:
 
 
 @pytest.mark.p0
+@pytest.mark.covers("2.4:AC-2")
+def test_job_environment_does_not_use_the_runner_context(jobs: dict) -> None:
+    """GitHub rejects the entire workflow if a job env references the runner context."""
+    runner_expression = re.compile(r"\$\{\{[^}]*\brunner\s*(?:\.|\[)")
+    invalid = [
+        f"{job_id}.env.{name}"
+        for job_id, job in jobs.items()
+        for name, value in job.get("env", {}).items()
+        if runner_expression.search(str(value))
+    ]
+
+    assert not invalid
+
+
+@pytest.mark.p0
 def test_the_test_job_runs_the_schema_drift_check(jobs: dict) -> None:
     """P2-006 through P0-002's job: `recoverable schemas --check` is a step of the pytest job."""
     check = _step_running(jobs["test"], "recoverable schemas --check")
