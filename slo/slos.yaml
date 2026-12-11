@@ -2,15 +2,18 @@
 schema_version: 1
 slos:
   - id: check-latency
+    name: Check latency
     sli: check-latency
     target: 0.95
     window_days: 28
     threshold_seconds: 120
   - id: check-success
+    name: Check success
     sli: check-success
     target: 0.99
     window_days: 28
   - id: evidence-freshness
+    name: Evidence freshness
     sli: evidence-freshness
     target: 0.95
     window_days: 28

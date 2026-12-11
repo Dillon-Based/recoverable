@@ -37,7 +37,7 @@ def test_duplicate_ids_are_refused(tmp_path):
     path = tmp_path / "slos.yaml"
     path.write_text(
         "schema_version: 1\nslos:\n"
-        + "".join(f"  - {{id: a, sli: a, target: 0.9, window_days: 28}}\n" for _ in range(2))
+        + "".join(f"  - {{id: a, name: A, sli: a, target: 0.9, window_days: 28}}\n" for _ in range(2))
     )
     with pytest.raises(ValueError, match="slos.yaml: \\(file\\): slos: id 'a' is declared twice"):
         load_slos(path)

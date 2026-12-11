@@ -6,7 +6,8 @@ import yaml
 from pydantic import ValidationError
 
 from recoverable.adapters.catalog import UniqueKeyLoader
-from recoverable.core.model.slo import SloFile
+from recoverable.core.model.slo import SliPoint, SloFile
+from recoverable.core.slo import parse_points
 
 
 def load_slos(path: Path) -> SloFile:
@@ -21,3 +22,16 @@ def load_slos(path: Path) -> SloFile:
         first = error.errors()[0]
         field = ".".join(str(part) for part in first["loc"]) or "(file)"
         raise ValueError(f"{path}: {field}: {first['msg'].removeprefix('Value error, ')}") from error
+
+
+def load_sli_points(root: Path) -> tuple[SliPoint, ...]:
+    """Every `*.jsonl` under `root`, sorted by name; a missing directory has no points. Raise ValueError `path: ...`."""
+    if not root.is_dir():
+        return ()
+    points: list[SliPoint] = []
+    for path in sorted(root.glob("*.jsonl")):
+        try:
+            points.extend(parse_points(path.read_bytes()))
+        except (OSError, UnicodeError, ValueError) as error:
+            raise ValueError(f"{path}: {error}") from error
+    return tuple(points)

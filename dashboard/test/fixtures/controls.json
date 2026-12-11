@@ -163,5 +163,6 @@
       "record_ids": [],
       "latest_recorded_at": null
     }
-  ]
+  ],
+  "slos": []
 }

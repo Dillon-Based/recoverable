@@ -43,6 +43,13 @@ export type Edges = EdgeView[];
 export type AsOf1 = string;
 export type Basis = "state" | "plan";
 export type SchemaVersion = number;
+export type Attainment = number | null;
+export type Id3 = string;
+export type Name1 = string;
+export type RemainingBudget = number;
+export type Seeded = boolean;
+export type Target = number;
+export type Slos = SloView[];
 export type ThirdPartyComponents = ComponentRisk[];
 
 export interface SiteData {
@@ -55,6 +62,7 @@ export interface SiteData {
   edges: Edges;
   graph: GraphStamp;
   schema_version: SchemaVersion;
+  slos: Slos;
   third_party_components: ThirdPartyComponents;
 }
 export interface BusinessServiceView {
@@ -144,4 +152,15 @@ export interface EdgeView {
 export interface GraphStamp {
   as_of: AsOf1;
   basis: Basis;
+}
+/**
+ * A Pipeline SLO's attainment and remaining error budget; `attainment` is None with no points, `seeded` marks seeded points in the window.
+ */
+export interface SloView {
+  attainment: Attainment;
+  id: Id3;
+  name: Name1;
+  remaining_budget: RemainingBudget;
+  seeded: Seeded;
+  target: Target;
 }

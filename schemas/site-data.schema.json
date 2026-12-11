@@ -367,6 +367,54 @@
       ],
       "title": "ImpactToleranceView",
       "type": "object"
+    },
+    "SloView": {
+      "additionalProperties": false,
+      "description": "A Pipeline SLO's attainment and remaining error budget; `attainment` is None with no points, `seeded` marks seeded points in the window.",
+      "properties": {
+        "attainment": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Attainment"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "remaining_budget": {
+          "title": "Remaining Budget",
+          "type": "number"
+        },
+        "seeded": {
+          "title": "Seeded",
+          "type": "boolean"
+        },
+        "target": {
+          "title": "Target",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "target",
+        "attainment",
+        "remaining_budget",
+        "seeded"
+      ],
+      "title": "SloView",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -424,6 +472,13 @@
       "title": "Schema Version",
       "type": "integer"
     },
+    "slos": {
+      "items": {
+        "$ref": "#/$defs/SloView"
+      },
+      "title": "Slos",
+      "type": "array"
+    },
     "third_party_components": {
       "items": {
         "$ref": "#/$defs/ComponentRisk"
@@ -442,7 +497,8 @@
     "third_party_components",
     "components",
     "edges",
-    "controls"
+    "controls",
+    "slos"
   ],
   "title": "SiteData",
   "type": "object"

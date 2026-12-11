@@ -16,6 +16,7 @@ class SloDefinition(_Frozen):
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
 
     id: KebabId
+    name: Annotated[str, Field(min_length=1)]
     sli: KebabId
     target: Annotated[float, Field(gt=0, le=1)]
     window_days: Annotated[int, Field(ge=1)]

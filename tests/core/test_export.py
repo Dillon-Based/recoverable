@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import jsonschema
@@ -11,10 +11,12 @@ import pytest
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.control_map import load_control_map
+from recoverable.adapters.slo_file import load_sli_points, load_slos
 from recoverable.adapters.ledger_store import load_records
 from recoverable.core.evidence import control_statuses
 from recoverable.core.export import MissingDependencies, build, site_data_schema, to_bytes
 from recoverable.core.model.graph import Graph
+from recoverable.core.slo import evaluate, parse_points, points_to_bytes
 
 pytestmark = pytest.mark.p1
 
@@ -140,3 +142,55 @@ def test_controls_equal_core_evidence_control_statuses(ledger):
     assert [
         (c["id"], c["status"], tuple(c["record_ids"])) for c in _controls(ledger).values()
     ] == [(r.control, r.status.value, r.record_ids) for r in expected]
+
+
+SLO_AS_OF = datetime(2026, 12, 12, 12, tzinfo=UTC)
+SLOS = load_slos(ROOT / "slo/slos.yaml").slos
+SEEDED = load_sli_points(ROOT / "slo/sli")
+
+
+def _slos(points, as_of=SLO_AS_OF):
+    return build(GRAPH, CATALOG, [], as_of, control_map=CONTROL_MAP, slos=SLOS, points=points).slos
+
+
+def test_slos_equal_core_slo_on_the_seeded_files():
+    views = _slos(SEEDED)
+    statuses = evaluate(SLOS, SEEDED, SLO_AS_OF)
+    assert [v.id for v in views] == [s.id for s in SLOS]
+    assert [(v.id, v.name, v.target, v.attainment, v.remaining_budget, v.seeded) for v in views] == [
+        (d.id, d.name, s.target, s.attainment, s.remaining_budget, s.seeded) for d, s in zip(SLOS, statuses)
+    ]
+    assert all(v.seeded and v.attainment < 1 and v.remaining_budget > 0 for v in views)
+
+
+def test_a_real_day_without_seeded_files_is_not_seeded():
+    real = [p.model_copy(update={"seeded": False}) for p in SEEDED if p.day == date(2026, 12, 12)]
+    assert real
+    assert [v.seeded for v in _slos(real)] == [False, False, False]
+
+
+def test_no_points_is_null_attainment_and_full_budget():
+    views = _slos(())
+    assert all(v.attainment is None and v.remaining_budget == 1.0 and not v.seeded for v in views)
+
+
+def test_slos_are_additive_and_schema_version_stays_one():
+    document = json.loads(to_bytes(build(GRAPH, CATALOG, [], SLO_AS_OF, control_map=CONTROL_MAP, slos=SLOS, points=SEEDED)))
+    assert document["schema_version"] == 1
+    jsonschema.validate(document, site_data_schema())
+    assert [s["id"] for s in document["slos"]] == [s.id for s in SLOS]
+
+
+def test_seeded_files_are_28_consecutive_canonical_seeded_days():
+    paths = sorted((ROOT / "slo/sli").glob("*.jsonl"))
+    assert [p.stem for p in paths] == [str(date(2026, 11, 15) + timedelta(days=n)) for n in range(28)]
+    for path in paths:
+        data = path.read_bytes()
+        points = parse_points(data)
+        assert points and all(p.seeded and str(p.day) == path.stem for p in points)
+        assert points_to_bytes(points) == data
+
+
+def test_missing_or_empty_sli_directory_has_no_points(tmp_path):
+    assert load_sli_points(tmp_path / "absent") == ()
+    assert load_sli_points(tmp_path) == ()

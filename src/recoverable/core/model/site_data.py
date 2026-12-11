@@ -108,6 +108,17 @@ class ControlView(_Frozen):
     latest_recorded_at: UtcDatetime | None
 
 
+class SloView(_Frozen):
+    """A Pipeline SLO's attainment and remaining error budget; `attainment` is None with no points, `seeded` marks seeded points in the window."""
+
+    id: KebabId
+    name: str
+    target: float
+    attainment: float | None
+    remaining_budget: float
+    seeded: bool
+
+
 class SiteData(_Frozen):
     schema_version: VersionOne
     as_of: UtcDatetime
@@ -119,3 +130,4 @@ class SiteData(_Frozen):
     components: tuple[ComponentView, ...]
     edges: tuple[EdgeView, ...]
     controls: tuple[ControlView, ...]
+    slos: tuple[SloView, ...]

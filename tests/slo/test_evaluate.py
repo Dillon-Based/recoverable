@@ -10,9 +10,9 @@ pytestmark = pytest.mark.p1
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "slo"
 AS_OF = datetime.datetime(2026, 12, 11, 9, 30, tzinfo=datetime.UTC)
-LATENCY = SloDefinition(id="check-latency", sli="check-latency", target=0.95, window_days=28, threshold_seconds=120)
-SUCCESS = SloDefinition(id="check-success", sli="check-success", target=0.99, window_days=28)
-FRESH = SloDefinition(id="evidence-freshness", sli="evidence-freshness", target=0.95, window_days=28)
+LATENCY = SloDefinition(id="check-latency", name="check-latency", sli="check-latency", target=0.95, window_days=28, threshold_seconds=120)
+SUCCESS = SloDefinition(id="check-success", name="check-success", sli="check-success", target=0.99, window_days=28)
+FRESH = SloDefinition(id="evidence-freshness", name="evidence-freshness", sli="evidence-freshness", target=0.95, window_days=28)
 
 
 def point(day, good=True, seeded=False, sli="check-latency", run_id=1):
@@ -83,7 +83,7 @@ def test_other_slis_do_not_leak_into_a_status():
 
 
 def test_target_of_one_allows_no_bad_events():
-    perfect = SloDefinition(id="check-latency", sli="check-latency", target=1, window_days=28)
+    perfect = SloDefinition(id="check-latency", name="check-latency", sli="check-latency", target=1, window_days=28)
     day = AS_OF.date()
     assert evaluate([perfect], [point(day)], AS_OF)[0].remaining_budget == 1.0
     assert evaluate([perfect], [point(day, good=False)], AS_OF)[0].remaining_budget == 0.0
