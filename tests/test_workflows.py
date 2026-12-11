@@ -147,9 +147,10 @@ def test_oidc_workflow_is_manual_and_only_prints_the_identity(repo_root: Path) -
 
 @pytest.mark.p1
 def test_every_action_is_pinned_to_a_commit(repo_root: Path) -> None:
+    """A reusable workflow of this repository is called by path, so it runs at the caller's commit."""
     unpinned = [f"{path.name}: {ref}" for path in _workflows(repo_root)
                 for ref in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", path.read_text(), re.MULTILINE)
-                if not re.search(r"@[0-9a-f]{40}$", ref)]
+                if not re.search(r"@[0-9a-f]{40}$", ref) and not ref.startswith("./.github/workflows/")]
 
     assert unpinned == []
 

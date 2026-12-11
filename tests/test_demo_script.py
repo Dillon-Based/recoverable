@@ -92,13 +92,20 @@ case "$*" in
     [[ "$component" == "${STUB_NO_RECORD:-}" ]] || { mkdir -p evidence/ledger/2026; printf '{"target_component": "%s"}\\n' "$component" >"evidence/ledger/2026/20261209T000001Z-experiment-$component.jsonl"; }
     [[ "$component" != "${STUB_TWO_RECORDS:-}" ]] || printf '{"target_component": "%s"}\\n' "$component" >"evidence/ledger/2026/20261209T000003Z-experiment-$component-2.jsonl" ;;
   *"recoverable runbooks"*) [[ -n "${STUB_NO_RUNBOOKS:-}" ]] || { mkdir -p runbooks; echo x >runbooks/view-balance.md; } ;;
-  *"recoverable report"*) [[ -n "${STUB_NO_REPORT:-}" ]] || { mkdir -p site; echo x >site/index.html; } ;;
+  *"recoverable report"*) { mkdir -p site/report/data; echo '{}' >site/report/data/site-data.json; [[ -n "${STUB_NO_REPORT:-}" ]] || echo x >site/report/index.html; } ;;
+esac
+"""
+# The dashboard build of scripts/build-pages.sh: the stub writes site/index.html.
+DEMO_NPM = DEMO_LOG + """\
+case "$*" in
+  *"run build"*) [[ -n "${STUB_NO_DASHBOARD:-}" ]] || { mkdir -p site; echo x >site/index.html; } ;;
 esac
 """
 DEMO_STUBS = {
     "aws": '[[ "$*" != "configure export-credentials --format env" ]] || echo "export AWS_ACCESS_KEY_ID=fresh"\n',
     "docker": "exit 0\n",
     "git": DEMO_LOG,
+    "npm": DEMO_NPM,
     "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"\n'
                  'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
     "uv": DEMO_UV,
@@ -113,7 +120,7 @@ def _demo(repo_root: Path, tmp_path: Path, seed: tuple[str, ...] = (), **env: st
         old.parent.mkdir(parents=True, exist_ok=True)
         old.write_text('{"target_component": "redis"}\n')
     (tmp_path / "scripts").mkdir()
-    for name in ("demo.sh", "discover.sh", "experiment.sh"):
+    for name in ("demo.sh", "discover.sh", "experiment.sh", "build-pages.sh"):
         shutil.copy(repo_root / "scripts" / name, tmp_path / "scripts" / name)
     shutil.copy(repo_root / "experiments.yaml", tmp_path / "experiments.yaml")
     (tmp_path / "bin").mkdir()
@@ -192,11 +199,12 @@ def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_p
         ({"STUB_TWO_RECORDS": "api"}, "step failed: check: expected exactly one new Experiment Record for api", "make demo-down"),
         ({"STUB_TWO_DISCOVERIES": "1"}, "step failed: check: expected exactly one new Discovery Record", "make demo-down"),
         ({"STUB_NO_RUNBOOKS": "1"}, "step failed: check: no Runbook was regenerated", "make demo-down"),
-        ({"STUB_NO_REPORT": "1"}, "step failed: check: report site/index.html was not built", "make demo-down"),
+        ({"STUB_NO_REPORT": "1"}, "step failed: check: report site/report/index.html was not built", "make demo-down"),
+        ({"STUB_NO_DASHBOARD": "1"}, "step failed: check: dashboard site/index.html was not built", "make demo-down"),
         ({"STUB_FAIL": "recoverable report"}, "step failed: report", "make demo-down"),
     ],
     ids=["experiment", "probe", "discover", "no-discovery-record", "no-experiment-record", "two-experiment-records",
-         "two-discovery-records", "no-runbooks", "no-report", "report-fails"],
+         "two-discovery-records", "no-runbooks", "no-report", "no-dashboard", "report-fails"],
 )
 def test_a_failure_stops_the_run_and_names_the_step(
     repo_root: Path, tmp_path: Path, env: dict[str, str], named: str, later: str

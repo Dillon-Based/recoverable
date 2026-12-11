@@ -33,6 +33,16 @@ def test_dashboard_job_runs_the_checks_on_node_24_with_pinned_actions(repo_root:
     assert job["defaults"]["run"]["working-directory"] == "dashboard"
 
 
+def test_dashboard_job_builds_the_site_and_runs_the_playwright_smoke_test(repo_root: Path) -> None:
+    runs = [" ".join(s["run"].split()) for s in _job(repo_root)["steps"] if "run" in s]
+    for command in ("./scripts/build-pages.sh", "npx playwright install --with-deps chromium", "npm run smoke"):
+        assert command in runs
+    assert runs.index("./scripts/build-pages.sh") < runs.index("npm run smoke")
+    package = json.loads((repo_root / "dashboard/package.json").read_text())
+    assert package["scripts"]["smoke"] == "playwright test"
+    assert "preview" in package["scripts"]
+
+
 def test_dashboard_package_pins_node_and_dependencies(repo_root: Path) -> None:
     package = json.loads((repo_root / "dashboard/package.json").read_text())
     assert package["engines"]["node"] == ">=24"

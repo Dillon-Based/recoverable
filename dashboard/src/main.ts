@@ -2,7 +2,7 @@ import type { SiteData } from "./generated/site-data";
 import "./style.css";
 import { render, renderError, renderLoading } from "./render";
 
-const DATA_FILE = "../data/site-data.json";
+const DATA_FILE = "./data/site-data.json";
 const root = document.getElementById("app");
 
 async function load(app: HTMLElement): Promise<void> {

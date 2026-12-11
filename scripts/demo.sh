@@ -117,9 +117,11 @@ run_demo() {
     COMPONENT="$component" ./scripts/experiment.sh
   done
   step="report"
-  uv run recoverable report
+  # The dashboard at site/ and the report at site/report/, both from one site-data.json; as_of is now
+  # because the new records are newer than HEAD.
+  ./scripts/build-pages.sh --as-of "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-  # What the run must have left: new records, regenerated Runbooks, a built report.
+  # What the run must have left: new records, regenerated Runbooks, a built report and dashboard.
   step="check"
   new_files=$({ ledger_files discovery; ledger_files experiment; } | grep -vxFf "$work/before" || true)
   if [[ $(grep -c -- '-discovery-' <<<"$new_files" || true) -ne 1 ]]; then
@@ -135,7 +137,8 @@ run_demo() {
     ((count == 1)) || fail_check "expected exactly one new Experiment Record for $component in $LEDGER, found $count"
   done
   [[ -n $(find runbooks -name '*.md' -newer "$work/started" 2>/dev/null) ]] || fail_check "no Runbook was regenerated in runbooks/"
-  [[ -n $(find site -maxdepth 1 -name index.html -newer "$work/started" 2>/dev/null) ]] || fail_check "report site/index.html was not built"
+  [[ -n $(find site/report -maxdepth 1 -name index.html -newer "$work/started" 2>/dev/null) ]] || fail_check "report site/report/index.html was not built"
+  [[ -n $(find site -maxdepth 1 -name index.html -newer "$work/started" 2>/dev/null) ]] || fail_check "dashboard site/index.html was not built"
 
   step=""
   echo

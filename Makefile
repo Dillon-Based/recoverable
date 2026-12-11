@@ -71,8 +71,18 @@ graphdb-down:
 test-graphdb:
 	uv run pytest -m graphdb -p no:xdist
 
-.PHONY: dashboard
+.PHONY: dashboard dashboard-preview dashboard-smoke
 
-# Builds the Tier 2 dashboard into site/dashboard; it reads ../data/site-data.json, so run `recoverable report` first.
+# Builds the whole published site into site/: the dashboard at the root, the report at site/report/
+# (scripts/build-pages.sh, as_of the HEAD commit time).
 dashboard:
-	cd dashboard && npm ci && npm run build
+	./scripts/build-pages.sh
+
+# Serves the built site/ at http://localhost:4173 (run `make dashboard` first).
+dashboard-preview:
+	cd dashboard && npm run preview
+
+# The Playwright smoke test (P2-016) against vite preview of site/: every request is a static file
+# from the page's own origin. Needs a browser once: `cd dashboard && npx playwright install chromium`.
+dashboard-smoke: dashboard
+	cd dashboard && npm run smoke

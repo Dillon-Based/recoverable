@@ -31,6 +31,8 @@ jobs:
     environment: experiments
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
     # Writers of generated files take turns (AD-13).
     concurrency:
       group: repo-writer
@@ -93,6 +95,7 @@ jobs:
         run: uv run recoverable ledger-guard --base origin/main
 
       - name: Commit and push
+        id: push
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -105,6 +108,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             uv run recoverable ledger-guard --base origin/main
             if git push origin HEAD:main; then
+              echo "pushed=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "Push attempt ${attempt} lost a race; rebasing onto main"
@@ -122,3 +126,15 @@ jobs:
         env:
           RC: ${{ steps.run.outputs.rc }}
         run: exit "$RC"
+
+  # A push made with GITHUB_TOKEN starts no workflow, so the Pages workflow is called here, after
+  # the push, even when the Experiment itself failed: its record is already on main (AD-13).
+  pages:
+    name: publish the site
+    needs: experiment
+    if: ${{ always() && needs.experiment.outputs.pushed == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

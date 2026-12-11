@@ -28,10 +28,10 @@ def text(repo_root: Path) -> str:
 
 
 @pytest.mark.p1
-def test_it_runs_on_pushes_to_main_and_by_hand(text: str) -> None:
+def test_it_runs_on_pushes_to_main_by_hand_and_when_called(text: str) -> None:
     on = _child(_lines(text), "on", 0)
 
-    assert re.findall(r"^\s{2}(\w+):", on, re.MULTILINE) == ["push", "workflow_dispatch"]
+    assert re.findall(r"^\s{2}(\w+):", on, re.MULTILINE) == ["push", "workflow_dispatch", "workflow_call"]
     assert re.search(r"branches:\s*\[main\]", on)
 
 
@@ -59,7 +59,7 @@ def test_it_uses_no_aws_role_or_secret(text: str, repo_root: Path) -> None:
 def test_every_action_is_pinned_to_a_commit_sha(text: str) -> None:
     refs = re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
 
-    assert len(refs) >= 5
+    assert len(refs) >= 6
     assert [ref for ref in refs if not re.search(r"@[0-9a-f]{40}$", ref)] == []
 
 
@@ -75,6 +75,8 @@ def test_build_then_deploy_with_the_pages_environment(text: str) -> None:
     assert "./scripts/build-pages.sh" in build
     assert re.search(r"actions/upload-pages-artifact@\w+", build) and re.search(r"path:\s*site\b", build)
     assert "persist-credentials: false" in build
+    assert re.search(r"ref:\s*main\b", build)  # a call after a push follows the new tip, not the dispatching commit
+    assert re.search(r"actions/setup-node@\w+", build) and re.search(r'node-version:\s*"24"', build)
     assert "actions/deploy-pages@" in "\n".join(_steps(jobs["deploy"]))
 
 
@@ -87,21 +89,22 @@ def test_a_deployment_in_progress_is_never_cancelled(text: str) -> None:
 
 
 @pytest.mark.p1
-def test_the_page_is_built_with_the_head_commit_time_as_as_of(repo_root: Path) -> None:
+def test_the_site_is_built_with_the_head_commit_time_as_as_of(repo_root: Path) -> None:
     script = (repo_root / "scripts/build-pages.sh").read_text()
 
     assert "TZ=UTC" in script and "git show -s --format=%cd" in script and "HEAD" in script
-    assert 'recoverable report --as-of "$as_of"' in script
+    assert 'recoverable report "${args[@]}" --out "$out/report"' in script
+    assert "npm --prefix dashboard ci" in script and "npm --prefix dashboard run build" in script
 
 
 @pytest.mark.p1
-@pytest.mark.skipif(shutil.which("uv") is None or shutil.which("git") is None, reason="needs uv and git")
-def test_the_build_command_writes_the_same_page_for_the_same_commit(repo_root: Path, tmp_path: Path) -> None:
-    def build(out: Path) -> tuple[bytes, bytes]:
+@pytest.mark.skipif(any(shutil.which(tool) is None for tool in ("uv", "git", "npm")), reason="needs uv, git and npm")
+def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: Path, tmp_path: Path) -> None:
+    def build(out: Path) -> dict[str, bytes]:
         done = subprocess.run([str(repo_root / "scripts/build-pages.sh"), "--out", str(out)],
                               cwd=repo_root, capture_output=True, text=True)
         assert done.returncode == 0, done.stderr
-        return (out / "index.html").read_bytes(), (out / "data/site-data.json").read_bytes()
+        return {str(path.relative_to(out)): path.read_bytes() for path in sorted(out.rglob("*")) if path.is_file()}
 
     first, second = build(tmp_path / "a"), build(tmp_path / "b")
     commit_time = subprocess.run(
@@ -110,4 +113,18 @@ def test_the_build_command_writes_the_same_page_for_the_same_commit(repo_root: P
         capture_output=True, text=True, check=True).stdout.strip()
 
     assert first == second
-    assert commit_time.encode() in first[0]
+    assert {"index.html", "report/index.html", "data/site-data.json", "report/data/site-data.json"} <= first.keys()
+    assert first["data/site-data.json"] == first["report/data/site-data.json"]
+    assert commit_time.encode() in first["report/index.html"]
+    assert b"./assets/" in first["index.html"] and b"Loading" in first["index.html"]
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("target", [".", ".."], ids=["checkout", "parent"])
+def test_the_build_refuses_to_empty_the_checkout_or_a_directory_above_it(repo_root: Path, target: str) -> None:
+    done = subprocess.run([str(repo_root / "scripts/build-pages.sh"), "--out", target],
+                          cwd=repo_root, capture_output=True, text=True)
+
+    assert done.returncode == 1
+    assert "refusing to empty" in done.stderr
+    assert (repo_root / "scripts/build-pages.sh").is_file()

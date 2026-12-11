@@ -1,6 +1,10 @@
-# Publish the static report to GitHub Pages on every push to main (epic-demo-and-report R1, R3;
-# spine AD-5, AD-10, AD-13). The page is built from the committed graph, catalog and ledger with
-# the HEAD commit time as as_of, so the same commit always gives the same page.
+# Publish the static site to GitHub Pages on every push to main (epic-demo-and-report R1, R3;
+# epic-dashboard R4; spine AD-5, AD-10, AD-13): the Tier 2 dashboard at the root and the Jinja
+# report at /report/. Both are built from the committed graph, catalog and ledger with the HEAD
+# commit time as as_of, so the same commit always gives the same files.
+#
+# experiment.yml calls this workflow after its own push: a push made with GITHUB_TOKEN starts no
+# workflow, so the `push` trigger alone would never publish an Experiment's record (AD-13).
 #
 # No AWS role and no secret: the job reads the repository and writes only the Pages deployment.
 # One repository setting is needed once: Settings > Pages > Source: GitHub Actions (docs/ci.md).
@@ -11,6 +15,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,13 +29,21 @@ concurrency:
 
 jobs:
   build:
-    name: build report
+    name: build site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The tip of main, not the triggering commit: a call from experiment.yml follows the
+          # push that workflow just made, which the dispatching commit does not contain.
+          ref: main
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true

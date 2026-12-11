@@ -1,7 +1,7 @@
 # PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
 # Runs every non-live test, the graph-database equivalence tests against a Neo4j
 # service container, the import contracts, the dashboard checks (types, tsc,
-# Vitest) and gitleaks, with no AWS credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
+# Vitest, a Playwright smoke test) and gitleaks, with no AWS credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: test
@@ -201,4 +201,20 @@ jobs:
 
       - run: npm test
 
-  # One Playwright smoke test against `vite preview` of the built site (P2-016) is a later story.
+      # P2-016: build the whole site as Pages does, then load it in a browser through `vite preview`
+      # and assert that every request is a static file from its own origin.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --locked
+        working-directory: .
+
+      - run: ./scripts/build-pages.sh
+        working-directory: .
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: smoke test on vite preview
+        run: npm run smoke

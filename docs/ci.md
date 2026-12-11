@@ -17,7 +17,7 @@ Every job runs in parallel; the PR is green only when all of them pass.
 | `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
 | `graph-database equivalence (Neo4j)` | The named Cypher queries in `graphdb/queries/` equal `core.graph` (P2-004, R-012) against a Neo4j Community service container, the same image as `graphdb/compose.yaml`; it fails when the database is unreachable or no `graphdb` test runs, never skips | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
-| `dashboard (Tier 2)` | In `dashboard/` on Node 24: the generated types match `schemas/site-data.schema.json`, the TypeScript compiles, and the Vitest tests pass | `npm ci`, `npm run types:check`, `npx tsc --noEmit`, `npm test` |
+| `dashboard (Tier 2)` | In `dashboard/` on Node 24: the generated types match `schemas/site-data.schema.json`, the TypeScript compiles, the Vitest tests pass, and the built site loads in Chromium with only same-origin static requests (P2-016) | `npm ci`, `npm run types:check`, `npx tsc --noEmit`, `npm test`, `./scripts/build-pages.sh`, `npm run smoke` |
 
 `pytest (non-live)` steps:
 
@@ -152,16 +152,23 @@ pins the trigger, the environment, the group and the guard-before-push order.
 Setup is in `ci-secrets-checklist.md`. `pages.yml` (below) rebuilds the
 report after a push to `main`.
 
-## `pages.yml`: the published report
+## `pages.yml`: the published site
 
-Runs on every push to `main` and on manual dispatch. The `build` job checks out the
-commit, runs `./scripts/build-pages.sh` and uploads `site/`; the `deploy` job, in the
-`github-pages` environment, publishes it. The page is
-https://dillon-based.github.io/recoverable/.
+Runs on every push to `main`, on manual dispatch and when called (`workflow_call`). The
+`build` job checks out the tip of `main`, installs Node 24 and uv, runs
+`./scripts/build-pages.sh` (`npm ci`, then the build) and uploads `site/`; the `deploy` job, in
+the `github-pages` environment, publishes it. The dashboard is at
+https://dillon-based.github.io/recoverable/ and the Jinja report at `/report/`.
+
+- **Called by `experiment.yml`:** a push made with `GITHUB_TOKEN` starts no workflow, so the
+  Experiment workflow's `pages` job calls this one after its push (when the push happened,
+  whatever the Experiment's exit code), with `contents: read`, `pages: write` and
+  `id-token: write` (AD-13). The build checks out `main`, not the calling commit, so it
+  includes that push.
 
 - **as_of is the HEAD commit time** (UTC, from `git show`), so one commit gives one page
   (AD-5). Run `./scripts/build-pages.sh` locally to write the same `site/` the workflow
-  publishes; extra arguments go to `recoverable report`, for example `--out DIR`.
+  publishes; `--out DIR` changes the directory and other arguments go to `recoverable report`.
 - **Permissions:** `contents: read`, `pages: write` and `id-token: write` (the last is what
   `deploy-pages` uses to prove the deployment). No AWS role, no secret, no
   `configure-aws-credentials`. Actions are pinned to commit SHAs, and checkout runs with
@@ -172,7 +179,7 @@ https://dillon-based.github.io/recoverable/.
   fails with a Pages-not-enabled error; set it and re-run the workflow.
 - `site/` is never committed (AD-10); the Pages artifact is the only copy.
 
-`tests/test_pages_workflow.py` pins the trigger, the permissions, the SHA pins, the absence
+`tests/test_pages_workflow.py` pins the triggers, the permissions, the SHA pins, the absence
 of AWS access and that the build command is deterministic.
 
 ## Running it locally
@@ -183,7 +190,6 @@ make ci-local      # same commands, same order; the graph-database tests run if 
 
 ## Coming later
 
-- **Tier 2 (epic-dashboard):** a Node job with `npm ci`, `tsc --noEmit`, Vitest and one Playwright smoke test against `vite preview` (P2-016). There is a placeholder comment at the end of the workflow.
 - **`conftest verify` (P2-012)** becomes a step of this workflow when `policies/` exists.
 - **More workflows that reach AWS** (the Resilience Check) use the bootstrap OIDC roles and are separate files. `test.yml` never assumes a role. The Pages and SLI workflows have no AWS role.
 

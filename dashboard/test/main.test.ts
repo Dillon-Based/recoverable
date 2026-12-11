@@ -27,11 +27,11 @@ describe("main", () => {
     expect(document.querySelector(".error")).toBeNull();
   });
 
-  it("fetches only ../data/site-data.json", async () => {
+  it("fetches only ./data/site-data.json", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
     await loadPage();
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("../data/site-data.json");
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("./data/site-data.json");
   });
 
   it("shows an error message on a non-200 response", async () => {
