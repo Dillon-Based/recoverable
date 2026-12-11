@@ -5,12 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# `aws login` credentials last 15 minutes and only the CLI and SDKs refresh them; the pinned AWS
-# provider cannot read them. Each Terraform call gets a fresh export in a subshell (see demo.sh).
-terraform() (
-  eval "$(aws configure export-credentials --format env)"
-  command terraform "$@"
-)
+# Terraform gets refreshing credentials; the Python steps refresh from the login cache themselves.
+# shellcheck source=scripts/aws-creds.sh
+source scripts/aws-creds.sh
 
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
   echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2

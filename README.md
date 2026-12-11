@@ -24,6 +24,27 @@ The sections below are for the operator who runs the estate.
 
 Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished.
 
+### AWS credentials
+
+Sign in with `aws login`. Its keys last 15 minutes; the AWS CLI and boto3 refresh them from the login cache for up to 12 hours, but the pinned Terraform AWS provider (5.100) cannot read that cache. Add this profile to `~/.aws/config` once, so Terraform gets the same refreshing keys through `credential_process`:
+
+```ini
+[profile recoverable-terraform]
+region = us-east-1
+credential_process = aws configure export-credentials --profile default --format process
+```
+
+Then, in each terminal:
+
+```sh
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION
+aws login --profile default            # always name it: aws login writes to $AWS_PROFILE
+export AWS_PROFILE=recoverable-terraform
+aws sts get-caller-identity            # prints the role ARN
+```
+
+Exporting the profile name is safe: it never goes stale, so the CLI, boto3, raw `terraform` commands and the `make` targets all refresh mid-run, including the 15-20 minute Multi-AZ RDS wait of a first `make demo-up`. Never `eval "$(aws configure export-credentials --format env)"` into the shell: the exported keys expire 15 minutes later, override `aws login` for every tool, and a first `make demo-up` dies partway with an `errored.tfstate`. `make demo`, `demo-up`, `demo-down` and `discover` refuse to start while such keys are exported. Without the profile they still give each Terraform call a fresh export, but one call that waits on RDS can outlive it.
+
 ## Bootstrap (manual, persistent)
 
 Bootstrap holds what outlives the estate: the state bucket, two GitHub Actions roles, a budget alert and the `us-east-1` Resource Explorer index. All are tagged `recoverable:layer = bootstrap`, so `make demo-down` and the teardown check leave them alone.
@@ -36,8 +57,8 @@ The account must already have the GitHub OIDC provider (`token.actions.githubuse
 
 ```sh
 cd PATH_TO_CHECKOUT_TO_APPLY      # the branch under test before merge, main after
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 export RECOVERABLE_STATE_BUCKET=YOUR_UNIQUE_BUCKET
 export TF_VAR_state_bucket_name="$RECOVERABLE_STATE_BUCKET"
@@ -90,7 +111,7 @@ make demo-down
 make demo
 ```
 
-Operator only, after `aws login` with nothing exported, and with `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`). The run outlasts the 15-minute `aws login` credentials, so it exports fresh keys for each Terraform call and leaves the rest to refresh from the login cache. `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `./scripts/build-pages.sh` (the dashboard at `site/`, the report at `site/report/`, as of now). It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html` and `site/report/index.html`, and prints what to commit.
+Operator only, signed in as in "AWS credentials" above, and with `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`). The run outlasts the 15-minute `aws login` keys: Terraform refreshes through the `recoverable-terraform` profile (or, without it, gets a fresh export per call) and the Python steps refresh from the login cache. `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `./scripts/build-pages.sh` (the dashboard at `site/`, the report at `site/report/`, as of now). It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html` and `site/report/index.html`, and prints what to commit.
 
 It stops at the first failing step and says which (`demo: step failed: experiment api`). It leaves the estate up, so run `make demo-down` when finished. It commits and pushes nothing and writes no git state: its only git use is the `git fetch origin main` and the read-only checks of the ledger guard in `make discover` and `make experiment`. After it, run `uv run recoverable ledger-guard --base origin/main`, then commit `evidence/ledger`, `runbooks` and `state` yourself.
 
@@ -184,8 +205,8 @@ Each request uses a distinct key. The operator runs the stop command.
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/accd/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 API=$(terraform -chdir=infra/estate output -raw api_url)
@@ -241,8 +262,8 @@ On a deployed estate, `make discover` runs one Discovery against it. Probe it fi
 
 ```sh
 cd PATH_TO_CHECKOUT_THAT_DEPLOYED   # Declared Dependencies come from this code
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 export RECOVERABLE_STATE_BUCKET=YOUR_BOOTSTRAP_BUCKET
 make demo-up                        # once per session
@@ -318,8 +339,8 @@ both timelines; keep the estate running for other checks in the session.
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/e361/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity   # confirm the role ARN before deployment
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_sample_payments.py -k live_catalog_probes_preserve_ordinary_balance
@@ -332,8 +353,8 @@ During the shared live session, run the following from the checkout containing t
 
 ```sh
 cd /Users/dillonheffernan/.codex/worktrees/5ed3/recoverable
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges
@@ -401,8 +422,8 @@ Operator only, from this checkout, with exported credentials (see `AGENTS.md`), 
 From the checkout under test, during the shared live estate session:
 
 ```sh
-aws login
-eval "$(aws configure export-credentials --format env)"
+aws login --profile default
+export AWS_PROFILE=recoverable-terraform
 aws sts get-caller-identity
 make demo-up
 RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_tracing.py -k live_exported_trace_edges

@@ -29,6 +29,8 @@ case "$*" in
 esac
 """,
     "uv": _LOG,
+    # No recoverable-terraform profile and nothing to export: the run never reaches the real CLI.
+    "aws": "exit 1\n",
 }
 
 
@@ -36,6 +38,7 @@ def _run(repo_root: Path, tmp_path: Path, *, fail: str = "", after: str = "", bu
     script = tmp_path / "scripts" / "discover.sh"
     script.parent.mkdir()
     shutil.copy(repo_root / "scripts" / "discover.sh", script)
+    shutil.copy(repo_root / "scripts" / "aws-creds.sh", script.parent / "aws-creds.sh")
     (tmp_path / "bin").mkdir()
     for name, body in STUBS.items():
         stub = tmp_path / "bin" / name
