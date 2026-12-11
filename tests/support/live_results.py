@@ -13,12 +13,14 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 SCHEMA_VERSION = "0.1.0"
 INITIATIVE = "recoverable"
 PRODUCER = "make test-live (pytest live results plugin)"
 STATUSES = ("pass", "fail", "blocked", "skipped")
 _COVERS = re.compile(r"^(\d+)\.(\d+):(AC-\d+|verify)$")
+_LEGACY_NODEID = re.compile(r"^`([^`]+)` ")
 
 
 def requirement_id(covers_id: str) -> str:
@@ -69,6 +71,15 @@ def _story_ref(req_id: str) -> str:
     return f"{match.group(1)}.{match.group(2)}" if match else "x"
 
 
+def _nodeid(record: dict) -> str:
+    title = record["title"]
+    # The PR recorder put the short test name in the title and the node id in evidence.
+    match = _LEGACY_NODEID.match(record.get("evidence", ""))
+    if match and match[1].partition("::")[2] == title:
+        return match[1]
+    return title
+
+
 def merge(existing: list[dict], new: list[dict]) -> list[dict]:
     """Replace earlier records for the same test and criterion; keep the rest.
 
@@ -76,9 +87,9 @@ def merge(existing: list[dict], new: list[dict]) -> list[dict]:
     re-run replaces its record rather than appending. Ids are `<epic>.<story>-LIVE-<NNN>`,
     numbered in (criterion, test) order so the same set of records keeps the same ids.
     """
-    replaced = {(r["requirement_id"], r["title"]) for r in new}
-    kept = [r for r in existing if (r.get("requirement_id"), r.get("title")) not in replaced]
-    records = sorted(kept + new, key=lambda r: (r["requirement_id"], r["title"]))
+    replaced = {(r["requirement_id"], _nodeid(r)) for r in new}
+    kept = [r for r in existing if (r["requirement_id"], _nodeid(r)) not in replaced]
+    records = sorted(kept + new, key=lambda r: (r["requirement_id"], _nodeid(r)))
     counters: dict[str, int] = defaultdict(int)
     out = []
     for r in records:
@@ -88,12 +99,12 @@ def merge(existing: list[dict], new: list[dict]) -> list[dict]:
     return out
 
 
-def document(results: list[dict], source_sha: str, observed_at: str) -> dict:
+def document(results: list[dict], source_sha: str, observed_at: str, *, dirty: bool = False) -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "source_sha": source_sha,
         "observed_at": observed_at,
-        "producer": PRODUCER,
+        "producer": f"{PRODUCER}; working tree had uncommitted changes" if dirty else PRODUCER,
         "results": results,
     }
 
@@ -107,3 +118,13 @@ def load(path: Path) -> list[dict]:
     if not isinstance(data, dict) or str(data.get("schema_version", "")).split(".")[0] != SCHEMA_VERSION.split(".")[0]:
         return []
     return [r for r in data.get("results", []) if isinstance(r, dict) and r.get("requirement_id") and r.get("title")]
+
+
+def write(path: Path, document: dict) -> None:
+    """Write a complete document before replacing the prior results."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete_on_close=False) as scratch:
+        json.dump(document, scratch, indent=2)
+        scratch.write("\n")
+        scratch.close()
+        Path(scratch.name).replace(path)

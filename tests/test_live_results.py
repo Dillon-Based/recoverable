@@ -68,12 +68,14 @@ def test_load_ignores_a_missing_unreadable_or_foreign_file(tmp_path):
     assert lr.load(tmp_path / "v1.json") == []
 
 
-def _run_sample(out: Path) -> subprocess.CompletedProcess:
-    env = {**os.environ, "RECOVERABLE_LIVE": "1"}
-    return subprocess.run(
-        [sys.executable, "-m", "pytest", SAMPLE, "-m", "live", f"--live-results={out}", "-p", "no:cacheprovider", "-p", "no:xdist", "-q"],
-        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
-    )
+def _run_sample(out: Path, *args: str, live: bool = True) -> subprocess.CompletedProcess:
+    env = {**os.environ, "RECOVERABLE_LIVE": "1" if live else "0"}
+    command = [
+        sys.executable, "-m", "pytest", SAMPLE, "-m", "live",
+        "-p", "no:cacheprovider", "-p", "no:xdist", "-q",
+    ]
+    command.append(f"--live-results={out}")
+    return subprocess.run(command + list(args), cwd=ROOT, env=env, capture_output=True, text=True, check=False)
 
 
 def test_a_live_run_writes_every_outcome_against_its_criteria(tmp_path):
@@ -81,7 +83,9 @@ def test_a_live_run_writes_every_outcome_against_its_criteria(tmp_path):
     run = _run_sample(out)
     assert run.returncode == 1, run.stdout  # the sample has a failing and an erroring test
     data = json.loads(out.read_text())
-    assert data["schema_version"] == "0.1.0" and data["producer"] == lr.PRODUCER
+    assert data["schema_version"] == "0.1.0"
+    assert data["producer"].startswith(lr.PRODUCER)
+    assert ("uncommitted changes" in data["producer"]) == (data["source_sha"] == "")
     status = {r["requirement_id"]: r["status"] for r in data["results"]}
     assert status == {
         "recoverable--e9-s1--AC-1": "pass",
@@ -107,3 +111,39 @@ def test_a_rerun_replaces_its_records_instead_of_appending(tmp_path):
     _run_sample(out)
     second = json.loads(out.read_text())["results"]
     assert [r["id"] for r in second] == [r["id"] for r in first]
+
+
+def test_offline_or_uncovered_runs_leave_existing_results_untouched(tmp_path):
+    out = tmp_path / "live.json"
+    out.write_text("{}")
+    offline = _run_sample(out, live=False)
+    uncovered = _run_sample(out, "-k", "test_without_covers")
+
+    assert offline.returncode == 0, offline.stdout
+    assert uncovered.returncode == 0, uncovered.stdout
+    assert out.read_text() == "{}"
+    assert "test_without_covers" in uncovered.stdout
+
+
+def test_a_partial_rerun_replaces_legacy_records_by_node_id(tmp_path):
+    out = tmp_path / "live.json"
+    first = {
+        "requirement_id": "recoverable--e9-s1--AC-1",
+        "title": "test_passes",
+        "status": "fail",
+        "evidence": "`tests/fixture_sources/live_results/sample_live.py::test_passes` failed in 1.0 s",
+        "observed_at": "2026-12-11T00:00:00Z",
+        "source_sha": "a" * 40,
+    }
+    second = {**first, "evidence": "`tests/another.py::test_passes` failed in 1.0 s"}
+    out.write_text(json.dumps(lr.document([first, second], first["source_sha"], first["observed_at"])))
+
+    run = _run_sample(out, "-k", "test_passes")
+
+    assert run.returncode == 0, run.stdout
+    kept, updated = json.loads(out.read_text())["results"]
+    assert kept["evidence"] == second["evidence"]
+    assert kept["source_sha"] == second["source_sha"]
+    assert updated["title"] == f"{SAMPLE}::test_passes"
+    assert updated["status"] == "pass"
+    assert list(tmp_path.iterdir()) == [out]
