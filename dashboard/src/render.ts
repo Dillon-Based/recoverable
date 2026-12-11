@@ -1,4 +1,13 @@
 import type { ComponentRisk, DependencyView, SiteData } from "./generated/site-data";
+import { componentDetail, LEDGER_URL, mountGraph, NO_COMPONENTS, type MountedGraph } from "./graph";
+
+export type View = "overview" | "graph";
+export interface RenderOptions {
+  view?: View;
+  /** Run Cytoscape without a canvas; for tests. */
+  headless?: boolean;
+}
+type Navigate = (view: View) => void;
 
 type Status = DependencyView["status"];
 
@@ -22,28 +31,43 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** The rail lists the views of the design brief; only the overview exists yet. */
-function rail(doc: Document): HTMLElement {
+/** The rail lists the views of the design brief; Control status does not exist yet. */
+function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
   const nav = el(doc, "nav", undefined, "rail");
   nav.setAttribute("aria-label", "Views");
   nav.append(el(doc, "p", "Recoverable", "brand"));
   const list = el(doc, "ul");
-  const views: [string, boolean][] = [
-    ["Overview", true],
-    ["Dependency graph", false],
-    ["Control status", false],
+  const views: [string, View | null][] = [
+    ["Overview", "overview"],
+    ["Dependency graph", "graph"],
+    ["Control status", null],
   ];
-  for (const [name, active] of views) {
-    const item = el(doc, "li", name, active ? "view active" : "view inactive");
+  for (const [name, view] of views) {
+    const active = view === current;
+    const item = el(doc, "li", undefined, active ? "view active" : view ? "view" : "view inactive");
+    if (view && navigate) {
+      const button = el(doc, "button", name);
+      button.type = "button";
+      button.addEventListener("click", () => navigate(view));
+      item.append(button);
+    } else {
+      item.textContent = name;
+    }
     if (active) item.setAttribute("aria-current", "page");
-    else item.setAttribute("aria-disabled", "true");
+    else if (!view) item.setAttribute("aria-disabled", "true");
     list.append(item);
   }
   nav.append(list);
   return nav;
 }
 
-function shell(doc: Document, strip: HTMLElement | null, content: HTMLElement[]): HTMLElement[] {
+function shell(
+  doc: Document,
+  strip: HTMLElement | null,
+  content: HTMLElement[],
+  current: View,
+  navigate?: Navigate,
+): HTMLElement[] {
   const main = el(doc, "main", undefined, "content");
   main.append(...content);
   const detail = el(doc, "aside", undefined, "detail");
@@ -53,13 +77,19 @@ function shell(doc: Document, strip: HTMLElement | null, content: HTMLElement[])
   const pane = el(doc, "div", undefined, "pane");
   pane.append(...(strip ? [strip] : []), main);
   body.append(pane, detail);
-  return [rail(doc), body];
+  return [rail(doc, current, navigate), body];
 }
 
-function mount(root: HTMLElement, strip: HTMLElement | null, content: HTMLElement[]): void {
+function mount(
+  root: HTMLElement,
+  strip: HTMLElement | null,
+  content: HTMLElement[],
+  current: View = "overview",
+  navigate?: Navigate,
+): void {
   const doc = root.ownerDocument;
   const frame = el(doc, "div", undefined, "shell");
-  frame.append(...shell(doc, strip, content));
+  frame.append(...shell(doc, strip, content, current, navigate));
   root.replaceChildren(frame);
 }
 
@@ -135,9 +165,7 @@ function serviceSection(doc: Document, service: SiteData["business_services"][nu
   return section;
 }
 
-/** Prints the export's own strings; nothing is computed here. */
-export function render(root: HTMLElement, data: SiteData): void {
-  const doc = root.ownerDocument;
+function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
   const content: HTMLElement[] = [el(doc, "h1", "Overview")];
   for (const service of data.business_services) content.push(serviceSection(doc, service));
 
@@ -147,8 +175,122 @@ export function render(root: HTMLElement, data: SiteData): void {
     riskList(doc, data.third_party_components, "No Third-Party Components"),
   );
   content.push(third);
+  return content;
+}
 
-  mount(root, figuresStrip(doc, data), content);
+function fillDetail(doc: Document, panel: Element, data: SiteData, id: string | null): void {
+  const detail = id ? componentDetail(data, id) : null;
+  if (!detail) {
+    panel.replaceChildren(
+      el(doc, "h2", "Detail"),
+      el(doc, "p", "Select a Component to see its detail.", "empty"),
+    );
+    return;
+  }
+  const heading = el(doc, "h2", detail.id);
+  const kind = detail.thirdParty ? "Third-Party Component" : "Component";
+  const list = el(doc, "ul", undefined, "services");
+  for (const s of detail.services) {
+    const item = el(doc, "li", undefined, "service-status");
+    item.append(el(doc, "span", s.name, "service-name"));
+    if (s.status === null) {
+      item.append(el(doc, "span", "not a Critical Dependency", "status none"));
+    } else {
+      const mark = el(doc, "span", STATUS_MARKS[s.status], "mark");
+      mark.setAttribute("aria-hidden", "true");
+      item.classList.add(`status-${s.status.toLowerCase()}`);
+      item.append(mark, el(doc, "span", s.status, "status"));
+      if (s.recordId) {
+        const link = el(doc, "a", s.recordId, "record-link");
+        link.href = LEDGER_URL;
+        link.target = "_blank";
+        link.rel = "noopener";
+        item.append(link);
+      }
+    }
+    list.append(item);
+  }
+  panel.replaceChildren(
+    heading,
+    el(doc, "p", kind, "kind"),
+    el(doc, "p", `Blast Radius ${detail.blastRadius}`, "blast-radius"),
+    list,
+  );
+}
+
+/** The graph view; the detail panel fills when a Component is selected. */
+function graphContent(
+  doc: Document,
+  data: SiteData,
+  options: RenderOptions,
+  graphs: { current: MountedGraph | null },
+): { content: HTMLElement[]; start: (frame: ParentNode) => void } {
+  const h1 = el(doc, "h1", "Dependency graph");
+  if (data.components.length === 0) {
+    return { content: [h1, el(doc, "p", NO_COMPONENTS, "empty")], start: () => {} };
+  }
+  const canvas = el(doc, "div", undefined, "graph-canvas");
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute(
+    "aria-label",
+    "Dependency graph. Dot size is Blast Radius; red ring Failing; amber double ring Third-Party; dashed edge hidden coupling.",
+  );
+  // Keyboard route to the same selection the canvas offers.
+  const picker = el(doc, "ul", undefined, "component-picker");
+  for (const c of data.components) {
+    const item = el(doc, "li");
+    const button = el(doc, "button", c.id);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const pressed = button.getAttribute("aria-pressed") === "true";
+      for (const other of picker.querySelectorAll("button")) other.setAttribute("aria-pressed", "false");
+      if (pressed) graphs.current?.clear();
+      else {
+        button.setAttribute("aria-pressed", "true");
+        graphs.current?.select(c.id);
+      }
+    });
+    item.append(button);
+    picker.append(item);
+  }
+  const legend = el(
+    doc,
+    "p",
+    "Dot size: Blast Radius. Red solid ring: Failing. Amber double ring: Third-Party. Dashed edge: hidden coupling.",
+    "legend",
+  );
+  return {
+    content: [h1, canvas, legend, picker],
+    start: (frame) => {
+      const panel = frame.querySelector(".detail");
+      graphs.current = mountGraph(
+        canvas,
+        data,
+        (id) => {
+          if (panel) fillDetail(doc, panel, data, id);
+        },
+        { headless: options.headless },
+      );
+    },
+  };
+}
+
+/** Prints the export's own strings; nothing is computed here. */
+export function render(root: HTMLElement, data: SiteData, options: RenderOptions = {}): void {
+  const doc = root.ownerDocument;
+  const view = options.view ?? "overview";
+  const graphs: { current: MountedGraph | null } = { current: null };
+  const navigate: Navigate = (next) => {
+    graphs.current?.destroy();
+    render(root, data, { ...options, view: next });
+  };
+  if (view === "graph") {
+    const { content, start } = graphContent(doc, data, options, graphs);
+    mount(root, figuresStrip(doc, data), content, view, navigate);
+    start(root);
+  } else {
+    mount(root, figuresStrip(doc, data), overviewContent(doc, data), view, navigate);
+  }
 }
 
 export function renderLoading(root: HTMLElement, file: string): void {

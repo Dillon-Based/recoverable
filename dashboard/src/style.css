@@ -97,3 +97,42 @@ section {
 .status-failing .mark, .status-failing .status { color: var(--failing); }
 .status-stale .mark, .status-stale .status { color: var(--stale); }
 .status-untested .mark, .status-untested .status { color: var(--muted); }
+
+.rail button {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.rail button:focus-visible, .component-picker button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.graph-canvas {
+  height: 480px;
+  min-height: 320px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.legend { color: var(--muted); }
+.component-picker { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.component-picker button, .rail .view button {
+  font: inherit;
+}
+.component-picker button {
+  background: var(--ground);
+  color: var(--chalk);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.detail .kind, .detail .blast-radius { color: var(--muted); }
+.services { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.service-status { display: flex; flex-wrap: wrap; gap: 4px 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.service-name { font-weight: 600; flex-basis: 100%; }
+.service-status.status-failing .mark, .service-status.status-failing .status { color: var(--failing); }
+.service-status.status-stale .mark, .service-status.status-stale .status { color: var(--stale); }
+.service-status.status-untested .mark, .service-status.status-untested .status, .status.none { color: var(--muted); }
+.record-link { color: var(--amber); overflow-wrap: anywhere; }
