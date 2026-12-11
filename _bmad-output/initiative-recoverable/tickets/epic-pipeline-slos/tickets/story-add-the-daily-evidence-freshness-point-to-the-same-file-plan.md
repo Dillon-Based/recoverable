@@ -3,7 +3,7 @@ title: 'Add the daily evidence freshness point to the same file'
 type: 'feature'
 ticket: '3'
 created: '2026-12-11'
-status: built
+status: done
 baseline_revision: '8b9055255307cdadf3c24bc1f0bccb7fc80d0df4'
 route: 'oneshot'
 route_source: 'auto'
