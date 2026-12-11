@@ -59,5 +59,40 @@
         }
       ]
     }
-  ]
+  ],
+  "components": [
+    {
+      "id": "api",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "card-network",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "postgres",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "redis",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "edges": []
 }

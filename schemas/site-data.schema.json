@@ -72,6 +72,41 @@
       "title": "ComponentRisk",
       "type": "object"
     },
+    "ComponentView": {
+      "additionalProperties": false,
+      "description": "A Component of the graph and its Blast Radius: every Business Service that depends on it, critically or not.",
+      "properties": {
+        "blast_radius": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Blast Radius",
+          "type": "array"
+        },
+        "entry_point": {
+          "title": "Entry Point",
+          "type": "boolean"
+        },
+        "id": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "third_party": {
+          "title": "Third Party",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "third_party",
+        "entry_point",
+        "blast_radius"
+      ],
+      "title": "ComponentView",
+      "type": "object"
+    },
     "Coverage": {
       "additionalProperties": false,
       "description": "Passing Critical Dependencies out of all of them; `text` is the display form, such as `8/9`.",
@@ -176,6 +211,43 @@
       "title": "DisruptionView",
       "type": "object"
     },
+    "EdgeView": {
+      "additionalProperties": false,
+      "description": "A Dependency between two Components, caller to callee; `hidden_coupling` marks one only the traces show.",
+      "properties": {
+        "from": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "From",
+          "type": "string"
+        },
+        "hidden_coupling": {
+          "title": "Hidden Coupling",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "declared",
+            "observed",
+            "both"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "to": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind",
+        "hidden_coupling"
+      ],
+      "title": "EdgeView",
+      "type": "object"
+    },
     "Evidence": {
       "additionalProperties": false,
       "properties": {
@@ -261,6 +333,13 @@
       "title": "Business Services",
       "type": "array"
     },
+    "components": {
+      "items": {
+        "$ref": "#/$defs/ComponentView"
+      },
+      "title": "Components",
+      "type": "array"
+    },
     "concentration_risks": {
       "items": {
         "$ref": "#/$defs/ComponentRisk"
@@ -270,6 +349,13 @@
     },
     "coverage": {
       "$ref": "#/$defs/Coverage"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/EdgeView"
+      },
+      "title": "Edges",
+      "type": "array"
     },
     "graph": {
       "$ref": "#/$defs/GraphStamp"
@@ -295,7 +381,9 @@
     "coverage",
     "business_services",
     "concentration_risks",
-    "third_party_components"
+    "third_party_components",
+    "components",
+    "edges"
   ],
   "title": "SiteData",
   "type": "object"

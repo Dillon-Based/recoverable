@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from recoverable.core.model.graph import Basis
 from recoverable.core.model.types import KebabId, UtcDatetime, VersionOne
@@ -77,6 +77,24 @@ class ComponentRisk(_Frozen):
     business_services: tuple[KebabId, ...]
 
 
+class ComponentView(_Frozen):
+    """A Component of the graph and its Blast Radius: every Business Service that depends on it, critically or not."""
+
+    id: KebabId
+    third_party: bool
+    entry_point: bool
+    blast_radius: tuple[KebabId, ...]
+
+
+class EdgeView(_Frozen):
+    """A Dependency between two Components, caller to callee; `hidden_coupling` marks one only the traces show."""
+
+    source: KebabId = Field(alias="from")
+    target: KebabId = Field(alias="to")
+    kind: Literal["declared", "observed", "both"]
+    hidden_coupling: bool
+
+
 class SiteData(_Frozen):
     schema_version: VersionOne
     as_of: UtcDatetime
@@ -85,3 +103,5 @@ class SiteData(_Frozen):
     business_services: tuple[BusinessServiceView, ...]
     concentration_risks: tuple[ComponentRisk, ...]  # Components of this system, Third-Party ones excluded
     third_party_components: tuple[ComponentRisk, ...]  # shown apart from the rest
+    components: tuple[ComponentView, ...]
+    edges: tuple[EdgeView, ...]

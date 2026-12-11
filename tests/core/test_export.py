@@ -56,3 +56,49 @@ def test_schema_file_is_committed_and_current():
 
     committed = (ROOT / "schemas/site-data.schema.json").read_bytes()
     assert committed == schema_files()["site-data.schema.json"]
+
+
+def _export_json():
+    return json.loads(to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF)))
+
+
+def test_components_and_edges_equal_the_graph():
+    doc = _export_json()
+    assert [(c["id"], c["third_party"], c["entry_point"]) for c in doc["components"]] == [
+        (c.id, c.third_party, c.entry_point) for c in sorted(GRAPH.components, key=lambda c: c.id)
+    ]
+    assert doc["edges"] == [e.model_dump(by_alias=True) for e in GRAPH.edges]
+
+
+def test_blast_radius_per_component():
+    radius = {c["id"]: c["blast_radius"] for c in _export_json()["components"]}
+    assert radius["postgres"] == ["make-a-payment", "view-balance"]
+    assert radius["redis"] == ["make-a-payment"]
+    assert {c["id"] for c in _export_json()["components"] if c["third_party"]} == {"card-network"}
+
+
+def test_blast_radius_matches_an_independent_walk_of_the_edges():
+    """P2-013: recompute each Blast Radius from the edges and entry points alone."""
+    doc = _export_json()
+    callees: dict[str, list[str]] = {}
+    for edge in doc["edges"]:
+        callees.setdefault(edge["from"], []).append(edge["to"])
+    services = CATALOG["services"]
+    for component in doc["components"]:
+        expected = []
+        for service_id, service in services.items():
+            blocked = set(service.get("does_not_call", {}))
+            seen, pending = {service["entry_point"]}, [service["entry_point"]]
+            while pending:
+                for nxt in callees.get(pending.pop(), ()):
+                    if nxt not in seen and nxt not in blocked:
+                        seen.add(nxt)
+                        pending.append(nxt)
+            if component["id"] in seen:
+                expected.append(service_id)
+        assert component["blast_radius"] == sorted(expected), component["id"]
+
+
+def test_hidden_coupling_is_marked():
+    hidden = [(e["from"], e["to"]) for e in _export_json()["edges"] if e["hidden_coupling"]]
+    assert hidden == [("payments-svc", "postgres")]

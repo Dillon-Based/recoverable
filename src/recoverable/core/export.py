@@ -13,15 +13,17 @@ from recoverable.core.model.graph import Graph
 from recoverable.core.model.site_data import (
     BusinessServiceView,
     ComponentRisk,
+    ComponentView,
     Coverage,
     DependencyView,
     DisruptionView,
+    EdgeView,
     Evidence,
     GraphStamp,
     ImpactToleranceView,
     SiteData,
 )
-from recoverable.core.graph import concentration_risks
+from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.status import Coverage as StatusCoverage
 from recoverable.core.status import DependencyState, dependency_statuses
 
@@ -107,6 +109,18 @@ def build(graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetim
             _risk(graph, c) for c in concentration_risks(graph) if c not in third_party
         ),
         third_party_components=tuple(_risk(graph, c) for c in sorted(third_party)),
+        components=tuple(
+            ComponentView(
+                id=c.id,
+                third_party=c.third_party,
+                entry_point=c.entry_point,
+                blast_radius=blast_radius(graph, c.id),
+            )
+            for c in sorted(graph.components, key=lambda item: item.id)
+        ),
+        edges=tuple(
+            EdgeView.model_validate(e.model_dump(by_alias=True)) for e in graph.edges
+        ),
     )
 
 
@@ -117,4 +131,4 @@ def site_data_schema() -> dict[str, object]:
 
 def to_bytes(data: SiteData) -> bytes:
     """Canonical JSON (AD-5) of the export."""
-    return canonical_json_bytes(data.model_dump(mode="json"))
+    return canonical_json_bytes(data.model_dump(mode="json", by_alias=True))

@@ -21,9 +21,19 @@ export type Seconds1 = number;
 export type Text2 = string;
 export type Name = string;
 export type BusinessServices = BusinessServiceView[];
+export type BlastRadius = string[];
+export type EntryPoint = boolean;
+export type Id1 = string;
+export type ThirdParty = boolean;
+export type Components = ComponentView[];
 export type BusinessServices1 = string[];
 export type Component2 = string;
 export type ConcentrationRisks = ComponentRisk[];
+export type From = string;
+export type HiddenCoupling = boolean;
+export type Kind = "declared" | "observed" | "both";
+export type To = string;
+export type Edges = EdgeView[];
 export type AsOf1 = string;
 export type Basis = "state" | "plan";
 export type SchemaVersion = number;
@@ -32,8 +42,10 @@ export type ThirdPartyComponents = ComponentRisk[];
 export interface SiteData {
   as_of: AsOf;
   business_services: BusinessServices;
+  components: Components;
   concentration_risks: ConcentrationRisks;
   coverage: Coverage;
+  edges: Edges;
   graph: GraphStamp;
   schema_version: SchemaVersion;
   third_party_components: ThirdPartyComponents;
@@ -86,11 +98,29 @@ export interface ImpactToleranceView {
   text: Text2;
 }
 /**
+ * A Component of the graph and its Blast Radius: every Business Service that depends on it, critically or not.
+ */
+export interface ComponentView {
+  blast_radius: BlastRadius;
+  entry_point: EntryPoint;
+  id: Id1;
+  third_party: ThirdParty;
+}
+/**
  * A Component and the Business Services that critically depend on it.
  */
 export interface ComponentRisk {
   business_services: BusinessServices1;
   component: Component2;
+}
+/**
+ * A Dependency between two Components, caller to callee; `hidden_coupling` marks one only the traces show.
+ */
+export interface EdgeView {
+  from: From;
+  hidden_coupling: HiddenCoupling;
+  kind: Kind;
+  to: To;
 }
 export interface GraphStamp {
   as_of: AsOf1;
