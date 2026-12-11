@@ -33,6 +33,7 @@ def _listed(text: str) -> list[str]:
     return [line[3:-1] for line in text.splitlines() if line.startswith("- `")]
 
 
+@pytest.mark.covers("4.1:AC-1")
 def test_fixture_graph_lists_critical_dependencies_in_id_order_with_tolerance():
     runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
     assert set(runbooks) == {"make-a-payment", "view-balance"}
@@ -65,6 +66,7 @@ def test_none_critical_says_so():
     assert "no Critical Dependencies" in text
 
 
+@pytest.mark.covers("4.1:AC-2")
 def test_renders_are_equal():
     assert render(_graph(), CATALOG, TEMPLATES, AS_OF) == render(_graph(), CATALOG, TEMPLATES, AS_OF)
 
@@ -89,6 +91,7 @@ def test_without_records_every_dependency_is_untested_with_zero_coverage():
     assert "Latest Result" not in runbooks["view-balance"]
 
 
+@pytest.mark.covers("4.2:verify")
 def test_failed_result_shows_its_date_duration_and_record_id(repo_root):
     records = _record(repo_root, "one-failed-result")
     as_of = datetime(2026, 12, 7, 12, tzinfo=UTC)
@@ -113,6 +116,7 @@ def _recovery_of(text: str, component: str) -> list[str]:
     return block[block.index("  - Recovery steps:") + 1 :]
 
 
+@pytest.mark.covers("4.3:verify")
 def test_every_critical_dependency_has_its_own_recovery_steps():
     runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
     for text in runbooks.values():
@@ -124,6 +128,7 @@ def test_every_critical_dependency_has_its_own_recovery_steps():
     assert any("Multi-AZ" in line for line in _recovery_of(runbooks["view-balance"], "postgres"))
 
 
+@pytest.mark.covers("4.3:verify")
 def test_unknown_component_gets_the_generic_recovery_steps():
     graph = _graph()
     rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
@@ -146,6 +151,7 @@ def _with_config_svc(graph: Graph, services: tuple[str, ...]) -> Graph:
     return _graph(dependencies=rows, components=comps)
 
 
+@pytest.mark.covers("4.4:verify")
 def test_diff_names_config_svc_untested_for_both_services():
     from recoverable.core.runbook import diff
 
@@ -158,6 +164,7 @@ def test_diff_names_config_svc_untested_for_both_services():
     assert diff(_graph(), proposed, CATALOG, TEMPLATES, AS_OF) == diffs
 
 
+@pytest.mark.covers("4.4:verify")
 def test_diff_of_identical_graphs_is_empty_and_ignores_graph_header():
     from recoverable.core.runbook import diff
 
@@ -166,6 +173,7 @@ def test_diff_of_identical_graphs_is_empty_and_ignores_graph_header():
     assert diff(_graph(), later, CATALOG, TEMPLATES, AS_OF) == {}
 
 
+@pytest.mark.covers("4.4:verify")
 def test_diff_for_a_change_reaching_one_service_has_one_entry():
     from recoverable.core.runbook import diff
 

@@ -61,6 +61,7 @@ markers = [
   "p3: low; best effort",
   "live: needs the deployed estate and operator AWS credentials; never runs in CI",
   "graphdb: needs Neo4j (`make graphdb-up` locally, a service container in CI); outside the default selection, fails when the database is absent",
+  "covers(*ids): the acceptance criteria this test establishes, as `<epic>.<story>:<AC-n|verify>` (e.g. `5.2:AC-3`); traceability only, never selects or skips",
 ]
 
 [tool.coverage.run]

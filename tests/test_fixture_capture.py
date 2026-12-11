@@ -22,6 +22,7 @@ def inputs(path):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.11:AC-1")
 def test_publishes_complete_scrubbed_corpus_and_preserves_other_files(tmp_path):
     source = tmp_path / "raw"
     source.mkdir()
@@ -40,6 +41,7 @@ def test_publishes_complete_scrubbed_corpus_and_preserves_other_files(tmp_path):
 
 @pytest.mark.p1
 @pytest.mark.parametrize("failure", ["missing", "scan", "empty_trace"])
+@pytest.mark.covers("1.11:AC-2", "1.11:AC-3")
 def test_failure_does_not_replace_existing_corpus(tmp_path, monkeypatch, failure):
     source = tmp_path / "raw"
     source.mkdir()
@@ -62,6 +64,7 @@ def test_failure_does_not_replace_existing_corpus(tmp_path, monkeypatch, failure
 
 @pytest.mark.p1
 @pytest.mark.parametrize("fail_at", ["none", "plan", "state", "trace"])
+@pytest.mark.covers("1.11:AC-1", "1.11:AC-2", "1.11:AC-3")
 def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp_path, fail_at):
     import os
     import shutil
@@ -134,6 +137,7 @@ def test_short_ssm_setting_keeps_unrelated_words(tmp_path):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.11:AC-2")
 def test_publication_failure_restores_backups_without_writing_them(tmp_path, monkeypatch):
     source = tmp_path / "raw"
     source.mkdir()
@@ -203,6 +207,7 @@ def test_short_actual_secret_is_removed_even_inside_copies(tmp_path):
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.11:AC-2")
 def test_interruption_during_publication_rolls_back(tmp_path, monkeypatch):
     source = tmp_path / "raw"
     source.mkdir()

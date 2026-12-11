@@ -89,6 +89,7 @@ def _run(repo_root: Path, tmp_path: Path, **stub_env: str) -> subprocess.Complet
     ],
     ids=["sidecar-never-online", "no-clean-baseline"],
 )
+@pytest.mark.covers("1.3:AC-1")
 def test_unready_estate_starts_no_experiment(
     repo_root: Path, tmp_path: Path, instance: str, message: str
 ) -> None:
@@ -109,6 +110,7 @@ def test_unready_estate_starts_no_experiment(
 
 
 @pytest.mark.p2
+@pytest.mark.covers("1.3:AC-1")
 def test_ready_estate_runs_the_experiment_through_to_the_verdict(
     repo_root: Path, tmp_path: Path
 ) -> None:

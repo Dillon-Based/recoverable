@@ -116,6 +116,7 @@ def _workflows(repo_root: Path) -> list[Path]:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.1:AC-4", "1.5:AC-1", "5.7:AC-2")
 def test_workflows_reach_aws_only_through_oidc(repo_root: Path) -> None:
     paths = _workflows(repo_root)
     assert {"aws-oidc.yml", "test.yml"} <= {p.name for p in paths}
@@ -124,6 +125,7 @@ def test_workflows_reach_aws_only_through_oidc(repo_root: Path) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.1:AC-4", "1.13:AC-3")
 def test_pr_gate_has_no_aws_access(repo_root: Path) -> None:
     text = (repo_root / ".github/workflows/test.yml").read_text()
     lines = [line for line in text.splitlines() if not line.lstrip().startswith("#")]
@@ -133,6 +135,7 @@ def test_pr_gate_has_no_aws_access(repo_root: Path) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.5:AC-4")
 def test_oidc_workflow_is_manual_and_only_prints_the_identity(repo_root: Path) -> None:
     text = (repo_root / ".github/workflows/aws-oidc.yml").read_text()
     lines = [line for line in text.splitlines() if line and not line.lstrip().startswith("#")]
@@ -146,6 +149,7 @@ def test_oidc_workflow_is_manual_and_only_prints_the_identity(repo_root: Path) -
 
 
 @pytest.mark.p1
+@pytest.mark.covers("5.7:AC-2")
 def test_every_action_is_pinned_to_a_commit(repo_root: Path) -> None:
     """A reusable workflow of this repository is called by path, so it runs at the caller's commit."""
     unpinned = [f"{path.name}: {ref}" for path in _workflows(repo_root)

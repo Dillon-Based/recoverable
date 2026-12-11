@@ -39,6 +39,7 @@ def _experiment(status="completed", action_times=True) -> dict:
 
 
 @pytest.mark.p2
+@pytest.mark.covers("1.3:AC-1")
 def test_failures_inside_the_window_then_recovery_works() -> None:
     assert evaluate(_log(failed_seconds=range(5, 15)), _log(), _experiment()) == []
 
@@ -98,6 +99,7 @@ def test_control_probe_silent_in_the_window_is_not_proven() -> None:
     ],
     ids=["last-probe-failed", "probe-stopped-before-ten-post-action-samples"],
 )
+@pytest.mark.covers("1.3:AC-1")
 def test_last_ten_payment_probes_must_succeed_after_the_action(payment_log) -> None:
     problems = evaluate(payment_log, _log(), _experiment())
 

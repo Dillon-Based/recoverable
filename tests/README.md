@@ -46,6 +46,17 @@ Every test carries exactly one priority marker; `--strict-markers` rejects typos
 | `p3` | Low | best effort |
 | `live` | Needs the deployed estate and operator credentials | never in CI |
 | `graphdb` | Needs Neo4j (`make graphdb-up` locally, a service container in CI); fails, never skips, when it is absent | outside the default selection; CI job `graphdb` runs `make test-graphdb` against a Neo4j service container |
+| `covers("5.2:AC-3", ...)` | The acceptance criteria the test establishes, as `<epic>.<story>:<AC-n\|verify>` | traceability only; never selects or skips. `conftest.py` rejects a malformed id at collection |
+
+### Tracing a test to its criterion
+
+Mark a test with the criteria its assertions establish, not every criterion it touches:
+`@pytest.mark.covers("5.2:AC-3")`. The id is the story ref and the criterion's local id
+from its plan (`AC-n`), or `verify` for a story whose ticket has only a `verify` line. Vitest
+and Playwright titles carry the same ids as a prefix: `it("[8.5:AC-2] lists both Business
+Services", ...)`. Find a criterion's tests with `grep -rn '5.2:AC-3' tests dashboard`. The
+traceability trace still reads each test's assertions; a marker makes the lookup exact, it is
+not evidence by itself.
 
 ## Layout
 

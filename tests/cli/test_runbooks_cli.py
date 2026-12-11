@@ -28,6 +28,7 @@ def _files(out: Path) -> dict[str, bytes]:
     return {p.name: p.read_bytes() for p in out.glob("*")} if out.exists() else {}
 
 
+@pytest.mark.covers("4.1:AC-1", "4.1:AC-2")
 def test_writes_both_runbooks_and_repeat_is_byte_identical(tmp_path):
     out = tmp_path / "out"
     first = _run("--as-of", AS_OF, "--out", str(out))
@@ -41,6 +42,7 @@ def test_writes_both_runbooks_and_repeat_is_byte_identical(tmp_path):
     assert _files(out) == files
 
 
+@pytest.mark.covers("4.1:AC-2")
 def test_changed_as_of_changes_only_the_as_of_line(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     assert _run("--as-of", AS_OF, "--out", str(a)).returncode == 0
@@ -51,6 +53,7 @@ def test_changed_as_of_changes_only_the_as_of_line(tmp_path):
 
 
 @pytest.mark.parametrize("which", ["missing-graph", "bad-graph", "missing-catalog", "bad-catalog"])
+@pytest.mark.covers("4.1:AC-3")
 def test_bad_input_exits_1_and_writes_nothing(tmp_path, which):
     out = tmp_path / "out"
     bad = tmp_path / "bad"
@@ -68,6 +71,7 @@ def test_bad_input_exits_1_and_writes_nothing(tmp_path, which):
     assert not out.exists()
 
 
+@pytest.mark.covers("4.1:AC-3")
 def test_unwritable_out_exits_1_naming_path(tmp_path):
     blocker = tmp_path / "file"
     blocker.write_text("x", encoding="utf-8")
@@ -82,6 +86,7 @@ def test_repo_runbooks_directory_is_not_created():
     assert (ROOT / "runbooks").exists() == existed
 
 
+@pytest.mark.covers("4.1:AC-3")
 def test_catalog_service_missing_from_graph_exits_1_and_writes_nothing(tmp_path):
     graph = json.loads(GRAPH.read_text(encoding="utf-8"))
     graph["dependencies"] = [d for d in graph["dependencies"] if d["business_service"] != "view-balance"]
@@ -94,6 +99,7 @@ def test_catalog_service_missing_from_graph_exits_1_and_writes_nothing(tmp_path)
     assert not out.exists()
 
 
+@pytest.mark.covers("4.1:AC-3")
 def test_missing_template_directory_exits_1_and_writes_nothing(tmp_path):
     cwd = tmp_path / "cwd"
     cwd.mkdir()
@@ -112,6 +118,7 @@ def test_missing_ledger_means_all_untested(tmp_path):
     assert _files(out)["make-a-payment.md"].count(b"Dependency Status: Untested") == 6
 
 
+@pytest.mark.covers("4.2:verify")
 def test_ledger_with_a_failed_result_is_shown(tmp_path):
     out = tmp_path / "out"
     ledger = ROOT / "tests/fixtures/ledgers/one-failed-result"
@@ -123,6 +130,7 @@ def test_ledger_with_a_failed_result_is_shown(tmp_path):
     assert "2026-12-06, Disruption Duration 190.0 s, record `01M95KKAG0F1XT0RE00000000B`" in text
 
 
+@pytest.mark.covers("4.1:AC-3")
 def test_invalid_ledger_exits_1_and_writes_nothing(tmp_path):
     ledger = tmp_path / "ledger" / "2026"
     ledger.mkdir(parents=True)
@@ -134,6 +142,7 @@ def test_invalid_ledger_exits_1_and_writes_nothing(tmp_path):
     assert not out.exists()
 
 
+@pytest.mark.covers("4.1:AC-3")
 def test_missing_generic_recovery_template_exits_1_and_writes_nothing(tmp_path):
     import shutil
 
@@ -147,6 +156,7 @@ def test_missing_generic_recovery_template_exits_1_and_writes_nothing(tmp_path):
     assert not out.exists()
 
 
+@pytest.mark.covers("4.3:verify")
 def test_written_runbooks_carry_recovery_steps(tmp_path):
     out = tmp_path / "out"
     assert _run("--as-of", AS_OF, "--out", str(out)).returncode == 0
@@ -155,6 +165,7 @@ def test_written_runbooks_carry_recovery_steps(tmp_path):
         assert b"No recovery steps are written" not in text
 
 
+@pytest.mark.covers("4.4:verify")
 def test_base_graph_prints_diffs_and_writes_no_files(tmp_path):
     data = json.loads(GRAPH.read_text(encoding="utf-8"))
     data["components"].append({"id": "config-svc", "third_party": False, "entry_point": False})

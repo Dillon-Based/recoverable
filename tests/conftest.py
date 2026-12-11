@@ -4,6 +4,7 @@ tests/builders.py; fixtures only wire them in (pure function -> fixture)."""
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,9 +22,27 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXED_AS_OF = datetime(2026, 12, 7, 12, 0, 0, tzinfo=UTC)
 
 
+# `@pytest.mark.covers("5.2:AC-3")` names a criterion as `<epic>.<story>:<localId>`,
+# the ids the traceability matrix uses, so a criterion's tests are one grep away.
+COVERS_ID = re.compile(r"^\d+\.\d+:(AC-\d+|verify)$")
+
+
+def covers_errors(items: list[pytest.Item]) -> list[str]:
+    """Every `covers` marker with no ids or an id outside the `<epic>.<story>:<localId>` form."""
+    errors = []
+    for item in items:
+        for mark in item.iter_markers("covers"):
+            if not mark.args:
+                errors.append(f"{item.nodeid}: covers() names no criterion")
+            errors += [f"{item.nodeid}: covers id {a!r}" for a in mark.args if not (isinstance(a, str) and COVERS_ID.match(a))]
+    return errors
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Second guard on top of `-m "not live"`: live tests run only when the
-    operator opts in, so a stray `-m p0` can never reach AWS from CI."""
+    """Reject malformed `covers` ids. Then the second guard on top of `-m "not live"`:
+    live tests run only when the operator opts in, so a stray `-m p0` can never reach AWS from CI."""
+    if errors := covers_errors(items):
+        raise pytest.UsageError("malformed covers marker:\n  " + "\n  ".join(errors))
     if os.environ.get("RECOVERABLE_LIVE") == "1":
         return
     skip_live = pytest.mark.skip(reason="live: set RECOVERABLE_LIVE=1 after `make demo` (operator only)")

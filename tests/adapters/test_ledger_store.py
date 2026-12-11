@@ -43,6 +43,7 @@ def build(graph_json, repo_map, as_of, new_id):
     return _build
 
 
+@pytest.mark.covers("2.1:AC-1")
 def test_record_lands_as_one_canonical_file_and_loads_back(
     build, ledger_root, tmp_path, graph_json, repo_map
 ):
@@ -73,6 +74,7 @@ def test_record_lands_as_one_canonical_file_and_loads_back(
     assert load_records(ledger_root) == [record]
 
 
+@pytest.mark.covers("2.1:AC-2")
 def test_second_write_is_refused_and_leaves_the_bytes_unchanged(build, ledger_root, new_id):
     record_id = new_id()
     path = write_record(ledger_root, build(record_id=record_id))
@@ -117,6 +119,7 @@ def test_minted_ids_are_ulids_the_record_accepts(build):
     assert (record.record_id, record.run_id) == (record_id, run_id)
 
 
+@pytest.mark.covers("2.2:AC-1")
 def test_experiment_record_round_trips_to_the_same_path_and_bytes(experiment_ledger, ledger_root):
     [record] = load_records(experiment_ledger)
 
@@ -160,6 +163,7 @@ def _drop_a_timeline(body: dict) -> None:
         (_drop_a_timeline, r"body\.probe_timelines\n.*view-balance"),
     ],
 )
+@pytest.mark.covers("2.2:AC-2")
 def test_invalid_experiment_record_fails_the_load_by_file_and_field(
     experiment_ledger, ledger_root, break_body, named
 ):

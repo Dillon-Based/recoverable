@@ -140,6 +140,7 @@ def _service(
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.2:AC-1")
 def test_the_committed_catalog_gives_the_hand_written_dependencies(
     graph_json: bytes, repo_root: Path, as_of: datetime
 ) -> None:

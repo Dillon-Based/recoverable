@@ -153,6 +153,7 @@ P0_003 = (_assert_check_role, _assert_experiment_trust,
 
 @pytest.mark.p0
 @pytest.mark.parametrize("assertion", P0_003, ids=lambda f: f.__name__.removeprefix("_assert_"))
+@pytest.mark.covers("1.5:AC-1", "1.5:AC-2")
 def test_ci_roles_are_least_privilege(repo_root: Path, assertion: Callable[[dict], None]) -> None:
     assertion(_plan(repo_root))
 
@@ -227,6 +228,7 @@ REGRESSIONS = {
 
 @pytest.mark.p0
 @pytest.mark.parametrize("name", REGRESSIONS)
+@pytest.mark.covers("1.5:AC-1")
 def test_role_checks_reject_regressions(repo_root: Path, name: str) -> None:
     assertion, mutate = REGRESSIONS[name]
     plan = _plan(repo_root)
@@ -298,11 +300,13 @@ def _assert_bootstrap_has_no_demo_tag(plan: dict, source: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.1:AC-3", "1.5:AC-1", "1.5:AC-5")
 def test_estate_never_carries_the_bootstrap_layer_tag(repo_root: Path) -> None:
     _assert_estate_has_no_layer_tag(_plan(repo_root, "estate"), _source(repo_root, "estate"))
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.5:AC-1", "1.5:AC-5")
 def test_bootstrap_never_carries_the_demo_tag(repo_root: Path) -> None:
     _assert_bootstrap_has_no_demo_tag(_plan(repo_root), _source(repo_root, "bootstrap"))
 
@@ -340,6 +344,7 @@ def test_budget_alerts_on_forecast_and_actual_spend(repo_root: Path) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.5:AC-3")
 def test_resource_explorer_index_has_a_default_view_with_tags(repo_root: Path) -> None:
     plan = _plan(repo_root)
 

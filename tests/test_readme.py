@@ -26,6 +26,7 @@ def opening(readme: str) -> str:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("4.5:verify", "7.5:verify", "7.7:verify")
 def test_every_relative_link_resolves_to_a_committed_file(readme: str, repo_root: Path) -> None:
     targets = [t for t in LINK.findall(_prose(readme)) if not re.match(r"[a-z][a-z0-9+.-]*:", t)]
     assert targets
@@ -34,6 +35,7 @@ def test_every_relative_link_resolves_to_a_committed_file(readme: str, repo_root
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.5:verify", "7.7:verify")
 def test_opening_states_the_ai_assisted_build(opening: str) -> None:
     assert "AI-assisted" in opening
     assert "Claude Code" in opening
@@ -41,6 +43,7 @@ def test_opening_states_the_ai_assisted_build(opening: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.5:verify")
 def test_opening_links_report_sample_runbook_and_control_map(opening: str) -> None:
     links = LINK.findall(opening)
     assert any(t.startswith("https://") and t.endswith("/recoverable/") for t in links)
@@ -57,6 +60,7 @@ def test_opening_has_the_loop_diagram(opening: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("10.4:verify")
 def test_graph_database_section_has_the_commands_and_the_neptune_paragraph(readme: str) -> None:
     section = readme[readme.index("\n## Graph database\n") :]
     for command in ("make graphdb-up", "uv run recoverable graphdb load", "make test-graphdb"):

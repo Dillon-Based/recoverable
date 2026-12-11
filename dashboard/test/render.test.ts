@@ -15,13 +15,13 @@ beforeEach(() => {
 });
 
 describe("render", () => {
-  it("prints the exported Coverage text", () => {
+  it("[8.1:AC-2] prints the exported Coverage text", () => {
     const data = fixture("all-states");
     render(root, data);
     expect(root.querySelector(".coverage-text")?.textContent).toBe(data.coverage.text);
   });
 
-  it("prints every Dependency Status with its mark", () => {
+  it("[8.1:AC-2] prints every Dependency Status with its mark", () => {
     const data = fixture("all-states");
     render(root, data);
     const items = [...root.querySelectorAll("li.dependency")];

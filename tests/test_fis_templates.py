@@ -47,6 +47,7 @@ def test_every_component_with_a_critical_dependency_has_an_entry(specs, graph) -
     assert [c for c in sorted(critical) if c not in targeted] == []
 
 
+@pytest.mark.covers("5.3:AC-2")
 def test_every_fis_entry_has_a_planned_demo_tagged_template(specs, planned_templates) -> None:
     by_experiment = {
         (t.get("tags") or {}).get("recoverable:experiment"): t for t in planned_templates.values()
@@ -59,6 +60,7 @@ def test_every_fis_entry_has_a_planned_demo_tagged_template(specs, planned_templ
         assert f"fis:experiment-template/{name}" in specs[name].resources, name
 
 
+@pytest.mark.covers("5.3:AC-2")
 def test_no_template_carries_a_component_tag(planned_templates) -> None:
     for address, template in planned_templates.items():
         assert "recoverable:component" not in (template.get("tags") or {}), address
@@ -70,6 +72,7 @@ def test_fault_durations(specs) -> None:
     assert {n: specs[n].fault_duration_s for n in expected} == expected
 
 
+@pytest.mark.covers("5.5:verify")
 def test_redis_timing_against_the_strictest_impact_tolerance(repo_root, specs, graph) -> None:
     tolerances = impact_tolerances(load_catalog(repo_root / "services.yaml"))
     t = min(tolerances[s] for s in blast_radius(graph, "redis"))

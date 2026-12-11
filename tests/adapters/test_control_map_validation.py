@@ -85,6 +85,7 @@ def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_map)
             assert link.rationale.strip() and link.citation.strip()
 
 
+@pytest.mark.covers("2.6:AC-1")
 def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_map):
     links = [link for framework in repo_map.frameworks for link in framework.links]
     assert len(links) == 11
@@ -94,6 +95,7 @@ def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_map)
 
 
 @pytest.mark.parametrize("file", ["dora.yaml", "nist-csf-2.0.yaml", "pra-fca.yaml"])
+@pytest.mark.covers("2.6:AC-1")
 def test_link_without_verified_against_is_refused(directory, file):
     _rewrite(directory / file, r"^    verified_against:\n(      .*\n)+", "")
 
@@ -112,6 +114,7 @@ def test_link_without_verified_against_is_refused(directory, file):
     ],
     ids=["no-source", "blank-source", "no-date", "empty-date", "words", "number"],
 )
+@pytest.mark.covers("2.6:AC-1")
 def test_link_with_an_incomplete_verified_against_is_refused(directory, field, replacement):
     _rewrite(directory / "dora.yaml", rf"^      {field}: .*\n", replacement)
 
@@ -157,6 +160,7 @@ def test_allowlist_entry_that_is_not_qualified_is_refused(directory, control):
     _assert_refused(directory, "nist-csf-2.0.yaml", repr(control))
 
 
+@pytest.mark.covers("2.8:AC-1")
 def test_new_framework_is_data_only(directory, repo_root, tmp_path, build):
     shutil.copy(repo_root / "tests/fixtures/controls/fixture-framework.yaml", directory)
     control_map = load_control_map(directory)

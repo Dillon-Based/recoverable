@@ -71,6 +71,7 @@ def _steps(calls: list[str]) -> list[str]:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("3.4:AC-2")
 def test_a_run_guards_discovers_guards_again_and_leaves_no_secrets(repo_root: Path, tmp_path: Path) -> None:
     result, calls = _run(repo_root, tmp_path)
 

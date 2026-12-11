@@ -152,6 +152,7 @@ def test_a_partial_plan_is_refused(tmp_path: Path, field: str, value: bool, prob
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.1:AC-1")
 def test_the_committed_plan_holds_the_estates_components_and_dependencies() -> None:
     snapshot = read_plan(plans.COMMITTED_PLAN)
 
@@ -167,6 +168,7 @@ def test_the_committed_plan_holds_the_estates_components_and_dependencies() -> N
 
 
 @pytest.mark.p1
+@pytest.mark.covers("3.1:AC-2")
 def test_the_committed_plan_is_scrubbed() -> None:
     text = plans.COMMITTED_PLAN.read_text(encoding="utf-8")
 

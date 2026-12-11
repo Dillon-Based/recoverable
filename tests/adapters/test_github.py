@@ -20,6 +20,7 @@ def _post(replay: Replay, **kwargs) -> None:
     upsert_comment("octo/demo", 7, BODY, "tok", API, urlopen=replay.urlopen, **kwargs)
 
 
+@pytest.mark.covers("6.3:AC-1")
 def test_first_run_posts_the_body_once():
     replay = Replay(API, {("GET", LIST): ["list-empty"], ("POST", COMMENTS): ["create"]})
 
@@ -30,6 +31,7 @@ def test_first_run_posts_the_body_once():
     assert set(replay.tokens) == {"Bearer tok"}
 
 
+@pytest.mark.covers("6.3:AC-1")
 def test_rerun_patches_the_comment_found_on_a_later_page_and_posts_nothing():
     replay = Replay(API, {
         ("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-page-two"],
@@ -51,6 +53,7 @@ def test_marker_inside_another_comment_is_not_matched():
 
 
 @pytest.mark.parametrize("answer", ["forbidden", None])
+@pytest.mark.covers("6.3:AC-3")
 def test_failed_api_call_raises_github_error(answer):
     routes = {("GET", LIST): [answer]} if answer else {}
 

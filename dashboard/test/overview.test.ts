@@ -25,7 +25,7 @@ describe("overview", () => {
     expect(root.querySelector(".rail .active")?.textContent).toBe("Overview");
   });
 
-  it("shows all four marks, distinct, with date and record id of evidence", () => {
+  it("[8.4:AC-1] shows all four marks, distinct, with date and record id of evidence", () => {
     const data = fixture("overview");
     render(root, data);
     const deps = data.business_services.flatMap((s) => s.dependencies);
@@ -40,19 +40,19 @@ describe("overview", () => {
     expect(texts(".date")).toContain("2026-12-09");
   });
 
-  it("prints an aborted run's Disruption as exported, beside Impact Tolerance", () => {
+  it("[8.4:AC-1] prints an aborted run's Disruption as exported, beside Impact Tolerance", () => {
     render(root, fixture("overview"));
     expect(root.querySelector(".disruption")?.textContent).toBe("at least 190 s");
     expect(root.querySelector(".impact-tolerance")?.textContent).toBe("180 s");
   });
 
-  it("lists Concentration Risks and Third-Party apart", () => {
+  it("[8.4:AC-1] lists Concentration Risks and Third-Party apart", () => {
     render(root, fixture("overview"));
     expect(texts(".risks-figure .risk-component")).toEqual(["api", "ledger-svc", "postgres"]);
     expect(texts(".third-party .risk-component")).toEqual(["card-network"]);
   });
 
-  it("shows an empty ledger as Untested with no date and Disruption Not measured", () => {
+  it("[8.4:AC-1] shows an empty ledger as Untested with no date and Disruption Not measured", () => {
     render(root, fixture("empty-ledger"));
     expect(new Set(texts(".dependency .status"))).toEqual(new Set(["Untested"]));
     expect(new Set(texts(".dependency .date"))).toEqual(new Set([""]));

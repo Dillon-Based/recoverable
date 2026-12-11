@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 @pytest.mark.live
 @pytest.mark.p1
 @pytest.mark.timeout(120)
+@pytest.mark.covers("3.5:AC-1")
 def test_live_discovery_lists_no_managed_or_excluded_resource(tmp_path: Path) -> None:
     state = tmp_path / "state.json"  # holds the database password; pytest removes it
     state.write_bytes(

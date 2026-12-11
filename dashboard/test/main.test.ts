@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("main", () => {
-  it("renders Coverage and statuses from a 200 response", async () => {
+  it("[8.1:AC-1] renders Coverage and statuses from a 200 response", async () => {
     const body = readFileSync(resolve(process.cwd(), "test/fixtures/all-states.json"), "utf8");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
     await loadPage();
@@ -27,7 +27,7 @@ describe("main", () => {
     expect(document.querySelector(".error")).toBeNull();
   });
 
-  it("fetches only ./data/site-data.json", async () => {
+  it("[8.1:AC-1] fetches only ./data/site-data.json", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);
     await loadPage();

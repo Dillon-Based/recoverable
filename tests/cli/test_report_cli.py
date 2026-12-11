@@ -37,6 +37,7 @@ def _rows(html: str) -> dict[tuple[str, str], str]:
     return {(s, c): status for s, c, status in re.findall(pattern, html)}
 
 
+@pytest.mark.covers("7.1:AC-1")
 def test_fixture_run_writes_both_files(tmp_path):
     result = _run("--out", str(tmp_path))
     assert result.returncode == 0, result.stderr
@@ -50,6 +51,7 @@ def test_fixture_run_writes_both_files(tmp_path):
     assert str(tmp_path / "index.html") in result.stdout
 
 
+@pytest.mark.covers("7.1:AC-2")
 def test_coverage_recomputed_from_ledger_files_matches_page(tmp_path):
     assert _run("--out", str(tmp_path)).returncode == 0
     html = (tmp_path / "index.html").read_text(encoding="utf-8")
@@ -70,6 +72,7 @@ def test_coverage_recomputed_from_ledger_files_matches_page(tmp_path):
         assert re.search(rf'data-coverage="{service}">{sum(v[2] for v in mine)}/{len(mine)}<', html)
 
 
+@pytest.mark.covers("7.1:AC-3")
 def test_missing_ledger_is_all_untested(tmp_path):
     result = _run("--out", str(tmp_path / "out"), ledger=tmp_path / "nope")
     assert result.returncode == 0, result.stderr
@@ -77,6 +80,7 @@ def test_missing_ledger_is_all_untested(tmp_path):
     assert _overall(html) == "0/9" and set(_rows(html).values()) == {"Untested"}
 
 
+@pytest.mark.covers("7.1:AC-4", "7.1:AC-6")
 def test_repeat_is_byte_identical_and_page_is_self_contained(tmp_path):
     assert _run("--out", str(tmp_path)).returncode == 0
     first = {p.name: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
@@ -85,6 +89,7 @@ def test_repeat_is_byte_identical_and_page_is_self_contained(tmp_path):
     assert b"http" not in first["index.html"]
 
 
+@pytest.mark.covers("7.1:AC-6")
 def test_site_is_gitignored():
     assert subprocess.run(["git", "check-ignore", "site/"], cwd=ROOT).returncode == 0
 
@@ -123,6 +128,7 @@ def test_catalog_service_absent_from_graph_names_it(tmp_path):
     assert not (tmp_path / "out").exists()
 
 
+@pytest.mark.covers("7.1:AC-5", "8.2:verify", "8.3:verify")
 def test_schemas_check_passes():
     result = subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "schemas", "--check"],
                             cwd=ROOT, capture_output=True, text=True)
@@ -143,6 +149,7 @@ def _field(html: str, attribute: str, service: str, field: str) -> str:
     return re.search(rf'data-field="{field}">([^<]+)<', block)[1]
 
 
+@pytest.mark.covers("7.2:verify")
 def test_page_shows_tolerance_and_duration_of_both_services(tmp_path):
     html, data = _page(tmp_path)
     for service in ("make-a-payment", "view-balance"):
@@ -154,6 +161,7 @@ def test_page_shows_tolerance_and_duration_of_both_services(tmp_path):
     assert [s["disruption"]["seconds"] for s in data["business_services"]] == [190.0, 12.0]
 
 
+@pytest.mark.covers("7.2:verify")
 def test_aborted_result_is_shown_as_a_lower_bound(tmp_path):
     ledger = tmp_path / "ledger"
     shutil.copytree(LEDGER, ledger)
@@ -168,6 +176,7 @@ def test_aborted_result_is_shown_as_a_lower_bound(tmp_path):
     assert _field(html, "disruption", "view-balance", "duration") == "12 s"
 
 
+@pytest.mark.covers("7.2:verify")
 def test_concentration_risks_and_third_party_components_are_apart(tmp_path):
     html, data = _page(tmp_path)
     concentration = html.split('data-section="concentration-risks"')[1].split("</section>")[0]
@@ -178,6 +187,7 @@ def test_concentration_risks_and_third_party_components_are_apart(tmp_path):
     assert [r["component"] for r in data["concentration_risks"]] == ["api", "ledger-svc", "postgres"]
 
 
+@pytest.mark.covers("7.2:verify")
 def test_empty_ledger_renders_every_dependency_untested_with_no_duration(tmp_path):
     html, _ = _page(tmp_path, ledger=tmp_path / "nope")
     assert set(_rows(html).values()) == {"Untested"}
@@ -186,6 +196,7 @@ def test_empty_ledger_renders_every_dependency_untested_with_no_duration(tmp_pat
     assert 'data-concentration="postgres"' in html and 'data-third-party="card-network"' in html
 
 
+@pytest.mark.covers("7.1:AC-6", "7.2:verify")
 def test_page_references_no_other_origin(tmp_path):
     html, _ = _page(tmp_path)
     assert not re.search(r"https?:|//[\w.-]+\.\w|@import|<script|<link|<img|<iframe|url\(", html, re.IGNORECASE)

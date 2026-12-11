@@ -121,6 +121,7 @@ def test_a_bad_as_of_is_a_usage_error(tmp_path: Path, as_of: str) -> None:
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.1:AC-1")
 def test_the_committed_plan_becomes_the_estate_graph(tmp_path: Path) -> None:
     result = _run(
         tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF,
@@ -180,6 +181,7 @@ def _discover_fixtures(cwd: Path, *args: str) -> subprocess.CompletedProcess[str
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.3:AC-1", "3.3:AC-2")
 def test_the_traced_estate_equals_the_expected_graph_and_rebuilds_from_observed_json(tmp_path: Path) -> None:
     graph = tmp_path / "state/graph.json"
     observed = tmp_path / "state/observed.json"
@@ -351,6 +353,7 @@ def _wrote_nothing(cwd: Path) -> bool:
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.4:AC-1", "3.4:AC-2")
 def test_a_live_run_writes_the_state_graph_and_one_stamped_record(tmp_path: Path) -> None:
     result = _discover_live(tmp_path, "--traces", str(FIXTURES / "traces"))
 
@@ -449,6 +452,7 @@ def test_a_plan_run_writes_no_record(tmp_path: Path) -> None:
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.2:AC-1", "3.4:AC-1")
 def test_the_committed_plan_agrees_with_the_expected_graph(tmp_path: Path) -> None:
     """A live run is judged against the expected graph, so the real plan must not disagree with it."""
     result = _run(
@@ -467,6 +471,7 @@ def test_the_committed_plan_agrees_with_the_expected_graph(tmp_path: Path) -> No
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.4:AC-1")
 def test_the_real_export_gives_the_expected_graph(tmp_path: Path) -> None:
     """Four traces captured from the deployed estate: a payment, a balance read and both worker polls."""
     result = _discover_fixtures(tmp_path, "--traces", str(FIXTURES / "real-export"))
@@ -482,6 +487,7 @@ def _arn(name: str, kind: str = "sqs", account: str = "123456789012") -> dict[st
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.5:AC-2")
 def test_a_hand_made_resource_is_listed_in_the_graph_and_counted_in_the_record(tmp_path: Path) -> None:
     listing = [_arn("recoverable-console-check"), *json.loads((FIXTURES / "live-resources.json").read_bytes())]
     result = _discover_fixtures(
@@ -499,6 +505,7 @@ def test_a_hand_made_resource_is_listed_in_the_graph_and_counted_in_the_record(t
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.5:AC-1")
 def test_a_resource_in_state_or_excluded_is_not_listed(tmp_path: Path) -> None:
     state = plans.state_of(json.loads((FIXTURES / "plan.json").read_bytes()))
     state["values"]["root_module"]["resources"][0]["values"]["arn"] = "arn:aws:sqs:us-east-1:123456789012:in-state"
