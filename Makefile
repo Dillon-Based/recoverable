@@ -67,5 +67,6 @@ graphdb-down:
 	docker compose -f graphdb/compose.yaml down -v
 
 # Fails (pytest exit 5) when no test is selected; the tests fail when the database is absent.
+# No xdist: every test clears and reloads the one shared database, so parallel workers would interleave.
 test-graphdb:
-	uv run pytest -m graphdb
+	uv run pytest -m graphdb -p no:xdist
