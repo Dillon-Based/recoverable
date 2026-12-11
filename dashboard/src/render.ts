@@ -1,4 +1,4 @@
-import type { ComponentRisk, ControlView, DependencyView, SiteData } from "./generated/site-data";
+import type { ComponentRisk, ControlView, DependencyView, SiteData, SloView } from "./generated/site-data";
 import { componentDetail, LEDGER_URL, mountGraph, NO_COMPONENTS, type MountedGraph } from "./graph";
 
 export type View = "overview" | "graph" | "controls";
@@ -174,9 +174,73 @@ function serviceSection(doc: Document, service: SiteData["business_services"][nu
   return section;
 }
 
+export const SLO_MARKS = { Exhausted: "✕", Low: "◷" } as const;
+/** Presentation only: a budget above 0 and at most this fraction is "low". */
+export const SLO_LOW_BUDGET = 0.25;
+export const NO_SLOS = "No Pipeline SLOs in the export";
+
+function percent(fraction: number): string {
+  return `${Math.round(fraction * 1000) / 10}%`;
+}
+
+function sloTile(doc: Document, slo: SloView): HTMLElement {
+  const tile = el(doc, "div", undefined, "slo");
+  tile.setAttribute("data-testid", `slo-${slo.id}`);
+  tile.dataset.seeded = String(slo.seeded);
+
+  const head = el(doc, "div", undefined, "slo-head");
+  head.append(el(doc, "h3", slo.name));
+  if (slo.seeded) head.append(el(doc, "span", "Seeded", "slo-seeded"));
+  tile.append(head);
+
+  const figures = el(doc, "dl", undefined, "slo-figures");
+  figures.append(
+    el(doc, "dt", "Target"),
+    el(doc, "dd", percent(slo.target), "slo-target"),
+    el(doc, "dt", "Attainment"),
+    el(doc, "dd", slo.attainment === null ? "No data" : percent(slo.attainment), "slo-attainment"),
+    el(doc, "dt", "Remaining budget"),
+    el(doc, "dd", percent(slo.remaining_budget), "slo-budget"),
+  );
+  tile.append(figures);
+
+  const bar = el(doc, "div", undefined, "slo-bar");
+  const fill = el(doc, "div", undefined, "slo-fill");
+  fill.style.width = percent(slo.remaining_budget);
+  bar.append(fill);
+  tile.append(bar);
+
+  const state =
+    slo.remaining_budget === 0 ? "Exhausted" : slo.remaining_budget <= SLO_LOW_BUDGET ? "Low" : null;
+  if (state) {
+    tile.classList.add(`slo-${state.toLowerCase()}`);
+    const flag = el(doc, "p", undefined, "slo-flag");
+    const mark = el(doc, "span", SLO_MARKS[state], "mark");
+    mark.setAttribute("aria-hidden", "true");
+    flag.append(mark, el(doc, "span", state, "status"));
+    tile.append(flag);
+  }
+  return tile;
+}
+
+function sloPanel(doc: Document, data: SiteData): HTMLElement {
+  const panel = el(doc, "section", undefined, "slo-panel");
+  panel.append(el(doc, "h2", "Pipeline SLOs"));
+  if (data.slos.length === 0) {
+    panel.append(el(doc, "p", NO_SLOS, "empty"));
+    return panel;
+  }
+  const grid = el(doc, "div", undefined, "slo-grid");
+  for (const slo of data.slos) grid.append(sloTile(doc, slo));
+  panel.append(grid);
+  return panel;
+}
+
 function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
   const content: HTMLElement[] = [el(doc, "h1", "Overview")];
   for (const service of data.business_services) content.push(serviceSection(doc, service));
+
+  content.push(sloPanel(doc, data));
 
   const third = el(doc, "section", undefined, "third-party");
   third.append(

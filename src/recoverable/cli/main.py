@@ -3,7 +3,7 @@ import argparse
 import json
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 import sys
 
@@ -85,6 +85,15 @@ def _pull_request(value: str) -> tuple[str, int]:
     return match[1], int(match[2])
 
 
+def _day(value: str) -> date:
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return date.fromisoformat(value)
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError(f"{value!r} is not a YYYY-MM-DD day")
+
+
 def _minutes(value: str) -> int:
     if not value.isdecimal() or not 1 <= int(value) <= _MOST_MINUTES:
         raise argparse.ArgumentTypeError(f"{value!r} is not a whole number of minutes from 1 to {_MOST_MINUTES}")
@@ -150,6 +159,8 @@ def main() -> None:
     report.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     report.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     report.add_argument("--controls", type=Path, default=Path("controls"), help="Control Map directory (default: controls)")
+    report.add_argument("--slos", type=Path, default=Path("slo/slos.yaml"), help="SLO file (default: slo/slos.yaml)")
+    report.add_argument("--sli", type=Path, default=Path("slo/sli"), help="SLI points directory; a missing one means no points (default: slo/sli)")
     report.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     report.add_argument("--templates", type=Path, default=Path("templates/report"), help="report template directory (default: templates/report)")
     report.add_argument("--out", type=Path, default=Path("site"), help="output directory (default: site)")
@@ -163,6 +174,16 @@ def main() -> None:
     check.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     check.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     check.add_argument("--post-to", type=_pull_request, metavar="OWNER/REPO#N", help="also create or update the one comment on this pull request; needs GITHUB_TOKEN (API root: GITHUB_API_URL)")
+    slo = commands.add_parser("slo", help="pipeline SLO commands")
+    slo_commands = slo.add_subparsers(dest="slo_command", required=True)
+    harvest = slo_commands.add_parser("harvest", help="write slo/sli/DAY.jsonl from the day's completed resilience-check runs")
+    harvest.add_argument("--day", required=True, type=_day, help="the UTC day, YYYY-MM-DD")
+    harvest.add_argument("--repo", help="OWNER/REPO (default: GITHUB_REPOSITORY)")
+    harvest.add_argument("--slos", type=Path, default=Path("slo/slos.yaml"), help="SLO file (default: slo/slos.yaml)")
+    harvest.add_argument("--out", type=Path, default=Path("slo/sli"), help="output directory (default: slo/sli)")
+    harvest.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
+    harvest.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
+    harvest.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     experiment = commands.add_parser("experiment", help="run one Experiment against the deployed estate and refresh its Runbooks")
     experiment.add_argument("component", help="the Component to disrupt")
     experiment.add_argument("--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT")
@@ -194,6 +215,10 @@ def main() -> None:
             graphdb_wiring.critical_dependencies(args.business_service, args.queries, args.uri)
         else:
             graphdb_wiring.concentration_risks(args.queries, args.uri)
+    if args.command == "slo":
+        from recoverable.cli.slo import harvest as run_harvest
+
+        run_harvest(args.day, args.repo, args.slos, args.out, args.graph, args.catalog, args.ledger)
     if args.command == "experiment":
         from recoverable.cli.experiment import experiment as run_experiment_command
 
@@ -203,7 +228,8 @@ def main() -> None:
                      ledger=args.ledger, base_graph=args.base_graph)
     if args.command == "report":
         run_report(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
-                   templates=args.templates, ledger=args.ledger, controls=args.controls)
+                   templates=args.templates, ledger=args.ledger, controls=args.controls,
+                   slos=args.slos, sli=args.sli)
     if args.command == "check":
         if (args.base_graph is None) != (args.head_graph is None) or (args.base_plan is None) != (args.head_plan is None):
             parser.error("give both --base-graph and --head-graph, or both --base-plan and --head-plan")

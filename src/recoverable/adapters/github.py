@@ -1,5 +1,6 @@
 """Post the Resilience Check comment to a pull request through the GitHub REST API (stdlib HTTP only)."""
 
+import datetime
 import json
 import re
 from http.client import HTTPException
@@ -9,6 +10,8 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen as _urlopen
 
 from recoverable.core.check import MARKER
+from recoverable.core.model.slo import WorkflowRun
+from pydantic import ValidationError
 
 _NEXT = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
 _TIMEOUT_S = 30
@@ -69,3 +72,28 @@ def upsert_comment(
         _call(urlopen, "POST", f"{issue}/{number}/comments", token, {"body": body})
     else:
         _call(urlopen, "PATCH", f"{issue}/comments/{found['id']}", token, {"body": body})
+
+
+def list_completed_runs(
+    repo: str, workflow: str, day: datetime.date, token: str, api_url: str = "https://api.github.com",
+    urlopen: Callable[..., Any] = _urlopen,
+) -> tuple[WorkflowRun, ...]:
+    """Every completed run of the workflow created on the UTC day, over every page."""
+    root = api_url.rstrip("/")
+    url = f"{root}/repos/{repo}/actions/workflows/{workflow}/runs?status=completed&created={day.isoformat()}&per_page=100"
+    runs: list[WorkflowRun] = []
+    while url:
+        page, link = _call(urlopen, "GET", url, token)
+        items = page.get("workflow_runs") if isinstance(page, dict) else None
+        if not isinstance(items, list):
+            raise GithubError(f"GET {url}: expected a list of workflow runs")
+        for item in items:
+            try:
+                runs.append(WorkflowRun.model_validate({k: item.get(k) for k in WorkflowRun.model_fields}))
+            except (ValidationError, AttributeError) as exc:
+                raise GithubError(f"GET {url}: unreadable workflow run: {exc}") from None
+        match = _NEXT.search(link)
+        url = match[1] if match else ""
+        if url and not url.startswith(root + "/"):
+            raise GithubError(f"GET {url}: next page is outside {root}")
+    return tuple(runs)

@@ -168,3 +168,17 @@ section {
 .control-records { overflow-wrap: anywhere; }
 .control-lapsed .mark, .control-lapsed .status { color: var(--stale); }
 .control-no-evidence .mark, .control-no-evidence .status { color: var(--muted); }
+
+.slo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px; }
+.slo { background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 8px; }
+.slo h3 { margin: 0; font-size: 1rem; }
+.slo-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.slo-seeded { color: var(--amber); border: 1px solid var(--amber); border-radius: 4px; padding: 0 6px; font-size: 0.875rem; }
+.slo-figures { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.slo-figures dt { color: var(--muted); }
+.slo-figures dd { margin: 0; font-weight: 600; }
+.slo-bar { height: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.slo-fill { height: 100%; background: var(--muted); }
+.slo-flag { display: flex; gap: 8px; }
+.slo-exhausted .slo-flag { color: var(--failing); }
+.slo-low .slo-flag { color: var(--stale); }

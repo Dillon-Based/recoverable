@@ -201,3 +201,28 @@ def test_page_references_no_other_origin(tmp_path):
     html, _ = _page(tmp_path)
     assert not re.search(r"https?:|//[\w.-]+\.\w|@import|<script|<link|<img|<iframe|url\(", html, re.IGNORECASE)
     assert "http" not in html.lower()
+
+
+def test_report_writes_slos_from_the_committed_files(tmp_path):
+    result = _run("--out", str(tmp_path))
+    assert result.returncode == 0, result.stderr
+    data = json.loads((tmp_path / "data/site-data.json").read_text(encoding="utf-8"))
+    assert [s["id"] for s in data["slos"]] == ["check-latency", "check-success", "evidence-freshness"]
+
+
+def test_bad_sli_file_exits_1_naming_file_and_line_and_writes_nothing(tmp_path):
+    sli = tmp_path / "sli"
+    sli.mkdir()
+    (sli / "2026-12-01.jsonl").write_text("{not json}\n", encoding="utf-8")
+    result = _run("--sli", str(sli), "--out", str(tmp_path / "out"))
+    assert result.returncode == 1
+    assert "2026-12-01.jsonl" in result.stderr and "line 1" in result.stderr
+    assert not (tmp_path / "out").exists()
+
+
+def test_bad_slos_file_exits_1_naming_file_and_field(tmp_path):
+    bad = ROOT / "tests/fixtures/slo/bad-target.yaml"
+    result = _run("--slos", str(bad), "--out", str(tmp_path / "out"))
+    assert result.returncode == 1
+    assert "bad-target.yaml" in result.stderr and "slos.0.target" in result.stderr
+    assert not (tmp_path / "out").exists()
