@@ -1,0 +1,16 @@
+# Pipeline SLOs. Target, window and threshold are data; core.slo holds only the arithmetic.
+schema_version: 1
+slos:
+  - id: check-latency
+    sli: check-latency
+    target: 0.95
+    window_days: 28
+    threshold_seconds: 120
+  - id: check-success
+    sli: check-success
+    target: 0.99
+    window_days: 28
+  - id: evidence-freshness
+    sli: evidence-freshness
+    target: 0.95
+    window_days: 28

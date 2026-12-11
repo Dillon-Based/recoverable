@@ -1,0 +1,7 @@
+schema_version: 1
+slos:
+  - id: check-latency
+    sli: check-latency
+    target: 0.95
+    window_days: 28
+    budget: 3
