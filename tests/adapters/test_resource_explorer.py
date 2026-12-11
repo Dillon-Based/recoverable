@@ -111,13 +111,14 @@ def _gone(code: str) -> ClientError:
         ("iam:role", "arn:aws:iam::1:role/path/app", "iam", ("get_role", {"RoleName": "app"})),
         ("iam:policy", "arn:aws:iam::1:policy/p", "iam", ("get_policy", {"PolicyArn": "arn:aws:iam::1:policy/p"})),
         ("ec2:elastic-ip", "arn:aws:ec2:us-east-1:1:elastic-ip/eipalloc-1", "ec2", ("describe_addresses", {"AllocationIds": ["eipalloc-1"]})),
+        ("ec2:internet-gateway", "arn:aws:ec2:us-east-1:1:internet-gateway/igw-1", "ec2", ("describe_internet_gateways", {"InternetGatewayIds": ["igw-1"]})),
     ],
 )
 def test_a_deleted_iam_or_elastic_ip_resource_is_reported_gone(kind: str, arn: str, service: str, call: tuple) -> None:
     from recoverable.adapters.resource_explorer import resource_exists
 
     item = LiveResource(arn=arn, type=kind)
-    present, missing = _Aws(), _Aws(_gone("NoSuchEntity" if service == "iam" else "InvalidAllocationID.NotFound"))
+    present, missing = _Aws(), _Aws(_gone("NoSuchEntity" if service == "iam" else ("InvalidInternetGatewayID.NotFound" if kind == "ec2:internet-gateway" else "InvalidAllocationID.NotFound")))
 
     assert resource_exists(item, {service: present}) is True
     assert present.calls == [call]

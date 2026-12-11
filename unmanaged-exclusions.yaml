@@ -13,6 +13,8 @@ exclusions:
     resource: 'role/(heffernan-dev-deploy|ticketscope-deploy|ticketscope-readonly)'
   - reason: AWS creates a rule for each managed security group
     type: ec2:security-group-rule
+  - reason: account-wide VPC Block Public Access setting that AWS makes in every account
+    type: ec2:vpc-block-public-access-options
   - reason: AWS allocates an Elastic IP to each managed internet-facing load balancer; the index shows them untagged
     type: ec2:elastic-ip
   - reason: AWS creates a network interface for each managed task and endpoint
