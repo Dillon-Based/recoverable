@@ -29,6 +29,12 @@ export type Components = ComponentView[];
 export type BusinessServices1 = string[];
 export type Component2 = string;
 export type ConcentrationRisks = ComponentRisk[];
+export type Framework = string;
+export type Id2 = string;
+export type LatestRecordedAt = string | null;
+export type RecordIds = string[];
+export type Status1 = "Evidenced" | "Lapsed" | "No Evidence";
+export type Controls = ControlView[];
 export type From = string;
 export type HiddenCoupling = boolean;
 export type Kind = "declared" | "observed" | "both";
@@ -44,6 +50,7 @@ export interface SiteData {
   business_services: BusinessServices;
   components: Components;
   concentration_risks: ConcentrationRisks;
+  controls: Controls;
   coverage: Coverage;
   edges: Edges;
   graph: GraphStamp;
@@ -112,6 +119,18 @@ export interface ComponentView {
 export interface ComponentRisk {
   business_services: BusinessServices1;
   component: Component2;
+}
+/**
+ * A Control of the Control Map, its Control Status and the records that evidence it.
+ *
+ * `id` is the Framework-qualified Control id; `latest_recorded_at` is None when no record evidences it.
+ */
+export interface ControlView {
+  framework: Framework;
+  id: Id2;
+  latest_recorded_at: LatestRecordedAt;
+  record_ids: RecordIds;
+  status: Status1;
 }
 /**
  * A Dependency between two Components, caller to callee; `hidden_coupling` marks one only the traces show.

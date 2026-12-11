@@ -9,11 +9,13 @@ from typing import TYPE_CHECKING
 from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.site_data import (
     BusinessServiceView,
     ComponentRisk,
     ComponentView,
+    ControlView,
     Coverage,
     DependencyView,
     DisruptionView,
@@ -23,6 +25,7 @@ from recoverable.core.model.site_data import (
     ImpactToleranceView,
     SiteData,
 )
+from recoverable.core.evidence import control_statuses
 from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.status import Coverage as StatusCoverage
 from recoverable.core.status import DependencyState, dependency_statuses
@@ -65,8 +68,11 @@ def _risk(graph: Graph, component: str) -> ComponentRisk:
     return ComponentRisk(component=component, business_services=tuple(services))
 
 
-def build(graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetime) -> SiteData:
-    """The export for every Business Service in the validated `catalog`; `as_of` is injected."""
+def build(
+    graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetime, *, control_map: ControlMap
+) -> SiteData:
+    """The export for every Business Service in the validated `catalog` and Control in `control_map`; `as_of` is injected."""
+    records = tuple(records)
     report = dependency_statuses(graph, records, as_of=as_of)
     with_dependencies = {d.business_service for d in graph.dependencies}
     services = []
@@ -98,6 +104,7 @@ def build(graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetim
                 ),
             )
         )
+    framework_of = {c: f.framework_id for f in control_map.frameworks for c in f.allowlist}
     third_party = {c.id for c in graph.components if c.third_party}
     return SiteData(
         schema_version=1,
@@ -120,6 +127,16 @@ def build(graph: Graph, catalog: dict, records: Iterable[Record], as_of: datetim
         ),
         edges=tuple(
             EdgeView.model_validate(e.model_dump(by_alias=True)) for e in graph.edges
+        ),
+        controls=tuple(
+            ControlView(
+                framework=framework_of[row.control],
+                id=row.control,
+                status=row.status.value,
+                record_ids=row.record_ids,
+                latest_recorded_at=row.latest_recorded_at,
+            )
+            for row in control_statuses(records, control_map=control_map, as_of=as_of)
         ),
     )
 

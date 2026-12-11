@@ -107,6 +107,57 @@
       "title": "ComponentView",
       "type": "object"
     },
+    "ControlView": {
+      "additionalProperties": false,
+      "description": "A Control of the Control Map, its Control Status and the records that evidence it.\n\n`id` is the Framework-qualified Control id; `latest_recorded_at` is None when no record evidences it.",
+      "properties": {
+        "framework": {
+          "title": "Framework",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "latest_recorded_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Latest Recorded At"
+        },
+        "record_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Record Ids",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "Evidenced",
+            "Lapsed",
+            "No Evidence"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "framework",
+        "id",
+        "status",
+        "record_ids",
+        "latest_recorded_at"
+      ],
+      "title": "ControlView",
+      "type": "object"
+    },
     "Coverage": {
       "additionalProperties": false,
       "description": "Passing Critical Dependencies out of all of them; `text` is the display form, such as `8/9`.",
@@ -347,6 +398,13 @@
       "title": "Concentration Risks",
       "type": "array"
     },
+    "controls": {
+      "items": {
+        "$ref": "#/$defs/ControlView"
+      },
+      "title": "Controls",
+      "type": "array"
+    },
     "coverage": {
       "$ref": "#/$defs/Coverage"
     },
@@ -383,7 +441,8 @@
     "concentration_risks",
     "third_party_components",
     "components",
-    "edges"
+    "edges",
+    "controls"
   ],
   "title": "SiteData",
   "type": "object"

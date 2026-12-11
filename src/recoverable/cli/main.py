@@ -149,6 +149,7 @@ def main() -> None:
     report.add_argument("--graph", type=Path, default=Path("state/graph.json"), help="graph path (default: state/graph.json)")
     report.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     report.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
+    report.add_argument("--controls", type=Path, default=Path("controls"), help="Control Map directory (default: controls)")
     report.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     report.add_argument("--templates", type=Path, default=Path("templates/report"), help="report template directory (default: templates/report)")
     report.add_argument("--out", type=Path, default=Path("site"), help="output directory (default: site)")
@@ -202,7 +203,7 @@ def main() -> None:
                      ledger=args.ledger, base_graph=args.base_graph)
     if args.command == "report":
         run_report(args.graph, args.catalog, args.as_of or datetime.now(UTC).replace(microsecond=0), args.out,
-                   templates=args.templates, ledger=args.ledger)
+                   templates=args.templates, ledger=args.ledger, controls=args.controls)
     if args.command == "check":
         if (args.base_graph is None) != (args.head_graph is None) or (args.base_plan is None) != (args.head_plan is None):
             parser.error("give both --base-graph and --head-graph, or both --base-plan and --head-plan")

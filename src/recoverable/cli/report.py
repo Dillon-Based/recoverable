@@ -6,6 +6,7 @@ from pathlib import Path
 
 from jinja2 import TemplateError
 
+from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.cli.runbooks import _load_graph
@@ -20,6 +21,7 @@ def report(
     out: Path,
     templates: Path = Path("templates/report"),
     ledger: Path = Path("evidence/ledger"),
+    controls: Path = Path("controls"),
 ) -> None:
     """Write `out/data/site-data.json` and `out/index.html`; nothing unless every input is usable.
 
@@ -31,13 +33,17 @@ def report(
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
         _fail(ledger, exc)
+    try:
+        control_map = load_control_map(controls)
+    except (OSError, UnicodeError, ValueError) as exc:
+        _fail(controls, exc)
     template = templates / TEMPLATE
     try:
         sources = {TEMPLATE: template.read_text(encoding="utf-8")}
     except (OSError, UnicodeError) as exc:
         _fail(template, exc)
     try:
-        exported = to_bytes(build(parsed, data, records, as_of))
+        exported = to_bytes(build(parsed, data, records, as_of, control_map=control_map))
         # The page is a function of the written file, so render from it re-parsed.
         html = render(json.loads(exported), sources)
     except MissingDependencies as exc:

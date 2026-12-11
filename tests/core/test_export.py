@@ -10,7 +10,9 @@ import jsonschema
 import pytest
 
 from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
+from recoverable.core.evidence import control_statuses
 from recoverable.core.export import MissingDependencies, build, site_data_schema, to_bytes
 from recoverable.core.model.graph import Graph
 
@@ -21,10 +23,11 @@ AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
 GRAPH = Graph.model_validate_json((ROOT / "tests/fixtures/discovery/graph.json").read_bytes())
 CATALOG = load_catalog(ROOT / "tests/fixtures/services-180.yaml")
 LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
+CONTROL_MAP = load_control_map(ROOT / "controls")
 
 
 def test_one_failed_ledger_gives_8_of_9():
-    data = build(GRAPH, CATALOG, load_records(LEDGER), AS_OF)
+    data = build(GRAPH, CATALOG, load_records(LEDGER), AS_OF, control_map=CONTROL_MAP)
     assert data.coverage.text == "8/9"
     assert {s.id: s.coverage.text for s in data.business_services} == {"make-a-payment": "5/6", "view-balance": "3/3"}
     failing = [(s.id, d.component) for s in data.business_services for d in s.dependencies if d.status == "Failing"]
@@ -33,7 +36,7 @@ def test_one_failed_ledger_gives_8_of_9():
 
 
 def test_empty_ledger_is_all_untested():
-    data = build(GRAPH, CATALOG, [], AS_OF)
+    data = build(GRAPH, CATALOG, [], AS_OF, control_map=CONTROL_MAP)
     assert data.coverage.text == "0/9"
     assert all(d.status == "Untested" and d.evidence is None for s in data.business_services for d in s.dependencies)
 
@@ -41,12 +44,12 @@ def test_empty_ledger_is_all_untested():
 def test_catalog_service_without_dependencies_is_refused():
     catalog = {"services": {**CATALOG["services"], "ghost-service": {"name": "Ghost"}}}
     with pytest.raises(MissingDependencies, match="ghost-service"):
-        build(GRAPH, catalog, [], AS_OF)
+        build(GRAPH, catalog, [], AS_OF, control_map=CONTROL_MAP)
 
 
 def test_export_is_deterministic_and_matches_schema():
-    first = to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF))
-    assert first == to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF))
+    first = to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF, control_map=CONTROL_MAP))
+    assert first == to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF, control_map=CONTROL_MAP))
     jsonschema.validate(json.loads(first), site_data_schema())
     assert first.endswith(b"\n") and json.loads(first)["coverage"] == {"passing": 8, "text": "8/9", "total": 9}
 
@@ -59,7 +62,7 @@ def test_schema_file_is_committed_and_current():
 
 
 def _export_json():
-    return json.loads(to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF)))
+    return json.loads(to_bytes(build(GRAPH, CATALOG, load_records(LEDGER), AS_OF, control_map=CONTROL_MAP)))
 
 
 def test_components_and_edges_equal_the_graph():
@@ -102,3 +105,38 @@ def test_blast_radius_matches_an_independent_walk_of_the_edges():
 def test_hidden_coupling_is_marked():
     hidden = [(e["from"], e["to"]) for e in _export_json()["edges"] if e["hidden_coupling"]]
     assert hidden == [("payments-svc", "postgres")]
+
+
+def _controls(ledger: str) -> dict[str, dict]:
+    records = load_records(ROOT / "tests/fixtures/ledgers" / ledger)
+    doc = json.loads(to_bytes(build(GRAPH, CATALOG, records, AS_OF, control_map=CONTROL_MAP)))
+    jsonschema.validate(doc, site_data_schema())
+    return {c["id"]: c for c in doc["controls"]}
+
+
+def test_recent_and_old_records_export_evidenced_and_lapsed():
+    """P2-015: records 30 days old evidence their Controls; 120 days old have lapsed."""
+    recent, old = _controls("records-30-days-old"), _controls("records-120-days-old")
+    assert {c["status"] for c in recent.values()} == {"Evidenced", "No Evidence"}
+    evidenced = {i for i, c in recent.items() if c["status"] == "Evidenced"}
+    assert evidenced and {i for i, c in old.items() if c["status"] == "Lapsed"} == evidenced
+    sample = recent[min(evidenced)]
+    assert sample["record_ids"] and sample["latest_recorded_at"] == "2026-11-07T12:00:00Z"
+    assert old[min(evidenced)]["latest_recorded_at"] == "2026-08-09T12:00:00Z"
+
+
+def test_a_control_without_records_exports_no_evidence():
+    controls = _controls("framework-without-records")
+    none = [c for c in controls.values() if c["status"] == "No Evidence"]
+    assert none and all(c["record_ids"] == [] and c["latest_recorded_at"] is None for c in none)
+    assert all(c["id"].startswith(f"{c['framework']}:") for c in controls.values())
+
+
+@pytest.mark.parametrize("ledger", ["records-30-days-old", "records-120-days-old", "framework-without-records"])
+def test_controls_equal_core_evidence_control_statuses(ledger):
+    """P1-007: the export adds nothing and drops nothing from core.evidence."""
+    records = load_records(ROOT / "tests/fixtures/ledgers" / ledger)
+    expected = control_statuses(records, control_map=CONTROL_MAP, as_of=AS_OF)
+    assert [
+        (c["id"], c["status"], tuple(c["record_ids"])) for c in _controls(ledger).values()
+    ] == [(r.control, r.status.value, r.record_ids) for r in expected]

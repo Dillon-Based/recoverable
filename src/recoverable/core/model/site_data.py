@@ -95,6 +95,19 @@ class EdgeView(_Frozen):
     hidden_coupling: bool
 
 
+class ControlView(_Frozen):
+    """A Control of the Control Map, its Control Status and the records that evidence it.
+
+    `id` is the Framework-qualified Control id; `latest_recorded_at` is None when no record evidences it.
+    """
+
+    framework: str
+    id: str
+    status: Literal["Evidenced", "Lapsed", "No Evidence"]
+    record_ids: tuple[str, ...]
+    latest_recorded_at: UtcDatetime | None
+
+
 class SiteData(_Frozen):
     schema_version: VersionOne
     as_of: UtcDatetime
@@ -105,3 +118,4 @@ class SiteData(_Frozen):
     third_party_components: tuple[ComponentRisk, ...]  # shown apart from the rest
     components: tuple[ComponentView, ...]
     edges: tuple[EdgeView, ...]
+    controls: tuple[ControlView, ...]
