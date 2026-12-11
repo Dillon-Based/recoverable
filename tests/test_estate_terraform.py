@@ -267,6 +267,17 @@ def test_api_ledger_wiring(repo_root: Path) -> None:
     assert "aws_security_group.payments_svc.id" in ledger_sg
 
 
+def test_targeted_ledger_svc_apply_builds_its_internet_route(repo_root: Path) -> None:
+    """`make demo-up` applies the ledger service with -target before the full apply, so its
+    closure must hold the internet gateway: tasks in public subnets pull secrets over it."""
+    estate = repo_root / "infra/estate"
+    blocks: dict[str, str] = {}
+    for path in estate.glob("*.tf"):
+        blocks |= _blocks(path.read_text())
+    closure = _closure(blocks, ["aws_ecs_service.ledger_svc"])
+    assert {"aws_route_table.public", "aws_internet_gateway.demo"} <= closure
+
+
 def _components_only_through_a_local(text: str) -> list[str]:
     """`block -> component` for each Component that an ECS task definition or service
     reaches through a local and never names itself. Plan JSON does not resolve locals,

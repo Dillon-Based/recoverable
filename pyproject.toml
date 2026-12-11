@@ -6,7 +6,8 @@ requires-python = ">=3.12,<3.13"
 # Runtime dependencies (networkx, ...) are added by the epics that first need
 # them; see architecture-recoverable.md § Stack.
 dependencies = [
-    "boto3>=1.40,<2",
+    # [crt] for the `aws login` credential provider: make demo outlasts its 15-minute keys (AGENTS.md).
+    "boto3[crt]>=1.44,<2",
     "jinja2>=3.1,<4",
     "neo4j>=5.26,<6",
     "pydantic>=2.14,<3",

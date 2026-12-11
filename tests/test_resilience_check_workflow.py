@@ -66,7 +66,10 @@ def test_checks_out_base_and_head_without_credentials(job):
 
 def test_plans_both_sides_in_parallel_with_no_backend_no_refresh_under_runner_temp(job):
     plan = next(s for s in _steps(job) if "-refresh=false" in s)
-    assert "-backend=false" in plan and "-lock=false" in plan and "-input=false" in plan
+    # `init -backend=false` makes `plan` fail on the s3 backend, so a local-backend override stands in for it.
+    assert "-backend=false" not in plan
+    assert 'backend "local"' in plan and "backend_override.tf" in plan
+    assert "-lock=false" in plan and "-input=false" in plan
     assert re.search(r"^\s*plan base &", plan, re.MULTILINE) and re.search(r"^\s*plan head &", plan, re.MULTILINE)
     assert plan.count("wait ") == 2
     assert "-out=\"$RUNNER_TEMP/" in plan and "-out=base" not in plan and "-out=head" not in plan
@@ -88,5 +91,11 @@ def test_check_gets_head_commit_time_and_the_base_ledger_and_observed(job):
 
 
 def test_the_check_writes_nothing_into_the_checkout(text):
-    assert "UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/venv" in text
+    assert 'echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"' in text
     assert 'PYTHONDONTWRITEBYTECODE: "1"' in text
+
+
+def test_job_level_env_does_not_use_the_runner_context(job):
+    # GitHub rejects the whole file: "Unrecognized named-value: 'runner'" (job-level env has no runner context).
+    env = _child(job, "env", 4)
+    assert "runner." not in env

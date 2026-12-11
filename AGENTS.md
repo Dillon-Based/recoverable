@@ -8,15 +8,15 @@ The operator runs `make demo-up`, `make test-live` and `make demo-down`, because
 
 - **One estate per session:** most of the time is creating and deleting Multi-AZ RDS (about 15 min up, 10 min down). Redeploying is incremental. Keep one estate up for a working session: `make demo-up` once at the start, `make demo-up` again after each story (it applies only what changed and pushes new images), that story's live checks, then a single `make demo-down` at the end of the session. That teardown also checks each story's teardown criterion. Group stories whose acceptance needs the deployed estate into the same session, and verify the rest without AWS. Tear down before stopping for the day, since the estate bills by the hour.
 - **Checkout:** every checkout and worktree shares one Terraform state (`recoverable/estate.tfstate` in the bootstrap bucket). `make demo-up` deploys whatever code is in the current directory and replaces the estate from any other checkout. A live run that selects 0 tests ran in a checkout without the branch's live tests.
-- **Credentials for Terraform:** the pinned AWS provider (5.100) cannot read `aws login` credentials. It falls through to EC2 instance metadata (IMDS) and fails with `No valid credential sources found`. Export the login session into the shell first:
+- **Credentials for Terraform:** the pinned AWS provider (5.100) cannot read `aws login` credentials. It falls through to EC2 instance metadata (IMDS) and fails with `No valid credential sources found`. `aws login` credentials also last only 15 minutes; the CLI and boto3 refresh them from the login cache, but an exported copy cannot refresh. So `make demo`, `demo-up`, `demo-down` and `discover` export fresh keys for each Terraform call themselves: run them after a plain `aws login`, with nothing exported, or a long run (`make demo` takes over 30 minutes) fails partway with expired keys. Export only for a raw `terraform` command, and only for that command:
 
   ```sh
   aws login
-  eval "$(aws configure export-credentials --format env)"
   aws sts get-caller-identity   # must print the role ARN before any make target
+  (eval "$(aws configure export-credentials --format env)"; terraform -chdir=infra/estate output -raw api_url)
   ```
 
-- **Expired exports:** exported keys outlive their session and override `aws login`, so every call fails with `Credentials were refreshed, but the refreshed credentials are still expired`. Recover with:
+- **Expired exports:** exported keys outlive their 15-minute session and override `aws login`, so every call fails with `Credentials were refreshed, but the refreshed credentials are still expired`. Recover with:
 
   ```sh
   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION

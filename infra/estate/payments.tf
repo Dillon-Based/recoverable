@@ -333,7 +333,11 @@ resource "aws_ecs_service" "ledger_svc" {
   }
   # Sidecar IAM is listed so destroy stops the tasks before revoking the
   # permissions their sidecars need to deregister from SSM.
+  # The route table association is listed because `make demo-up` applies this
+  # service with -target before the full apply: tasks in public subnets reach
+  # SSM and ECR only through the internet gateway, and nothing else references it.
   depends_on = [
+    aws_route_table_association.public,
     aws_iam_role_policy_attachment.ledger_svc_execution,
     aws_iam_role_policy.ledger_svc_secrets,
     aws_iam_role_policy_attachment.ledger_svc_fis_sidecar,

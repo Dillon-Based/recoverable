@@ -78,6 +78,7 @@ def test_card_image_is_published_and_ledger_rolls_out_first(repo_root: Path) -> 
 
 DEMO_LOG = """\
 echo "$(basename "$0") $*" >>"$STUB_ROOT/calls"
+echo "$(basename "$0") ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"
 if [[ -n "${STUB_FAIL:-}" && "$(basename "$0") $*" == *"$STUB_FAIL"* ]]; then exit 3; fi
 """
 # Stubs write what the real commands would: a Discovery Record, Experiment Records, Runbooks, the report.
@@ -95,10 +96,11 @@ case "$*" in
 esac
 """
 DEMO_STUBS = {
-    "aws": "exit 0\n",
+    "aws": '[[ "$*" != "configure export-credentials --format env" ]] || echo "export AWS_ACCESS_KEY_ID=fresh"\n',
     "docker": "exit 0\n",
     "git": DEMO_LOG,
-    "terraform": 'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
+    "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"\n'
+                 'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
     "uv": DEMO_UV,
 }
 # The real scripts run as they would for an operator, except that they find their stubs on PATH.
@@ -155,6 +157,18 @@ def test_a_full_run_calls_each_step_once_in_order_and_exits_zero(repo_root: Path
     assert seen == steps
     assert "forced-abort" not in " ".join(calls) and "--variant" not in " ".join(calls)
     assert "make demo-down" in result.stdout and "git add" in result.stdout
+
+
+@pytest.mark.p1
+def test_only_terraform_gets_exported_credentials(repo_root: Path, tmp_path: Path) -> None:
+    """`aws login` credentials last 15 minutes: an export shared by the whole run expires during the
+    Experiments, so each Terraform call exports its own and the Python steps refresh from the login cache."""
+    result, _ = _demo(repo_root, tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    keys = (tmp_path / "keys").read_text().splitlines()
+    assert {line for line in keys if line.startswith("terraform ")} == {"terraform fresh"}
+    assert {line for line in keys if line.startswith("uv ")} == {"uv none"}
 
 
 @pytest.mark.p1

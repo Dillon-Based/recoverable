@@ -1,8 +1,24 @@
 # Recoverable
 
-A minimal, disposable payments estate and a continuous health probe.
+Recoverable is a minimal, disposable payments estate with a tool that discovers what each Business Service depends on and writes a Runbook for it. It then injects real faults (Experiments) into the running estate and records how long each service stayed disrupted as evidence in an append-only ledger. A pull request that changes the infrastructure gets a Resilience Check comment showing the Runbook Diffs, Untested Dependencies and new Concentration Risks it would cause.
 
-[Report](https://dillon-based.github.io/recoverable/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-report)).
+```mermaid
+flowchart LR
+    D[Discover<br/>Components and Dependencies] --> R[Runbook<br/>per Business Service]
+    R --> E[Experiment<br/>inject a fault]
+    E --> L[Evidence<br/>ledger record]
+    L --> C[PR check<br/>Resilience Check comment]
+    C -.->|the next change| D
+    L -.->|status and Coverage| R
+```
+
+**How this was built.** The project was built with AI-assisted tools: Claude Code wrote the code and tests, working story by story under the BMad method under a person's direction, with the live AWS steps run by the operator.
+
+- [Report](https://dillon-based.github.io/recoverable/): the latest build from `main`, published by `pages.yml` ([setup](docs/ci.md#pagesyml-the-published-report)).
+- [Sample Runbook](runbooks/make-a-payment.md): the generated Runbook for the Make a payment Business Service.
+- Control Map: the Controls each record type evidences, in [NIST CSF 2.0](controls/nist-csf-2.0.yaml), [DORA](controls/dora.yaml) and [PRA/FCA](controls/pra-fca.yaml).
+
+The sections below are for the operator who runs the estate.
 
 ## Prerequisites
 
@@ -74,7 +90,7 @@ make demo-down
 make demo
 ```
 
-Operator only, with exported AWS credentials and `RECOVERABLE_STATE_BUCKET` (see `AGENTS.md`). `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `recoverable report`. It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html`, and prints what to commit.
+Operator only, after `aws login` with nothing exported, and with `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`). The run outlasts the 15-minute `aws login` credentials, so it exports fresh keys for each Terraform call and leaves the rest to refresh from the login cache. `make demo` runs, in order: the `up` steps above, 60 s of catalog Probe traffic, `make discover`, `recoverable runbooks`, `make experiment` for each target Component in `experiments.yaml` (the normal entry; never the `component:` variants such as `redis-forced-abort`), and `recoverable report`. It then checks that the run left exactly one new Discovery Record, exactly one new Experiment Record per target Component, regenerated Runbooks and a built `site/index.html`, and prints what to commit.
 
 It stops at the first failing step and says which (`demo: step failed: experiment api`). It leaves the estate up, so run `make demo-down` when finished. It commits and pushes nothing and writes no git state: its only git use is the `git fetch origin main` and the read-only checks of the ledger guard in `make discover` and `make experiment`. After it, run `uv run recoverable ledger-guard --base origin/main`, then commit `evidence/ledger`, `runbooks` and `state` yourself.
 
@@ -349,7 +365,7 @@ Instead of the graphs, `--base-plan PATH --head-plan PATH --observed PATH` take 
 
 The import contract that lets only `cli.discover` read Terraform plans and traces now also lets `cli.check` read the plans (never traces), because the check builds its graphs from the pull request's plans. `recoverable.core.check` stays pure. `tests/support/plans.py` `with_config_svc` makes the hand-made head plan used in tests; only the real pull request proves it against Terraform's own output.
 
-`--post-to OWNER/REPO#N` also creates or updates the one pull request comment that starts with the marker (a later run patches it; a second comment is never made). It prints the comment first, then posts it with `GITHUB_TOKEN` against `GITHUB_API_URL` (default `https://api.github.com`), using only the standard library. A missing token, or a post the API refuses or cannot be reached for, names the repository and pull request on stderr and exits 1; findings alone never change the exit code. `.github/workflows/resilience-check.yml` runs this on every non-fork pull request as the read-only `recoverable-check` role: it plans the base and the head side by side with `-backend=false`, an empty state and `-refresh=false`, passes the head commit time as `--as-of` and the base commit's `evidence/ledger` and `state/observed.json`, and needs the repository variable `AWS_CHECK_ROLE_ARN` ([checklist](docs/ci-secrets-checklist.md#aws-identity)). Only a real pull request proves the workflow end to end.
+`--post-to OWNER/REPO#N` also creates or updates the one pull request comment that starts with the marker (a later run patches it; a second comment is never made). It prints the comment first, then posts it with `GITHUB_TOKEN` against `GITHUB_API_URL` (default `https://api.github.com`), using only the standard library. A missing token, or a post the API refuses or cannot be reached for, names the repository and pull request on stderr and exits 1; findings alone never change the exit code. `.github/workflows/resilience-check.yml` runs this on every non-fork pull request as the read-only `recoverable-check` role: it plans the base and the head side by side on a local backend (an override file replaces the `s3` backend, because `plan` fails after `init -backend=false`), an empty state and `-refresh=false`, passes the head commit time as `--as-of` and the base commit's `evidence/ledger` and `state/observed.json`, and needs the repository variable `AWS_CHECK_ROLE_ARN` ([checklist](docs/ci-secrets-checklist.md#aws-identity)). Only a real pull request proves the workflow end to end.
 
 ### Run an Experiment
 
