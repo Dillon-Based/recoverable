@@ -1,7 +1,7 @@
 # Runbook: Make a payment
 
 - Business Service: `make-a-payment`
-- As of: 2026-12-10T23:58:26Z
+- As of: 2026-12-11T14:47:25Z
 - Graph: state, as of 2026-12-10T23:45:02Z
 
 ## Impact Tolerance
@@ -23,7 +23,7 @@
     3. The `api` holds no state and only forwards to `payments-svc` and `ledger-svc`; when it answers 502 naming a peer, recover that peer instead.
 - `card-network`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-10, Disruption Duration 0.0 s, record `01M9H5M5RKZ8PD3R7GFGK9MD1C`
+  - Latest Result: 2026-12-11, Disruption Duration 0.0 s, record `01M9JS2DMK8A0ZXXRYAR274C74`
   - Recovery steps:
     1. `card-network` is a third-party dependency, reached through the `card-network` stub service and its availability switch; there is nothing to fail over to.
     2. While it is unavailable, `payments-svc` accepts payments as `pending_authorization` (HTTP 202) instead of settling them.
