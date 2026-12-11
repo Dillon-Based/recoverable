@@ -60,7 +60,7 @@ markers = [
   "p2: medium; >=90% pass for Tiers 2-3",
   "p3: low; best effort",
   "live: needs the deployed estate and operator AWS credentials; never runs in CI",
-  "graphdb: needs the local Neo4j (`make graphdb-up`); outside the default selection, fails when the database is absent",
+  "graphdb: needs Neo4j (`make graphdb-up` locally, a service container in CI); outside the default selection, fails when the database is absent",
 ]
 
 [tool.coverage.run]
@@ -132,6 +132,21 @@ name = "only cli.graphdb uses the Neo4j adapter (AD-1, AD-3)"
 type = "protected"
 protected_modules = ["recoverable.adapters.neo4j_graph"]
 allowed_importers = ["recoverable.cli.graphdb"]
+
+# The graph-database queries are oracles that check core.graph; no published output reads them.
+[[tool.importlinter.contracts]]
+name = "no report, Runbook, check or export module reads the graph database (AD-3, R-012)"
+type = "forbidden"
+source_modules = [
+  "recoverable.core.report",
+  "recoverable.core.runbook",
+  "recoverable.core.check",
+  "recoverable.core.export",
+  "recoverable.cli.report",
+  "recoverable.cli.runbooks",
+  "recoverable.cli.check",
+]
+forbidden_modules = ["recoverable.adapters.neo4j_graph", "recoverable.cli.graphdb", "neo4j"]
 
 [[tool.importlinter.contracts]]
 name = "only adapters.neo4j_graph imports neo4j (AD-3)"

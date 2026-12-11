@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run the PR workflow's steps locally, in the same order and with the same
-# commands as .github/workflows/test.yml. gitleaks runs only if installed.
+# commands as .github/workflows/test.yml. The graph-database job runs only when
+# the Docker daemon is reachable (it starts Neo4j with make graphdb-up); gitleaks
+# runs only if installed.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -28,6 +30,15 @@ uv run pytest -m "not live and not graphdb" -n auto \
 
 echo "==> reconcile executed vs discovered"
 uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"
+
+if docker info >/dev/null 2>&1; then
+  echo "==> graph-database equivalence (Neo4j)"
+  make graphdb-up
+  PYTEST_ADDOPTS=--junitxml=test-results/junit-graphdb.xml make test-graphdb
+  uv run python scripts/reconcile_test_counts.py test-results/junit-graphdb.xml graphdb
+else
+  echo "==> Docker not running; graph-database tests skipped locally (CI always runs them)"
+fi
 
 if command -v gitleaks >/dev/null 2>&1; then
   echo "==> gitleaks"
