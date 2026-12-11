@@ -23,7 +23,7 @@ uv sync --locked          # creates .venv with Python 3.12 and the dev group
 | Debug a failure | `uv run pytest -x --pdb -p no:xdist tests/...` |
 | Coverage | `uv run pytest --cov --cov-report=term-missing` |
 | Import contract (AD-1) | `make lint-imports` |
-| Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`) |
+| Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`; records results, see below) |
 | Graph-database tests (local Neo4j in Docker) | `make graphdb-up`, `make test-graphdb`, `make graphdb-down` |
 | Mirror PR CI locally | `make ci-local` |
 | Regenerate `schemas/` after a model change | `uv run recoverable schemas` |
@@ -57,6 +57,18 @@ and Playwright titles carry the same ids as a prefix: `it("[8.5:AC-2] lists both
 Services", ...)`. Find a criterion's tests with `grep -rn '5.2:AC-3' tests dashboard`. The
 traceability trace still reads each test's assertions; a marker makes the lookup exact, it is
 not evidence by itself.
+
+### Live results for the trace
+
+`make test-live` passes `--live-results`, which writes each live test's outcome once per
+criterion it `covers` into `_bmad-output/test-artifacts/live-verification-results.json` of the
+main checkout (override with `make test-live LIVE_RESULTS=path`). That is the file the
+traceability trace reads as live evidence. Status is `pass`, `fail`, `blocked` (setup failed,
+e.g. no estate) or `skipped`. A re-run replaces the records of the tests it ran and keeps the
+rest. Each record carries the commit it observed; the trace counts only a `pass` at the commit
+it traces, so redeploy, re-run and re-trace together. Run from a clean tree: with uncommitted
+changes the records carry no sha and the trace will not count them. A live test with no
+`covers` marker runs but is not recorded; the run lists it.
 
 ## Layout
 

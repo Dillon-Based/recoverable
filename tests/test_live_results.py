@@ -1,0 +1,109 @@
+"""`make test-live` records live outcomes per covered criterion (tests/support/live_results.py)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.support import live_results as lr
+
+pytestmark = pytest.mark.p2
+
+ROOT = Path(__file__).resolve().parent.parent
+SAMPLE = "tests/fixture_sources/live_results/sample_live.py"
+
+
+def test_covers_id_becomes_the_trace_criterion_id():
+    assert lr.requirement_id("1.5:AC-2") == "recoverable--e1-s5--AC-2"
+    assert lr.requirement_id("10.4:verify") == "recoverable--e10-s4--verify"
+    with pytest.raises(ValueError):
+        lr.requirement_id("1.5-AC-2")
+
+
+@pytest.mark.parametrize(
+    ("phases", "status"),
+    [
+        ({"setup": "passed", "call": "passed", "teardown": "passed"}, "pass"),
+        ({"setup": "passed", "call": "failed", "teardown": "passed"}, "fail"),
+        ({"setup": "passed", "call": "passed", "teardown": "failed"}, "fail"),
+        ({"setup": "failed", "teardown": "passed"}, "blocked"),
+        ({"setup": "skipped"}, "skipped"),
+        ({"setup": "passed", "call": "skipped", "teardown": "passed"}, "skipped"),
+    ],
+)
+def test_status_from_phase_outcomes(phases, status):
+    assert lr.status_of(phases) == status
+
+
+def test_one_record_per_covered_criterion():
+    records = lr.observed("t.py::test_x", ["1.5:AC-2", "1.5:AC-3"], "pass", "ok", "2026-12-11T00:00:00Z", "abc1234")
+    assert [r["requirement_id"] for r in records] == ["recoverable--e1-s5--AC-2", "recoverable--e1-s5--AC-3"]
+    assert {r["source_sha"] for r in records} == {"abc1234"}
+    with pytest.raises(ValueError):
+        lr.observed("t.py::test_x", ["1.5:AC-2"], "passed", "", "", "")
+
+
+def test_merge_replaces_the_same_test_and_criterion_and_keeps_the_rest():
+    old = lr.merge([], lr.observed("t.py::a", ["1.5:AC-2"], "fail", "x", "t0", "old") + lr.observed("t.py::b", ["1.2:AC-1"], "pass", "y", "t0", "old"))
+    new = lr.observed("t.py::a", ["1.5:AC-2"], "pass", "z", "t1", "new")
+    merged = lr.merge(old, new)
+    by_title = {r["title"]: r for r in merged}
+    assert len(merged) == 2
+    assert by_title["t.py::a"]["status"] == "pass" and by_title["t.py::a"]["source_sha"] == "new"
+    assert by_title["t.py::b"]["source_sha"] == "old"
+    assert sorted(r["id"] for r in merged) == ["1.2-LIVE-001", "1.5-LIVE-001"]
+    assert lr.merge(merged, []) == merged
+
+
+def test_load_ignores_a_missing_unreadable_or_foreign_file(tmp_path):
+    assert lr.load(tmp_path / "absent.json") == []
+    (tmp_path / "bad.json").write_text("{")
+    assert lr.load(tmp_path / "bad.json") == []
+    (tmp_path / "v1.json").write_text(json.dumps({"schema_version": "1.0.0", "results": [{"requirement_id": "r", "title": "t"}]}))
+    assert lr.load(tmp_path / "v1.json") == []
+
+
+def _run_sample(out: Path) -> subprocess.CompletedProcess:
+    env = {**os.environ, "RECOVERABLE_LIVE": "1"}
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", SAMPLE, "-m", "live", f"--live-results={out}", "-p", "no:cacheprovider", "-p", "no:xdist", "-q"],
+        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+    )
+
+
+def test_a_live_run_writes_every_outcome_against_its_criteria(tmp_path):
+    out = tmp_path / "live.json"
+    run = _run_sample(out)
+    assert run.returncode == 1, run.stdout  # the sample has a failing and an erroring test
+    data = json.loads(out.read_text())
+    assert data["schema_version"] == "0.1.0" and data["producer"] == lr.PRODUCER
+    status = {r["requirement_id"]: r["status"] for r in data["results"]}
+    assert status == {
+        "recoverable--e9-s1--AC-1": "pass",
+        "recoverable--e9-s1--AC-2": "fail",
+        "recoverable--e9-s2--verify": "fail",
+        "recoverable--e9-s1--AC-3": "blocked",
+        "recoverable--e9-s1--AC-4": "skipped",
+    }
+    by_req = {r["requirement_id"]: r for r in data["results"]}
+    assert "observed 1" in by_req["recoverable--e9-s1--AC-2"]["evidence"]
+    assert "no deployed estate" in by_req["recoverable--e9-s1--AC-3"]["evidence"]
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    assert data["source_sha"] in (head, "")  # empty only when the tree has uncommitted changes
+    assert {r["source_sha"] for r in data["results"]} == {data["source_sha"]}
+    assert len({r["id"] for r in data["results"]}) == len(data["results"])
+    assert "not recorded (no covers marker)" in run.stdout and "test_without_covers" in run.stdout
+
+
+def test_a_rerun_replaces_its_records_instead_of_appending(tmp_path):
+    out = tmp_path / "live.json"
+    _run_sample(out)
+    first = json.loads(out.read_text())["results"]
+    _run_sample(out)
+    second = json.loads(out.read_text())["results"]
+    assert [r["id"] for r in second] == [r["id"] for r in first]
