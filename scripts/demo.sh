@@ -2,13 +2,66 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# If the recorder cannot start, the operator can still destroy the estate.
+# The launch marker keeps a nonzero estate outcome from causing a second run.
+if [[ -n "${RECOVERABLE_LIVE_RESULTS:-}" && -z "${RECOVERABLE_DEMO_EVIDENCE_DIR:-}" &&
+      ( "${1:-}" == demo || "${1:-}" == down ) ]]; then
+  if launch_marker=$(mktemp); then
+    capture_status=0
+    uv run python -m scripts.demo_evidence "$1" --live-results="$RECOVERABLE_LIVE_RESULTS" \
+      --launch-marker="$launch_marker" || capture_status=$?
+    if [[ -s "$launch_marker" ]]; then
+      rm -f "$launch_marker"
+      exit "$capture_status"
+    fi
+    rm -f "$launch_marker"
+  fi
+  echo "demo evidence recorder did not start; continuing without capture." >&2
+fi
+
 # service name == ECR repo suffix == Dockerfile SERVICE arg; Terraform output prefix uses underscores.
 SERVICES=(api payments-svc ledger-svc card-network)
+ECS_SERVICES=("${SERVICES[@]/#/recoverable-}")
 CLUSTER=recoverable-demo
 
 # Terraform gets refreshing credentials; the Python steps refresh from the login cache themselves.
 # shellcheck source=scripts/aws-creds.sh
 source scripts/aws-creds.sh
+
+evidence_dir="${RECOVERABLE_DEMO_EVIDENCE_DIR:-}"
+
+# Only retain the state identity. The full state contains the database password.
+capture_estate_identity() {
+  local state_identity deployments
+  # A force-new-deployment can change the running workload without changing Terraform's serial.
+  state_identity=$(terraform -chdir=infra/estate state pull 2>/dev/null |
+    "$RECOVERABLE_DEMO_EVIDENCE_PYTHON" -c '
+import json, sys
+state = json.load(sys.stdin)
+print(state["lineage"], state["serial"])
+' 2>/dev/null) || return 0
+  deployments=$(aws ecs describe-services --region us-east-1 --cluster "$CLUSTER" \
+    --services "${ECS_SERVICES[@]}" \
+    --query "services[].{name:serviceName,ids:deployments[?status=='PRIMARY'].id}" --output json 2>/dev/null) || return 0
+  "$RECOVERABLE_DEMO_EVIDENCE_PYTHON" -c '
+import json, sys
+services = {row["name"]: row["ids"] for row in json.load(sys.stdin)}
+if services.keys() != set(sys.argv[2:]) or any(len(ids) != 1 or not ids[0] for ids in services.values()):
+    sys.exit(1)
+print(sys.argv[1])
+print(json.dumps(services, sort_keys=True))
+' "$state_identity" "${ECS_SERVICES[@]}" <<<"$deployments" >"$evidence_dir/estate" 2>/dev/null || true
+}
+
+capture_trace_bucket() {
+  local bucket object_count
+  bucket=$(terraform -chdir=infra/estate output -raw trace_bucket_name 2>/dev/null) || return 0
+  object_count=$(aws s3api list-objects-v2 --bucket "$bucket" --prefix traces/ --max-keys 1 \
+    --query KeyCount --output text --region us-east-1 2>/dev/null) || return 0
+  if [[ "$object_count" == 1 ]]; then
+    printf '%s\n' "$bucket" >"$evidence_dir/trace-bucket" || true
+  fi
+}
 
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
   echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2
@@ -44,12 +97,10 @@ up_estate() {
   aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service recoverable-ledger-svc --force-new-deployment >/dev/null
   aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc
   terraform -chdir=infra/estate apply -input=false -auto-approve
-  ecs_services=()
-  for service in "${SERVICES[@]}"; do
-    ecs_services+=("recoverable-$service")
-    aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service "recoverable-$service" --force-new-deployment >/dev/null
+  for service in "${ECS_SERVICES[@]}"; do
+    aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service "$service" --force-new-deployment >/dev/null
   done
-  aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services "${ecs_services[@]}"
+  aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services "${ECS_SERVICES[@]}"
   terraform -chdir=infra/estate output -raw alb_url
   echo
 }
@@ -102,10 +153,26 @@ run_demo() {
   up_estate >&2
   alb=$(terraform -chdir=infra/estate output -raw alb_url)
   [[ -n "$alb" ]]
+  if [[ -n "$evidence_dir" ]]; then
+    touch "$evidence_dir/deployed" || true
+    capture_estate_identity
+  fi
   step="probe"
-  uv run recoverable probe --catalog "$alb" --duration 60
+  if [[ -n "$evidence_dir" ]]; then
+    uv run recoverable probe --catalog "$alb" --duration 60 | tee "$evidence_dir/probes" || {
+      probe_status=${PIPESTATUS[0]}
+      if ((probe_status)); then
+        exit "$probe_status"
+      fi
+    }
+  else
+    uv run recoverable probe --catalog "$alb" --duration 60
+  fi
   step="discover"
   ./scripts/discover.sh
+  if [[ -n "$evidence_dir" ]]; then
+    touch "$evidence_dir/discovered" || true
+  fi
   step="runbooks"
   uv run recoverable runbooks
   for component in $components; do
@@ -150,6 +217,12 @@ case "${1:-}" in
     up_estate
     ;;
   down)
+    if [[ -n "$evidence_dir" ]]; then
+      capture_estate_identity
+      terraform -chdir=infra/estate state list >"$evidence_dir/state-before" 2>/dev/null ||
+        { : >"$evidence_dir/state-before" || true; }
+      capture_trace_bucket
+    fi
     destroy_status=0
     terraform -chdir=infra/estate destroy -input=false -auto-approve || destroy_status=$?
     # Runs whatever destroy returned: a failed destroy is when leftovers are likely.
@@ -158,6 +231,23 @@ case "${1:-}" in
     if ((destroy_status)); then
       echo "terraform destroy failed (exit $destroy_status)." >&2
       exit "$destroy_status"
+    fi
+    if [[ -n "$evidence_dir" && "$check_status" == 0 ]]; then
+      if aws s3api head-bucket --bucket "$RECOVERABLE_STATE_BUCKET" --region us-east-1; then
+        touch "$evidence_dir/bootstrap-ok" || true
+      fi
+      if [[ -s "$evidence_dir/trace-bucket" ]]; then
+        # A failing HeadBucket is ambiguous. Check absence via a successful owned-bucket list.
+        if buckets=$(aws s3api list-buckets --query 'Buckets[].Name' --output json --region us-east-1 2>/dev/null); then
+          if "$RECOVERABLE_DEMO_EVIDENCE_PYTHON" -c '
+import json, sys
+names = json.load(sys.stdin)
+sys.exit(not isinstance(names, list) or sys.argv[1] in names)
+' "$(cat "$evidence_dir/trace-bucket")" <<<"$buckets"; then
+            touch "$evidence_dir/trace-bucket-removed" || true
+          fi
+        fi
+      fi
     fi
     exit "$check_status"
     ;;

@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import live_results as lr
+from recoverable.adapters import live_results as lr
+from tests.support.live_results import status_of
 
 pytestmark = pytest.mark.p2
 
@@ -37,7 +38,7 @@ def test_covers_id_becomes_the_trace_criterion_id():
     ],
 )
 def test_status_from_phase_outcomes(phases, status):
-    assert lr.status_of(phases) == status
+    assert status_of(phases) == status
 
 
 def test_one_record_per_covered_criterion():

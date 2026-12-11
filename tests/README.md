@@ -71,6 +71,17 @@ changes the producer notes it, and records carry no SHA so the trace will not co
 Pass `--live-results=PATH` with `RECOVERABLE_LIVE=1` to record a targeted run. A live test with no
 `covers` marker runs but is not recorded; the run lists it.
 
+`make demo` and `make demo-down` also write to this manifest. Start with a clean checkout
+and use the same checkout, commit, estate and `LIVE_RESULTS` path for both commands.
+The recorder verifies the deployed ALB Probes, Discovery graph and stamped record,
+the report, and the calibration results when a completed RDS failover is observed.
+Teardown supplies the clean estate check and bootstrap bucket evidence, and records
+trace-bucket removal if it observed exported traces beforehand. The combined
+`7.6:verify` result stays blocked until the matching teardown passes. The
+`.demo-session.json` sidecar holds the pending demo; keep it until teardown.
+Demo-generated state, Runbooks and new ledger files do not invalidate the starting SHA.
+The recorder preserves the command's exit status and keeps other producers' rows.
+
 ## Layout
 
 ```text

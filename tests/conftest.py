@@ -14,7 +14,8 @@ import pytest
 
 from recoverable.adapters.control_map import load_control_map
 from recoverable.core.model.control_map import ControlMap
-from tests.support import live_results
+from recoverable.adapters import live_results
+from tests.support.live_results import status_of
 from tests.support.ids import ulid_sequence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -108,13 +109,12 @@ class LiveResults:
                 unrecorded.append(nodeid)
                 continue
             evidence = run["message"] or f"passed in {run['duration']:.1f}s"
-            new += live_results.observed(nodeid, covers, live_results.status_of(run["phases"]), evidence, now, sha)
+            new += live_results.observed(nodeid, covers, status_of(run["phases"]), evidence, now, sha)
         tr = terminalreporter
         tr.write_sep("-", "live verification results")
         if new:
-            results = live_results.merge(live_results.load(self.path), new)
-            live_results.write(self.path, live_results.document(results, sha, now, dirty=dirty))
-            tr.write_line(f"{len(new)} result(s) from this run written to {self.path} ({len(results)} in the file)")
+            total = live_results.record(self.path, new, sha, now, dirty=dirty)
+            tr.write_line(f"{len(new)} result(s) from this run written to {self.path} ({total} in the file)")
             if dirty:
                 tr.write_line("WARNING: uncommitted changes; this run's results carry no source_sha and will not count in the trace")
         for nodeid in unrecorded:

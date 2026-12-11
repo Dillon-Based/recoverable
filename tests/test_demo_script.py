@@ -8,15 +8,26 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 STUBS = {
-    "aws": "exit 0\n",
+    "aws": """\
+case "$*" in
+  *"ecs describe-services"*)
+    echo '[{"name":"recoverable-api","ids":["api-deployment"]},{"name":"recoverable-payments-svc","ids":["payments-deployment"]},{"name":"recoverable-ledger-svc","ids":["ledger-deployment"]},{"name":"recoverable-card-network","ids":["card-deployment"]}]' ;;
+  *"s3api list-objects-v2"*) echo 1 ;;
+  *"s3api list-buckets"*) echo '["stub-bucket"]' ;;
+esac
+""",
     "terraform": """\
 case "$*" in
   *destroy*) echo destroy >>"$STUB_ROOT/calls"; exit "$STUB_DESTROY" ;;
+  *"state pull"*) echo '{"lineage":"estate-a","serial":3}' ;;
+  *"state list"*) echo aws_db_instance.postgres ;;
+  *"output -raw trace_bucket_name"*) echo traces ;;
 esac
 """,
     "uv": 'echo "$*" >>"$STUB_ROOT/calls"; exit "$STUB_CHECK"\n',
@@ -30,8 +41,9 @@ esac
     ids=["clean", "leftovers", "check-failed", "destroy-failed-but-clean", "both-failed"],
 )
 @pytest.mark.covers("1.1:AC-3", "1.2:AC-4", "1.10:AC-1", "1.12:verify", "7.6:verify")
+@pytest.mark.parametrize("capture", ["direct", "recorder-unavailable", "recording"])
 def test_check_follows_destroy_and_either_failure_fails_the_run(
-    repo_root: Path, tmp_path: Path, destroy: int, check: int, exit_code: int
+    repo_root: Path, tmp_path: Path, destroy: int, check: int, exit_code: int, capture: str
 ) -> None:
     script = tmp_path / "scripts" / "demo.sh"
     script.parent.mkdir()
@@ -43,6 +55,8 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
         stub.write_text(f"#!/usr/bin/env bash\n{body}")
         stub.chmod(0o755)
 
+    progress = tmp_path / "progress"
+    progress.mkdir()
     result = subprocess.run(
         ["bash", str(script), "down"],
         env={
@@ -51,6 +65,9 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
             "STUB_DESTROY": str(destroy),
             "STUB_CHECK": str(check),
             "RECOVERABLE_STATE_BUCKET": "stub-bucket",
+            "RECOVERABLE_LIVE_RESULTS": str(tmp_path / "manifest.json") if capture == "recorder-unavailable" else "",
+            "RECOVERABLE_DEMO_EVIDENCE_DIR": str(progress) if capture == "recording" else "",
+            "RECOVERABLE_DEMO_EVIDENCE_PYTHON": sys.executable,
         },
         capture_output=True,
         text=True,
@@ -59,10 +76,20 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
     )
 
     assert result.returncode == exit_code, result.stderr
-    assert (tmp_path / "calls").read_text().splitlines() == [
+    calls = (tmp_path / "calls").read_text().splitlines()
+    if capture == "recorder-unavailable":
+        assert calls.pop(0).startswith("run python -m scripts.demo_evidence down ")
+        assert "continuing without capture" in result.stderr
+    assert calls == [
         "destroy",
         "run python scripts/teardown_check.py",
     ]
+    if capture == "recording":
+        assert (progress / "estate").read_text().startswith("estate-a 3\n")
+        assert "api-deployment" in (progress / "estate").read_text()
+        assert (progress / "trace-bucket").read_text() == "traces\n"
+        assert (progress / "bootstrap-ok").exists() == (exit_code == 0)
+        assert (progress / "trace-bucket-removed").exists() == (exit_code == 0)
 
 
 @pytest.mark.covers("1.1:AC-1")

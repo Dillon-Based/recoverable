@@ -32,13 +32,13 @@ ci-local:
 # Operator only: the whole loop (up, probe, discover, runbooks, one Experiment per target
 # Component, report, then checks). Leaves the estate up; commits and pushes nothing.
 demo:
-	./scripts/demo.sh demo
+	RECOVERABLE_LIVE_RESULTS="$(LIVE_RESULTS)" ./scripts/demo.sh demo
 
 demo-up:
 	./scripts/demo.sh up
 
 demo-down:
-	./scripts/demo.sh down
+	RECOVERABLE_LIVE_RESULTS="$(LIVE_RESULTS)" ./scripts/demo.sh down
 
 # Read-only; `demo-down` already ends with it.
 teardown-check:
