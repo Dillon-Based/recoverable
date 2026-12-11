@@ -42,6 +42,7 @@ class _Resource(BaseModel):
 
 
 class _PlannedResource(_Resource):
+    address: str = ""
     values: dict[str, Any] = {}
 
 
@@ -96,6 +97,18 @@ def read_plan(path: Path) -> Snapshot:
         raise TerraformPlanError(_CHILD_MODULES)
     flags, owners = _components(planned.resources, TerraformPlanError)
     return _snapshot(flags, owners, plan, _peers(plan.planned_values.outputs, TerraformPlanError))
+
+
+def planned_resources(path: Path) -> list[dict[str, Any]]:
+    """Address, type and `tags_all` of each planned managed resource whose planned values have a `tags_all` key.
+
+    A resource without that key cannot carry tags, so it is left out. Raises OSError and TerraformPlanError as `read_plan` does.
+    """
+    return [
+        {"address": r.address or f"{r.type}.{r.name}", "type": r.type, "tags_all": r.values["tags_all"] or {}}
+        for r in _plan(path).planned_values.root_module.resources
+        if r.mode == "managed" and "tags_all" in r.values
+    ]
 
 
 def read_state(state_path: Path, plan_path: Path) -> Snapshot:

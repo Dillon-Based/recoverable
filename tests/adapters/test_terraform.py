@@ -273,3 +273,31 @@ def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them
 
     assert snapshot.managed_arns == {"arn:aws:ecs:us-east-1:1:task-definition/api:1", "arn:aws:ecs:us-east-1:1:service/c/api"}
     assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc", "EXTabc", "rtbassoc-0abc", "Z0abc"}
+
+
+def test_planned_resources_list_address_type_and_tags_all_of_taggable_resources_only(tmp_path: Path) -> None:
+    from recoverable.adapters.terraform import planned_resources
+
+    taggable = resource("aws_s3_bucket.logs")
+    taggable["values"] = {"tags_all": {"recoverable:demo": "true"}}
+    untagged = resource("aws_sqs_queue.q")
+    untagged["values"] = {"tags_all": None}
+    untaggable = resource("aws_iam_role_policy_attachment.x")
+    untaggable["values"] = {}
+    data = resource("aws_caller_identity.me")
+    data["mode"] = "data"
+    data["values"] = {"tags_all": {}}
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(plan([taggable, untagged, untaggable, data], [])), encoding="utf-8")
+
+    assert planned_resources(path) == [
+        {"address": "aws_s3_bucket.logs", "type": "aws_s3_bucket", "tags_all": {"recoverable:demo": "true"}},
+        {"address": "aws_sqs_queue.q", "type": "aws_sqs_queue", "tags_all": {}},
+    ]
+
+
+def test_the_committed_plan_has_no_untagged_taggable_resource() -> None:
+    from recoverable.adapters.terraform import planned_resources
+
+    found = planned_resources(plans.COMMITTED_PLAN)
+    assert found and all(r["tags_all"].get("recoverable:demo") == "true" for r in found)
