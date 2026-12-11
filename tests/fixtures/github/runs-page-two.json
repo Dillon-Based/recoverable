@@ -1,0 +1,25 @@
+{
+  "status": 200,
+  "headers": {},
+  "body": {
+    "total_count": 5,
+    "workflow_runs": [
+      {
+        "id": 104,
+        "name": "resilience-check",
+        "conclusion": "cancelled",
+        "status": "completed",
+        "run_started_at": "2026-12-10T13:00:00Z",
+        "updated_at": "2026-12-10T13:00:05Z"
+      },
+      {
+        "id": 105,
+        "name": "resilience-check",
+        "conclusion": "skipped",
+        "status": "completed",
+        "run_started_at": "2026-12-10T14:00:00Z",
+        "updated_at": "2026-12-10T14:00:01Z"
+      }
+    ]
+  }
+}

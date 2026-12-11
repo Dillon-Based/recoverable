@@ -50,6 +50,17 @@ class SliPoint(_Frozen):
     seeded: StrictBool
 
 
+class WorkflowRun(_Frozen):
+    """One completed run of a workflow, as the Actions API reports it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    id: StrictInt
+    conclusion: str | None
+    run_started_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
 class SloStatus(_Frozen):
     id: KebabId
     sli: KebabId

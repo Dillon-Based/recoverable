@@ -7,7 +7,7 @@ from fractions import Fraction
 
 from pydantic.json_schema import GenerateJsonSchema
 
-from recoverable.core.model.slo import SliPoint, SloDefinition, SloStatus
+from recoverable.core.model.slo import SliPoint, SloDefinition, SloStatus, WorkflowRun
 
 _PLACES = 6
 
@@ -82,4 +82,33 @@ def parse_points(data: bytes) -> tuple[SliPoint, ...]:
             points.append(SliPoint.model_validate_json(line))
         except ValueError as error:
             raise ValueError(f"line {number}: {error}") from error
+    return tuple(points)
+
+
+_NOT_COUNTED = frozenset({"cancelled", "skipped"})
+
+
+def harvest_points(
+    runs: Iterable[WorkflowRun], day: datetime.date, threshold_seconds: float
+) -> tuple[SliPoint, ...]:
+    """A latency and a success point per run; none for a cancelled or skipped run.
+
+    Latency is good strictly under the threshold. Every conclusion but `success` is a bad success point.
+    """
+    points = []
+    for run in runs:
+        if run.conclusion in _NOT_COUNTED:
+            continue
+        seconds = (run.updated_at - run.run_started_at).total_seconds()
+        ok = run.conclusion == "success"
+        for sli, value, good in (
+            ("check-latency", seconds, seconds < threshold_seconds),
+            ("check-success", 1.0 if ok else 0.0, ok),
+        ):
+            points.append(
+                SliPoint(
+                    schema_version=1, sli=sli, day=day, run_id=run.id, value=value,
+                    good=good, as_of=run.updated_at, seeded=False,
+                )
+            )
     return tuple(points)

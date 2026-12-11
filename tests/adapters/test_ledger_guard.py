@@ -99,6 +99,13 @@ def test_a_committed_rewrite_is_reported(repo, base, rewrite, status, path):
     assert _reports(history_violations(repo), status, path)
 
 
+@pytest.mark.parametrize("rewrite", [_modify, _delete])
+def test_an_uncommitted_rewrite_of_an_sli_file_is_reported(repo, base, rewrite):
+    rewrite(repo, SLI)
+
+    assert violations_since(repo, base)
+
+
 @pytest.mark.parametrize("staged", [True, False], ids=["staged", "unstaged"])
 @pytest.mark.parametrize(
     ("rewrite", "status"), [(_modify, "M"), (_delete, "D"), (_executable, "M"), (_symlink, "T")]
