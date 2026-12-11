@@ -1,6 +1,9 @@
 # Test targets. Stage targets (`demo`, `demo-up`, ...) arrive with
 # epic-sample-estate and call `recoverable <stage>`.
-.PHONY: install test test-p0 test-live lint-imports ci-local
+.PHONY: install test test-p0 test-live lint-imports ci-local policy-test
+
+# Conftest runs the Policies; CI installs this release (README, "Policies").
+CONFTEST_VERSION := 0.71.1
 
 install:
 	uv sync --locked
@@ -22,6 +25,9 @@ test-live:
 
 lint-imports:
 	uv run lint-imports
+
+policy-test:
+	conftest verify --policy policies
 
 # Same steps as the PR workflow (.github/workflows/test.yml), minus gitleaks.
 ci-local:

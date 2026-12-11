@@ -22,7 +22,7 @@ The sections below are for the operator who runs the estate.
 
 ## Prerequisites
 
-Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished.
+Install Terraform >= 1.5, AWS CLI, Docker with a running daemon, and Python 3.12 with `uv`. Configure AWS credentials with permission to manage the resources in the Terraform configurations. All resources are pinned to `us-east-1`. The estate creates billable AWS resources; remove it when finished. The Resilience Check and its tests also need Conftest 0.71.1 on PATH (`brew install conftest`, or the pinned release from the Conftest GitHub releases); `make policy-test` runs the Policies' own tests.
 
 ### AWS credentials
 

@@ -1,0 +1,33 @@
+"""`core.policy_input`: one deterministic input document for the Policies."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from recoverable.core.model.graph import Graph
+from recoverable.core.policy_input import build, to_bytes
+
+ROOT = Path(__file__).resolve().parents[2]
+AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
+GRAPH = Graph.model_validate_json((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
+CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8"))
+
+pytestmark = pytest.mark.p1
+
+
+def test_same_inputs_give_identical_bytes():
+    assert to_bytes(build(GRAPH, GRAPH, CATALOG, AS_OF)) == to_bytes(build(GRAPH, GRAPH, CATALOG, AS_OF))
+
+
+def test_keys_and_canonical_form():
+    document = build(GRAPH, GRAPH, CATALOG, AS_OF)
+    assert sorted(document) == ["as_of", "base", "catalog", "proposed"]
+    assert document["as_of"] == "2026-12-07T12:00:00Z"
+    raw = to_bytes(document)
+    assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()
+    assert json.loads(raw)["base"]["edges"] and all("from" in e for e in json.loads(raw)["base"]["edges"])

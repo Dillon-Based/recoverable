@@ -10,6 +10,8 @@ scenario list are in `_bmad-output/test-artifacts/test-design/`.
 uv sync --locked          # creates .venv with Python 3.12 and the dev group
 ```
 
+The check CLI tests also need Conftest 0.71.1 on PATH (`brew install conftest`); `make policy-test` runs `conftest verify --policy policies`.
+
 `cp .env.example .env` is needed only for live verifications.
 
 ## Running

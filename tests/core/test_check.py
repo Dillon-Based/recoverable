@@ -80,3 +80,24 @@ def test_preexisting_concentration_risks_are_not_listed():
 
 def test_output_is_deterministic():
     assert _comment() == _comment(records=list(reversed(RECORDS)))
+
+
+def test_policy_findings_follow_concentration_risks_one_line_each():
+    from recoverable.core.policy_input import PolicyFinding
+
+    findings = (
+        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component card-network"),
+        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component other"),
+    )
+    text = build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS, findings)
+    assert text.index("## Concentration Risks") < text.index("## Policy Findings")
+    tail = text.split("## Policy Findings\n\n")[1]
+    assert tail == (
+        "- `third-party-added` (advisory): added Third-Party Component card-network\n"
+        "- `third-party-added` (advisory): added Third-Party Component other\n"
+    )
+
+
+def test_no_findings_leave_the_comment_unchanged():
+    assert "Policy Findings" not in build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS)
+    assert build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS, ()).count("##") == build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS).count("##")

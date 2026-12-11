@@ -104,3 +104,11 @@ def test_job_level_env_does_not_use_the_runner_context(job):
     # GitHub rejects the whole file: "Unrecognized named-value: 'runner'" (job-level env has no runner context).
     env = _child(job, "env", 4)
     assert "runner." not in env
+
+
+def test_conftest_install_precedes_the_check_pinned_and_verified(job):
+    steps = _steps(job)
+    install = next(i for i, s in enumerate(steps) if "0.71.1" in s and "conftest" in s.lower())
+    check = next(i for i, s in enumerate(steps) if "recoverable check" in s)
+    assert install < check
+    assert "sha256sum --check" in steps[install] and re.search(r"CONFTEST_SHA256: [0-9a-f]{64}", steps[install])

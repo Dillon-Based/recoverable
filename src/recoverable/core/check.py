@@ -13,6 +13,7 @@ from recoverable.core.status import DependencyStatus, dependency_statuses
 
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
+    from recoverable.core.policy_input import PolicyFinding
 
 MARKER = "<!-- recoverable:resilience-check -->"
 NO_CHANGE = "No change to the resilience of any Business Service."
@@ -50,6 +51,11 @@ def _concentration(base: Graph, head: Graph) -> Section | None:
     return ("Concentration Risks", "\n".join(lines)) if lines else None
 
 
+def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
+    lines = [f"- `{f.policy_id}` ({f.severity}): {f.message}" for f in findings]
+    return ("Policy Findings", "\n".join(lines)) if lines else None
+
+
 def build(
     base: Graph,
     head: Graph,
@@ -57,6 +63,7 @@ def build(
     templates: dict[str, str],
     as_of: datetime,
     records: Iterable[Record] = (),
+    findings: Iterable[PolicyFinding] = (),
 ) -> str:
     """The comment, starting with `MARKER`; sections with nothing to say are left out."""
     records = tuple(records)
@@ -64,6 +71,7 @@ def build(
         _runbook_diffs(base, head, catalog, templates, as_of, records),
         _untested(head, as_of, records),
         _concentration(base, head),
+        _policy_findings(findings),
     )
     sections = [section for section in candidates if section is not None]
     if not sections:

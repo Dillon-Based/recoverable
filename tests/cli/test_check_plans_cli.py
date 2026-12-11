@@ -138,11 +138,12 @@ def test_the_check_writes_no_file(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     (work / "templates").symlink_to(ROOT / "templates")
+    (work / "policies").symlink_to(ROOT / "policies")
 
     result = _from_plans(_head_plan(tmp_path), cwd=work)
 
     assert result.returncode == 0, result.stderr
-    assert sorted(path.name for path in work.iterdir()) == ["templates"]
+    assert sorted(path.name for path in work.iterdir()) == ["policies", "templates"]
 
 
 def test_an_entry_point_missing_from_the_plans_blames_the_catalog(tmp_path):

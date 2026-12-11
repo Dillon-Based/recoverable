@@ -13,6 +13,7 @@ import yaml
 from jinja2 import TemplateError
 
 from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
 from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.terraform import read_plan
@@ -22,6 +23,7 @@ from recoverable.core.catalog import business_services, lenient_errors
 from recoverable.core.check import build
 from recoverable.core.graph import EntryPointNotFound, build as build_graph
 from recoverable.core.model.graph import Graph, Observed
+from recoverable.core.policy_input import build as build_policy_input, to_bytes
 from recoverable.core.runbook import MissingDependencies
 
 
@@ -64,6 +66,7 @@ def check(
     head_plan: Path | None = None,
     observed: Path | None = None,
     post_to: tuple[str, int] | None = None,
+    policies: Path = Path("policies"),
 ) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
@@ -97,7 +100,11 @@ def check(
         if missing:
             _fail(path, MissingDependencies(f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"))
     try:
-        comment = build(base, head, data, templates, as_of, records)
+        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of)), policies)
+    except ConftestError as exc:
+        _fail("conftest" if isinstance(exc, ConftestMissing) else policies, exc)
+    try:
+        comment = build(base, head, data, templates, as_of, records, findings)
     except TemplateError as exc:
         _fail(Path("templates/runbook"), exc)
     print(comment, end="")
