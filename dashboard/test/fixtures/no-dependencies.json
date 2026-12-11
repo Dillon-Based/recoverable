@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-10T02:29:44Z",
+  "graph": {
+    "basis": "state",
+    "as_of": "2026-12-09T16:43:09Z"
+  },
+  "concentration_risks": [],
+  "third_party_components": [],
+  "coverage": {
+    "passing": 0,
+    "total": 0,
+    "text": "0/0"
+  },
+  "business_services": [
+    {
+      "id": "view-balance",
+      "name": "View balance",
+      "coverage": {
+        "passing": 0,
+        "total": 0,
+        "text": "0/0"
+      },
+      "impact_tolerance": {
+        "seconds": 180,
+        "label": "180 s",
+        "text": "180 s"
+      },
+      "disruption": null,
+      "dependencies": []
+    }
+  ]
+}

@@ -70,3 +70,9 @@ graphdb-down:
 # No xdist: every test clears and reloads the one shared database, so parallel workers would interleave.
 test-graphdb:
 	uv run pytest -m graphdb -p no:xdist
+
+.PHONY: dashboard
+
+# Builds the Tier 2 dashboard into site/dashboard; it reads ../data/site-data.json, so run `recoverable report` first.
+dashboard:
+	cd dashboard && npm ci && npm run build

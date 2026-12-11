@@ -17,6 +17,7 @@ Every job runs in parallel; the PR is green only when all of them pass.
 | `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
 | `graph-database equivalence (Neo4j)` | The named Cypher queries in `graphdb/queries/` equal `core.graph` (P2-004, R-012) against a Neo4j Community service container, the same image as `graphdb/compose.yaml`; it fails when the database is unreachable or no `graphdb` test runs, never skips | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |
+| `dashboard (Tier 2)` | In `dashboard/` on Node 24: the generated types match `schemas/site-data.schema.json`, the TypeScript compiles, and the Vitest tests pass | `npm ci`, `npm run types:check`, `npx tsc --noEmit`, `npm test` |
 
 `pytest (non-live)` steps:
 
