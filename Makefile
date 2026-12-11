@@ -17,7 +17,7 @@ test-p0:
 LIVE_RESULTS ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/_bmad-output/test-artifacts/live-verification-results.json
 
 test-live:
-	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results=$(LIVE_RESULTS)
+	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results "$(LIVE_RESULTS)"
 
 lint-imports:
 	uv run lint-imports

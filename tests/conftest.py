@@ -3,7 +3,6 @@ tests/builders.py; fixtures only wire them in (pure function -> fixture)."""
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
@@ -90,8 +89,14 @@ class LiveResults:
             run["message"] = f"{report.when} {report.outcome}: " + " ".join(text.split())[:300]
 
     def pytest_terminal_summary(self, terminalreporter) -> None:
-        head = _git("rev-parse", "HEAD")
-        dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
+        if not self.runs:
+            return
+        root = Path(self.config.rootpath)
+        try:
+            head = _git(root, "rev-parse", "HEAD")
+            dirty = bool(_git(root, "status", "--porcelain", "--untracked-files=no"))
+        except (OSError, subprocess.CalledProcessError):
+            raise pytest.UsageError("--live-results needs a git commit to record the results against") from None
         # An uncommitted tree is not the commit HEAD names, so its observations carry no
         # sha and the trace reports them as invalid instead of counting them.
         sha = "" if dirty else head
@@ -104,27 +109,27 @@ class LiveResults:
                 continue
             evidence = run["message"] or f"passed in {run['duration']:.1f}s"
             new += live_results.observed(nodeid, covers, live_results.status_of(run["phases"]), evidence, now, sha)
-        results = live_results.merge(live_results.load(self.path), new)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(live_results.document(results, sha, now), indent=2) + "\n")
         tr = terminalreporter
         tr.write_sep("-", "live verification results")
-        tr.write_line(f"{len(new)} result(s) from this run written to {self.path} ({len(results)} in the file)")
-        if dirty:
-            tr.write_line("WARNING: uncommitted changes; this run's results carry no source_sha and will not count in the trace")
+        if new:
+            results = live_results.merge(live_results.load(self.path), new)
+            live_results.write(self.path, live_results.document(results, sha, now, dirty=dirty))
+            tr.write_line(f"{len(new)} result(s) from this run written to {self.path} ({len(results)} in the file)")
+            if dirty:
+                tr.write_line("WARNING: uncommitted changes; this run's results carry no source_sha and will not count in the trace")
         for nodeid in unrecorded:
             tr.write_line(f"not recorded (no covers marker): {nodeid}")
 
 
 def pytest_configure(config: pytest.Config) -> None:
     option = config.getoption("--live-results")
-    if option and not hasattr(config, "workerinput"):
+    if option and os.environ.get("RECOVERABLE_LIVE") == "1" and not hasattr(config, "workerinput"):
         path = Path(option) if Path(option).is_absolute() else REPO_ROOT / option
         config.pluginmanager.register(LiveResults(config, path), "recoverable-live-results")
 
 
-def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False).stdout.strip()
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
 
 
 @pytest.fixture
