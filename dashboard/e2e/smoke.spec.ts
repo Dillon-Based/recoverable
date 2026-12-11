@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // P2-016: the built page makes only static-file requests, every one to the page's own origin.
-test("the dashboard and the report load with only same-origin static requests", async ({ page, baseURL }) => {
+test("[8.1:AC-1][8.7:verify] the dashboard and the report load with only same-origin static requests", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const requests: { method: string; url: string }[] = [];
   const failed: string[] = [];

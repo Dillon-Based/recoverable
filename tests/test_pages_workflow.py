@@ -28,6 +28,7 @@ def text(repo_root: Path) -> str:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.3:verify")
 def test_it_runs_on_pushes_to_main_by_hand_and_when_called(text: str) -> None:
     on = _child(_lines(text), "on", 0)
 
@@ -36,6 +37,7 @@ def test_it_runs_on_pushes_to_main_by_hand_and_when_called(text: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.3:verify")
 def test_the_token_has_only_contents_read_pages_write_and_id_token_write(text: str) -> None:
     permissions = _child(_lines(text), "permissions", 0)
 
@@ -56,6 +58,7 @@ def test_it_uses_no_aws_role_or_secret(text: str, repo_root: Path) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("7.3:verify")
 def test_every_action_is_pinned_to_a_commit_sha(text: str) -> None:
     refs = re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
 
@@ -99,6 +102,7 @@ def test_the_site_is_built_with_the_head_commit_time_as_as_of(repo_root: Path) -
 
 @pytest.mark.p1
 @pytest.mark.skipif(any(shutil.which(tool) is None for tool in ("uv", "git", "npm")), reason="needs uv, git and npm")
+@pytest.mark.covers("7.3:verify", "8.1:AC-1", "8.4:AC-2", "8.7:verify")
 def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: Path, tmp_path: Path) -> None:
     def build(out: Path) -> dict[str, bytes]:
         done = subprocess.run([str(repo_root / "scripts/build-pages.sh"), "--out", str(out)],

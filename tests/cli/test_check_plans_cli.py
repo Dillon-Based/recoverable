@@ -53,6 +53,7 @@ def _from_plans(head: Path, base: Path = plans.COMMITTED_PLAN, observed: Path = 
     return _check("--base-plan", str(base), "--head-plan", str(head), "--observed", str(observed), **kwargs)
 
 
+@pytest.mark.covers("6.2:verify", "6.4:AC-2")
 def test_plans_give_the_comment_that_their_graphs_give(tmp_path):
     head = _head_plan(tmp_path)
     from_plans = _from_plans(head)
@@ -65,6 +66,7 @@ def test_plans_give_the_comment_that_their_graphs_give(tmp_path):
     assert from_plans.stdout.count("```diff") == 2
 
 
+@pytest.mark.covers("6.2:verify")
 def test_identical_plans_say_there_is_no_change():
     result = _from_plans(plans.COMMITTED_PLAN)
 
@@ -72,6 +74,7 @@ def test_identical_plans_say_there_is_no_change():
     assert "No change" in result.stdout and "##" not in result.stdout
 
 
+@pytest.mark.covers("6.2:verify")
 def test_a_service_without_a_probe_or_tolerance_still_gets_its_comment(tmp_path):
     data = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     del data["services"]["view-balance"]["probe"]

@@ -32,6 +32,7 @@ def commit_file(tmp_path: Path) -> Callable[..., Path]:
 
 
 @pytest.mark.p0
+@pytest.mark.covers("2.4:AC-2")
 def test_this_repository_never_rewrote_ledger_or_sli_history(repo_root: Path) -> None:
     assert history_violations(repo_root) == []
 
@@ -126,6 +127,7 @@ def test_guard_refuses_to_pass_on_a_shallow_clone(
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-2")
 def test_checked_in_fixtures_carry_no_account_id_or_secret(repo_root: Path) -> None:
     assert fixture_leaks(repo_root / "tests" / "fixtures") == []
 
@@ -151,6 +153,7 @@ _FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
     ids=["scrubbed-placeholder", "real-account-id", "access-key-id", "13-digit-timestamp", "private-key",
          "digits-inside-a-sha256", "digits-between-letters"],
 )
+@pytest.mark.covers("1.13:AC-2")
 def test_fixture_scan_flags_unscrubbed_values(
     tmp_path: Path, content: str, expected: list[str]
 ) -> None:
@@ -160,6 +163,7 @@ def test_fixture_scan_flags_unscrubbed_values(
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-2")
 def test_fixture_scan_reports_terraform_locations_without_values(tmp_path: Path) -> None:
     import json
 
@@ -181,6 +185,7 @@ def test_fixture_scan_reports_terraform_locations_without_values(tmp_path: Path)
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.13:AC-2")
 def test_fixture_scan_redacts_secrets_from_json_pointer(tmp_path: Path) -> None:
     import json
 

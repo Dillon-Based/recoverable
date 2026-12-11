@@ -11,6 +11,7 @@ from recoverable.adapters.probes.http import NoRedirect, payment_probe_once, pro
 from recoverable.cli import main as cli
 
 
+@pytest.mark.covers("1.1:AC-2")
 def test_probe_success_and_http_failure():
     class Response:
         status = 200
@@ -27,6 +28,7 @@ def test_probe_success_and_http_failure():
     assert NoRedirect().redirect_request(None, None, 302, "Found", {}, "http://other.invalid") is None
 
 
+@pytest.mark.covers("1.1:AC-2", "1.12:verify")
 def test_probe_reports_failures_and_continues_on_one_second_schedule():
     now = [0.0]
     lines = []
@@ -121,6 +123,7 @@ def test_stamp_is_taken_before_the_request_runs():
     assert cli.stamped(slow, now=lambda: clock[0])("x") == (False, "2026-12-08T10:00:00.000000Z timed out")
 
 
+@pytest.mark.covers("1.8:AC-1", "1.8:AC-2")
 def test_catalog_requests_and_timelines():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from pathlib import Path
@@ -160,6 +163,7 @@ def test_catalog_requests_and_timelines():
     assert len([row for row in seen if row[0] == "/balance"]) == 2
 
 
+@pytest.mark.covers("1.8:AC-2")
 def test_catalog_independence_and_worker_errors():
     from pathlib import Path
     from threading import Event
@@ -194,6 +198,7 @@ def test_catalog_rejects_invalid_before_start():
         run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
 
 
+@pytest.mark.covers("1.8:AC-2")
 def test_catalog_http_errors_and_total_header_deadline():
     import time
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -237,6 +242,7 @@ def test_catalog_http_errors_and_total_header_deadline():
         server.server_close()
 
 
+@pytest.mark.covers("1.8:AC-2")
 def test_catalog_connection_error_has_null_status():
     from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
     from recoverable.adapters.probes.http import catalog_probe_once

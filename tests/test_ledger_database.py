@@ -10,6 +10,7 @@ from tests.support.sample_app import load
 ledger = load("ledger_svc")
 
 
+@pytest.mark.covers("1.6:AC-3")
 def test_postgres_concurrent_migration_preserves_legacy_rows():
     dsn = os.environ.get("RECOVERABLE_TEST_POSTGRES_DSN")
     if not dsn:

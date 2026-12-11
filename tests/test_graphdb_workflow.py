@@ -24,6 +24,7 @@ def _runs(job: dict) -> list[str]:
     return [" ".join(step["run"].split()) for step in job["steps"] if "run" in step]
 
 
+@pytest.mark.covers("10.3:AC-1", "10.3:AC-2")
 def test_graphdb_job_runs_the_tests_against_the_compose_image(repo_root: Path) -> None:
     compose = yaml.safe_load((repo_root / "graphdb/compose.yaml").read_text())["services"]["neo4j"]
     job = _jobs(repo_root)["graphdb"]
@@ -39,6 +40,7 @@ def test_graphdb_job_runs_the_tests_against_the_compose_image(repo_root: Path) -
     assert any(re.search(r"reconcile_test_counts\.py \S+ graphdb$", run) for run in runs)
 
 
+@pytest.mark.covers("2.4:AC-2", "10.1:AC-2", "10.2:AC-2")
 def test_default_test_job_stays_offline(repo_root: Path) -> None:
     job = _jobs(repo_root)["test"]
     selections = [run for run in _runs(job) if "pytest" in run]

@@ -12,8 +12,12 @@ test-p0:
 	uv run pytest -m "p0 and not live" -x
 
 # Operator only, after `make demo`: needs the deployed estate and AWS credentials.
+# Records each live test's outcome per criterion it covers, for the traceability trace.
+# Planning files live only in the main checkout, so a worktree writes there too.
+LIVE_RESULTS ?= $(shell dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/_bmad-output/test-artifacts/live-verification-results.json
+
 test-live:
-	RECOVERABLE_LIVE=1 uv run pytest -m live
+	RECOVERABLE_LIVE=1 uv run pytest -m live --live-results=$(LIVE_RESULTS)
 
 lint-imports:
 	uv run lint-imports

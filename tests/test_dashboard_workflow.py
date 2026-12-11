@@ -18,6 +18,7 @@ def _job(repo_root: Path) -> dict:
     return yaml.safe_load((repo_root / ".github/workflows/test.yml").read_text())["jobs"]["dashboard"]
 
 
+@pytest.mark.covers("8.1:AC-4")
 def test_dashboard_job_runs_the_checks_on_node_24_with_pinned_actions(repo_root: Path) -> None:
     job = _job(repo_root)
     assert "if" not in job and "continue-on-error" not in job

@@ -108,6 +108,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.parametrize("name", ["committed", "config-svc behind api", "non-critical", "cycle"])
+@pytest.mark.covers("10.2:AC-1")
 def test_queries_equal_core_graph(name):
     graph, services = _fixtures()[name]
     load(DEFAULT_URI, graph, services)
@@ -121,6 +122,7 @@ def test_queries_equal_core_graph(name):
     assert tuple(_risks()) == concentration_risks(graph)
 
 
+@pytest.mark.covers("10.2:AC-1")
 def test_committed_answers():
     _loaded("committed")
     assert _risks() == ["api", "ledger-svc", "postgres"]
@@ -132,6 +134,7 @@ def test_committed_answers():
     ]
 
 
+@pytest.mark.covers("10.2:AC-1")
 def test_config_svc_behind_api_is_a_risk_of_both():
     _loaded("config-svc behind api")
     for service in ("make-a-payment", "view-balance"):
@@ -140,6 +143,7 @@ def test_config_svc_behind_api_is_a_risk_of_both():
     assert "config-svc" in _risks()
 
 
+@pytest.mark.covers("10.2:AC-1")
 def test_noncritical_stays_in_blast_radius_but_not_the_risks():
     graph = _loaded("non-critical")
     rows = {row["component"]: row for row in _dependency_rows("make-a-payment")}
@@ -156,6 +160,7 @@ def test_does_not_call_is_never_entered():
     assert {"api", "ledger-svc", "postgres"} <= components
 
 
+@pytest.mark.covers("10.2:AC-1")
 def test_cycle_lists_each_component_once():
     _loaded("cycle")
     assert [row["component"] for row in _dependency_rows("make-a-payment")] == ["api", "redis"]

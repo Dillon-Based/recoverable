@@ -10,11 +10,13 @@ def run(*args):
     return subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", *map(str, args)], capture_output=True, text=True)
 
 
+@pytest.mark.covers("1.4:AC-1")
 def test_default_catalog():
     result = run()
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.covers("1.4:AC-2")
 def test_duplicate_service_id(tmp_path):
     path = tmp_path / "services.yaml"
     path.write_text("services:\n  make-a-payment: {}\n  make-a-payment: {}\n")
@@ -24,6 +26,7 @@ def test_duplicate_service_id(tmp_path):
     assert "Traceback" not in result.stderr
 
 
+@pytest.mark.covers("1.4:AC-2")
 def test_semantic_error_names_file_id_and_field(tmp_path):
     text = Path("services.yaml").read_text().replace("entry_point: api", "entry_point: unknown", 1)
     path = tmp_path / "invalid.yaml"

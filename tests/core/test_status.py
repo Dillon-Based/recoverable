@@ -62,6 +62,7 @@ def test_fixture_graph_has_nine_critical_dependencies():
     assert len(PAIRS) == 9
 
 
+@pytest.mark.covers("4.2:verify")
 def test_no_records_is_all_untested_and_zero_coverage():
     report = _statuses([])
     assert {d.status for d in report.dependencies} == {DependencyStatus.UNTESTED}
@@ -73,6 +74,7 @@ def test_no_records_is_all_untested_and_zero_coverage():
     ("days", "status"),
     [(89, DependencyStatus.PASSING), (90, DependencyStatus.PASSING), (91, DependencyStatus.STALE)],
 )
+@pytest.mark.covers("4.2:verify")
 def test_staleness_boundary(experiment, days, status):
     report = _statuses([experiment(timedelta(days=days))])
     assert {d.status for d in report.dependencies} == {status}
@@ -83,6 +85,7 @@ def test_failed_result_that_is_old_is_stale_not_failing(experiment):
     assert {d.status for d in report.dependencies} == {DependencyStatus.STALE}
 
 
+@pytest.mark.covers("4.2:verify")
 def test_failed_and_aborted_results_are_failing(experiment):
     assert {d.status for d in _statuses([experiment(timedelta(days=1), passed=False)]).dependencies} == {
         DependencyStatus.FAILING
@@ -93,6 +96,7 @@ def test_failed_and_aborted_results_are_failing(experiment):
 
 
 @pytest.mark.parametrize(("failing", "coverage"), [(0, "9/9"), (1, "8/9"), (2, "7/9")])
+@pytest.mark.covers("4.2:verify", "5.6:verify")
 def test_overall_coverage(experiment, failing, coverage):
     records = [experiment(timedelta(days=5), PAIRS[failing:])]
     if failing:

@@ -125,6 +125,7 @@ def _run(estate, *, component="card-network", variant=None, tags=DEMO, put_error
     return ssm
 
 
+@pytest.mark.covers("5.4:AC-1")
 def test_card_network_records_and_refreshes_the_runbook(estate, capsys):
     root = estate[0]
     ssm = _run(estate)
@@ -140,6 +141,7 @@ def test_card_network_records_and_refreshes_the_runbook(estate, capsys):
     assert "make-a-payment: Passed" in capsys.readouterr().out
 
 
+@pytest.mark.covers("5.4:AC-2")
 def test_interrupt_mid_fault_restores_the_switch_and_records_nothing(estate):
     root, switch, _ = estate
 
@@ -170,6 +172,7 @@ def test_stop_that_raises_once_is_retried(estate):
     assert ssm.history == ["fail", "ok"]
 
 
+@pytest.mark.covers("5.4:AC-3")
 def test_untagged_makes_no_fault_call(estate, capsys):
     root, switch, _ = estate
     with pytest.raises(SystemExit) as exc:
@@ -221,6 +224,7 @@ def test_a_probe_that_stays_down_after_recovery_is_a_recorded_failure(estate, ca
     assert "Failed" in capsys.readouterr().out
 
 
+@pytest.mark.covers("5.1:AC-2")
 def test_a_probe_that_never_succeeds_misses_the_baseline(estate, capsys):
     root, switch, _ = estate
     with pytest.raises(SystemExit) as exc:
@@ -230,6 +234,7 @@ def test_a_probe_that_never_succeeds_misses_the_baseline(estate, capsys):
     assert not (root / "ledger").exists()
 
 
+@pytest.mark.covers("5.4:AC-2")
 def test_sigterm_mid_fault_rolls_back_and_restores_the_handler(estate):
     root, switch, _ = estate
     previous = signal.getsignal(signal.SIGTERM)

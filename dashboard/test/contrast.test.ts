@@ -34,7 +34,7 @@ describe("contrast", () => {
   });
   for (const fg of TEXT) {
     for (const bg of BACKGROUNDS) {
-      it(`${fg} on ${bg} meets AA (4.5:1)`, () => {
+      it(`[8.4:AC-1] ${fg} on ${bg} meets AA (4.5:1)`, () => {
         expect(ratio(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5);
       });
     }

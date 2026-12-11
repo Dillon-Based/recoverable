@@ -41,6 +41,7 @@ def _serve(routes: dict) -> tuple[Replay, str, object]:
     return replay, api, server
 
 
+@pytest.mark.covers("6.3:AC-1", "6.5:verify")
 def test_first_run_posts_the_printed_comment_once_and_a_rerun_updates_it():
     replay, api, server = _serve({
         ("GET", LIST): ["list-empty", "list-page-one"],
@@ -62,6 +63,7 @@ def test_first_run_posts_the_printed_comment_once_and_a_rerun_updates_it():
     assert first.stdout.startswith(MARKER) and first.stdout == second.stdout
 
 
+@pytest.mark.covers("6.3:AC-3")
 def test_untested_dependencies_are_posted_and_exit_zero(tmp_path):
     replay, api, server = _serve({("GET", LIST): ["list-empty"], ("POST", COMMENTS): ["create"]})
     try:
@@ -74,6 +76,7 @@ def test_untested_dependencies_are_posted_and_exit_zero(tmp_path):
     assert replay.requests[-1][2] == {"body": result.stdout}
 
 
+@pytest.mark.covers("6.3:AC-3")
 def test_forbidden_post_exits_one_naming_repo_and_pull_request_without_a_traceback():
     replay, api, server = _serve({("GET", LIST): ["forbidden"]})
     try:

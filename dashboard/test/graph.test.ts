@@ -17,13 +17,13 @@ function model(data: SiteData) {
 describe("graph model", () => {
   const data = fixture("graph");
 
-  it("has one node per Component and one edge per exported edge", () => {
+  it("[8.5:AC-1] has one node per Component and one edge per exported edge", () => {
     const cy = model(data);
     expect(cy.nodes().map((n) => n.id()).sort()).toEqual(data.components.map((c) => c.id).sort());
     expect(cy.edges()).toHaveLength(data.edges.length);
   });
 
-  it("marks redis Failing with the solid red ring", () => {
+  it("[8.5:AC-1] marks redis Failing with the solid red ring", () => {
     const redis = model(data).getElementById("redis");
     expect(redis.hasClass("failing")).toBe(true);
     expect(redis.style("border-width")).toBe("4px");
@@ -31,7 +31,7 @@ describe("graph model", () => {
     expect(model(data).getElementById("api").hasClass("failing")).toBe(false);
   });
 
-  it("marks card-network Third-Party with a double amber ring", () => {
+  it("[8.5:AC-1] marks card-network Third-Party with a double amber ring", () => {
     const node = model(data).getElementById("card-network");
     expect(node.hasClass("third-party")).toBe(true);
     expect(node.style("border-style")).toBe("double");
@@ -45,7 +45,7 @@ describe("graph model", () => {
     expect(node.style("outline-width")).toBe("3px");
   });
 
-  it("dashes the hidden coupling edge only", () => {
+  it("[8.5:AC-1] dashes the hidden coupling edge only", () => {
     const cy = model(data);
     const hidden = cy.edges(".hidden");
     expect(hidden).toHaveLength(data.edges.filter((e) => e.hidden_coupling).length);
@@ -53,7 +53,7 @@ describe("graph model", () => {
     expect(cy.edges().not(".hidden")[0].style("line-style")).toBe("solid");
   });
 
-  it("never gives a larger Blast Radius a smaller dot", () => {
+  it("[8.5:AC-3] never gives a larger Blast Radius a smaller dot", () => {
     const cy = model(data);
     const sized = data.components.map((c) => ({
       r: c.blast_radius.length,
@@ -99,7 +99,7 @@ describe("graph model", () => {
 describe("component detail", () => {
   const data = fixture("graph");
 
-  it("lists both Business Services for postgres", () => {
+  it("[8.5:AC-2] lists both Business Services for postgres", () => {
     const detail = componentDetail(data, "postgres")!;
     expect(detail.blastRadius).toBe(2);
     expect(detail.services.map((s) => s.name)).toEqual(["Make a payment", "View balance"]);
@@ -119,7 +119,7 @@ describe("graph view", () => {
     root = document.getElementById("app")!;
   });
 
-  it("switches from the rail and fills the panel on selection", () => {
+  it("[8.5:AC-2] switches from the rail and fills the panel on selection", () => {
     render(root, data, { headless: true });
     (root.querySelectorAll(".rail button")[1] as HTMLButtonElement).click();
     expect(root.querySelector(".rail .active")?.textContent).toBe("Dependency graph");

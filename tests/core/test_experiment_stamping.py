@@ -49,6 +49,7 @@ def build(graph_json, repo_map, as_of, new_id):
 @pytest.mark.parametrize(
     ("target", "controls"), [("card-network", THIRD_PARTY), ("redis", OTHER)]
 )
+@pytest.mark.covers("2.3:AC-1")
 def test_record_is_stamped_and_loads_back_equal(build, repo_map, tmp_path, target, controls):
     record = build(target_component=target, results=[builders.result("make-a-payment", target)])
 
@@ -59,6 +60,7 @@ def test_record_is_stamped_and_loads_back_equal(build, repo_map, tmp_path, targe
     assert record.control_map_version == repo_map.version
 
 
+@pytest.mark.covers("2.1:AC-1")
 def test_discovery_record_gains_no_experiment_controls(graph_json, repo_map, as_of, new_id):
     record = build_discovery_record(
         graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=repo_map
@@ -83,6 +85,7 @@ def test_condition_selects_links_by_the_target(build, target, control):
     assert record.controls == (control,)
 
 
+@pytest.mark.covers("2.3:AC-2")
 def test_results_are_ordered_by_business_service_then_component(build):
     results = [
         builders.result("view-balance", "api"),

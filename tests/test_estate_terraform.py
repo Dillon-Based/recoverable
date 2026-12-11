@@ -56,6 +56,7 @@ def _closure(blocks: dict[str, str], roots: list[str]) -> set[str]:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.2:AC-3")
 def test_no_payments_svc_resource_references_postgres(repo_root: Path) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra" / "estate").glob("*.tf")))
     blocks = _blocks(text)
@@ -70,6 +71,7 @@ def test_no_payments_svc_resource_references_postgres(repo_root: Path) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.2:AC-1", "1.2:AC-3")
 def test_ledger_svc_does_reference_postgres_by_terraform(repo_root: Path) -> None:
     """Control: the declared path is wired by reference, so the check above can fail."""
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra" / "estate").glob("*.tf")))
@@ -88,6 +90,7 @@ def test_ledger_svc_does_reference_postgres_by_terraform(repo_root: Path) -> Non
     ("", 'family = "task }"'),
     (" /* { */", ""),
 ])
+@pytest.mark.covers("1.2:AC-3")
 def test_block_braces_in_comments_and_strings_do_not_hide_references(
     header_comment: str, decoy: str
 ) -> None:
@@ -189,6 +192,7 @@ def _assert_endpoint_expressions(text: str) -> None:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.7:AC-3", "1.9:AC-2", "1.14:AC-1", "1.14:AC-3", "5.3:AC-1", "5.3:AC-2")
 def test_empty_state_plan_and_configuration(repo_root: Path) -> None:
     import json
     estate = repo_root / "infra/estate"
@@ -207,6 +211,7 @@ def test_empty_state_plan_and_configuration(repo_root: Path) -> None:
     ("aws_ecs_service.api", "tags", {"recoverable:component": "api"}),
     ("aws_ecs_service.payments_svc", "tags", {}),
 ])
+@pytest.mark.covers("1.14:AC-1")
 def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: str, value: object) -> None:
     import json
     plan = json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
@@ -224,6 +229,7 @@ def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: st
     ("aws_ssm_parameter.database_url.arn", '"literal"'),
     ("${aws_db_instance.postgres.address}", "literal"),
 ])
+@pytest.mark.covers("1.14:AC-1")
 def test_endpoint_checks_reject_literal_source(repo_root: Path, old: str, new: str) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
     assert old in text
@@ -232,6 +238,7 @@ def test_endpoint_checks_reject_literal_source(repo_root: Path, old: str, new: s
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.14:AC-1")
 def test_source_binding_rejects_mutation(repo_root: Path, tmp_path: Path) -> None:
     import json
     import shutil
@@ -317,6 +324,7 @@ def _components_only_through_a_local(text: str) -> list[str]:
 
 
 @pytest.mark.p1
+@pytest.mark.covers("1.14:AC-1")
 def test_no_ecs_resource_reaches_a_component_only_through_a_local(repo_root: Path) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
 
@@ -347,6 +355,7 @@ def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: s
     assert violations == ["aws_ecs_task_definition.api -> payments-svc"]
 
 
+@pytest.mark.covers("1.7:AC-3")
 def test_card_network_access_and_wiring(repo_root: Path) -> None:
     text = (repo_root / "infra/estate/payments.tf").read_text()
     blocks = _blocks(text)

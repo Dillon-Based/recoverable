@@ -44,6 +44,7 @@ def _status() -> str:
     return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
+@pytest.mark.covers("6.1:AC-1", "6.1:AC-3")
 def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_path):
     head = _head(tmp_path)
     before = _status()
@@ -56,6 +57,7 @@ def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_pa
     assert _status() == before
 
 
+@pytest.mark.covers("6.1:AC-2")
 def test_identical_graphs_say_there_is_no_change():
     result = _run()
     assert result.returncode == 0, result.stderr

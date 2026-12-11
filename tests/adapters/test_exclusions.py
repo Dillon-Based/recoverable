@@ -16,6 +16,7 @@ SAMPLE = ROOT / "tests/fixtures/discovery/live-resources.json"
 
 
 @pytest.mark.p0
+@pytest.mark.covers("3.5:AC-1")
 def test_the_sample_listing_leaves_nothing_unmanaged() -> None:
     assert find_unmanaged(read_listing(SAMPLE), [], [], load_exclusions(COMMITTED)) == ()
 
