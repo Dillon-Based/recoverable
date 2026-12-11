@@ -100,7 +100,7 @@ def check(
         if missing:
             _fail(path, MissingDependencies(f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"))
     try:
-        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of)), policies)
+        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records)), policies)
     except ConftestError as exc:
         _fail("conftest" if isinstance(exc, ConftestMissing) else policies, exc)
     try:

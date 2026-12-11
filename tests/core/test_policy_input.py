@@ -9,8 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+from recoverable.adapters.ledger_store import load_records
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import build, to_bytes
+from recoverable.core.status import dependency_statuses
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
@@ -26,8 +28,20 @@ def test_same_inputs_give_identical_bytes():
 
 def test_keys_and_canonical_form():
     document = build(GRAPH, GRAPH, CATALOG, AS_OF)
-    assert sorted(document) == ["as_of", "base", "catalog", "proposed"]
+    assert sorted(document) == ["as_of", "base", "catalog", "coverage", "proposed"]
     assert document["as_of"] == "2026-12-07T12:00:00Z"
     raw = to_bytes(document)
     assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()
     assert json.loads(raw)["base"]["edges"] and all("from" in e for e in json.loads(raw)["base"]["edges"])
+
+
+def test_coverage_equals_core_status_for_the_same_graph_and_records():
+    records = load_records(ROOT / "tests/fixtures/ledgers/full-coverage-one-failed")
+    report = dependency_statuses(GRAPH, records, as_of=AS_OF)
+    coverage = build(GRAPH, GRAPH, CATALOG, AS_OF, records)["coverage"]["proposed"]
+    services = {d.business_service for d in report.dependencies}
+    assert set(coverage) == services
+    for service in services:
+        expected = report.coverage(service)
+        assert coverage[service] == {"passing": expected.passing, "total": expected.total}
+    assert any(c["passing"] < c["total"] for c in coverage.values())

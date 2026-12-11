@@ -111,7 +111,7 @@ def test_added_third_party_is_one_advisory_finding_and_exit_0(tmp_path):
 
 
 def test_no_added_third_party_has_no_policy_section(tmp_path):
-    assert "Policy Findings" not in _run(head=_head(tmp_path)).stdout
+    assert "Policy Findings" not in _run().stdout
 
 
 def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_path):
@@ -125,3 +125,16 @@ def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_pa
     env = {**os.environ, "PATH": ""}
     result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env)
     assert result.returncode == 1 and result.stdout == "" and "conftest" in result.stderr
+
+
+def test_service_below_80_is_a_named_advisory_finding_and_exit_0(tmp_path):
+    result = _run(head=_head(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert (
+        "- `coverage-below-80` (advisory): Business Service make-a-payment has Coverage 5/7 (71%), below 80%\n"
+        "- `coverage-below-80` (advisory): Business Service view-balance has Coverage 3/4 (75%), below 80%\n"
+    ) in result.stdout
+
+
+def test_services_at_or_above_80_have_no_coverage_finding():
+    assert "coverage-below-80" not in _run().stdout

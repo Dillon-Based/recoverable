@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.model.graph import Graph
+from recoverable.core.status import dependency_statuses
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import Record
 
 
 @dataclass(frozen=True)
@@ -19,13 +25,26 @@ class PolicyFinding:
     message: str
 
 
-def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime) -> dict:
-    """The policy input; the same arguments give the same document."""
+def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[str, dict[str, int]]:
+    """Per Business Service Coverage from `core.status`; Rego only compares these counts (AD-3)."""
+    report = dependency_statuses(graph, records, as_of=as_of)
+    services = sorted({d.business_service for d in report.dependencies})
+    return {s: {"passing": report.coverage(s).passing, "total": report.coverage(s).total} for s in services}
+
+
+def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime, records: Iterable[Record] = ()) -> dict:
+    """The policy input; the same arguments give the same document.
+
+    `coverage.proposed` maps each Business Service with a Critical Dependency in the proposed graph to its
+    passing and total counts, from the same ledger `records` and `as_of` as the rest of the check.
+    """
+    records = tuple(records)
     return {
         "as_of": as_of.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "base": base.model_dump(mode="json", by_alias=True),
         "proposed": proposed.model_dump(mode="json", by_alias=True),
         "catalog": catalog,
+        "coverage": {"proposed": _coverage(proposed, records, as_of)},
     }
 
 
