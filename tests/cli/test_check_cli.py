@@ -53,6 +53,8 @@ def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_pa
     assert first.stdout.startswith(f"{MARKER}\n")
     assert first.stdout.splitlines().count("- `config-svc`") == 2 and "- `config-svc`: `make-a-payment`, `view-balance`" in first.stdout
     assert first.stdout.count("```diff") == 2
+    assert "## Policy Findings" in first.stdout
+    assert "- `concentration-risk-new-or-widened` (advisory): new Concentration Risk config-svc: make-a-payment, view-balance" in first.stdout
     assert _run(head=head).stdout == first.stdout
     assert _status() == before
 

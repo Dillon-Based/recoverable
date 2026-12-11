@@ -28,7 +28,7 @@ def test_same_inputs_give_identical_bytes():
 
 def test_keys_and_canonical_form():
     document = build(GRAPH, GRAPH, CATALOG, AS_OF)
-    assert sorted(document) == ["as_of", "base", "catalog", "coverage", "proposed"]
+    assert sorted(document) == ["as_of", "base", "catalog", "concentration_risks", "coverage", "proposed"]
     assert document["as_of"] == "2026-12-07T12:00:00Z"
     raw = to_bytes(document)
     assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()
@@ -45,3 +45,14 @@ def test_coverage_equals_core_status_for_the_same_graph_and_records():
         expected = report.coverage(service)
         assert coverage[service] == {"passing": expected.passing, "total": expected.total}
     assert any(c["passing"] < c["total"] for c in coverage.values())
+
+
+def test_concentration_risks_equal_core_graph_for_the_same_graphs():
+    from recoverable.core.graph import concentration_risks
+
+    risks = build(GRAPH, GRAPH, CATALOG, AS_OF)["concentration_risks"]
+    for side in ("base", "proposed"):
+        assert tuple(risks[side]) == concentration_risks(GRAPH)
+        for component, services in risks[side].items():
+            critical = {d.business_service for d in GRAPH.dependencies if d.critical and d.component == component}
+            assert services == sorted(critical) and len(services) >= 2

@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.graph import concentration_risks
 from recoverable.core.model.graph import Graph
 from recoverable.core.status import dependency_statuses
 
@@ -32,6 +33,14 @@ def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[
     return {s: {"passing": report.coverage(s).passing, "total": report.coverage(s).total} for s in services}
 
 
+def _risks(graph: Graph) -> dict[str, list[str]]:
+    """Each Concentration Risk from `core.graph` with the Business Services that critically depend on it."""
+    return {
+        component: sorted({d.business_service for d in graph.dependencies if d.critical and d.component == component})
+        for component in concentration_risks(graph)
+    }
+
+
 def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime, records: Iterable[Record] = ()) -> dict:
     """The policy input; the same arguments give the same document.
 
@@ -45,6 +54,7 @@ def build(base: Graph, proposed: Graph, catalog: dict, as_of: datetime, records:
         "proposed": proposed.model_dump(mode="json", by_alias=True),
         "catalog": catalog,
         "coverage": {"proposed": _coverage(proposed, records, as_of)},
+        "concentration_risks": {"base": _risks(base), "proposed": _risks(proposed)},
     }
 
 
