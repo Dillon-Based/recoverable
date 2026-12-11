@@ -163,6 +163,10 @@ CASES = {
     ("fis", "experiment-template"): (
         _arn("fis", "experiment-template/EXT1"), "fis get-experiment-template",
         {"experimentTemplate": {"id": "EXT1"}}, _error("ResourceNotFoundException")),
+    ("fis", "experiment"): (
+        _arn("fis", "experiment/EXP1"), "fis get-experiment",
+        {"experiment": {"state": {"status": "running"}}},
+        {"experiment": {"state": {"status": "completed"}}}),
 }
 
 
@@ -200,6 +204,31 @@ def test_ghost_of_a_deleted_resource_is_clean(
     capsys: pytest.CaptureFixture[str], arn: str, call: str, exists: dict, gone: object
 ) -> None:
     code, out, _ = _run(capsys, _case_responses(arn, call, gone))
+
+    assert code == 0, out
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize("status", ["completed", "stopped", "failed", "cancelled"])
+def test_finished_fis_experiment_is_history_not_a_leftover(
+    capsys: pytest.CaptureFixture[str], status: str
+) -> None:
+    arn = _arn("fis", "experiment/EXP1")
+    response = {"experiment": {"state": {"status": status}}}
+    responses = _case_responses(arn, "fis get-experiment", response)
+
+    code, out, _ = _run(capsys, responses)
+
+    assert code == 0, out
+
+
+@pytest.mark.p1
+def test_fis_experiment_that_no_longer_exists_is_clean(capsys: pytest.CaptureFixture[str]) -> None:
+    arn = _arn("fis", "experiment/EXP1")
+
+    gone = _error("ResourceNotFoundException")
+
+    code, out, _ = _run(capsys, _case_responses(arn, "fis get-experiment", gone))
 
     assert code == 0, out
 
