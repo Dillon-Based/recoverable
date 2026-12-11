@@ -36,6 +36,7 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
     script = tmp_path / "scripts" / "demo.sh"
     script.parent.mkdir()
     shutil.copy(repo_root / "scripts" / "demo.sh", script)
+    shutil.copy(repo_root / "scripts" / "aws-creds.sh", script.parent / "aws-creds.sh")
     (tmp_path / "bin").mkdir()
     for name, body in STUBS.items():
         stub = tmp_path / "bin" / name
@@ -104,11 +105,16 @@ case "$*" in
 esac
 """
 DEMO_STUBS = {
-    "aws": '[[ "$*" != "configure export-credentials --format env" ]] || echo "export AWS_ACCESS_KEY_ID=fresh"\n',
+    # The recoverable-terraform profile exists only when STUB_TF_PROFILE is set.
+    "aws": 'case "$*" in\n'
+           '  "configure export-credentials --format env") echo "export AWS_ACCESS_KEY_ID=fresh" ;;\n'
+           '  "configure get credential_process --profile recoverable-terraform")\n'
+           '    [[ -n "${STUB_TF_PROFILE:-}" ]] || exit 1; echo "aws configure export-credentials --profile default" ;;\n'
+           'esac\n',
     "docker": "exit 0\n",
     "git": DEMO_LOG,
     "npm": DEMO_NPM,
-    "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"\n'
+    "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none} ${AWS_PROFILE:-none}" >>"$STUB_ROOT/keys"\n'
                  'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
     "uv": DEMO_UV,
 }
@@ -122,7 +128,7 @@ def _demo(repo_root: Path, tmp_path: Path, seed: tuple[str, ...] = (), **env: st
         old.parent.mkdir(parents=True, exist_ok=True)
         old.write_text('{"target_component": "redis"}\n')
     (tmp_path / "scripts").mkdir()
-    for name in ("demo.sh", "discover.sh", "experiment.sh", "build-pages.sh"):
+    for name in ("demo.sh", "discover.sh", "experiment.sh", "build-pages.sh", "aws-creds.sh"):
         shutil.copy(repo_root / "scripts" / name, tmp_path / "scripts" / name)
     shutil.copy(repo_root / "experiments.yaml", tmp_path / "experiments.yaml")
     (tmp_path / "bin").mkdir()
@@ -177,8 +183,30 @@ def test_only_terraform_gets_exported_credentials(repo_root: Path, tmp_path: Pat
 
     assert result.returncode == 0, result.stderr
     keys = (tmp_path / "keys").read_text().splitlines()
-    assert {line for line in keys if line.startswith("terraform ")} == {"terraform fresh"}
+    assert {line for line in keys if line.startswith("terraform ")} == {"terraform fresh none"}
     assert {line for line in keys if line.startswith("uv ")} == {"uv none"}
+
+
+@pytest.mark.p1
+def test_terraform_uses_the_refreshing_profile_when_it_exists(repo_root: Path, tmp_path: Path) -> None:
+    """With the recoverable-terraform profile the provider refreshes its own keys mid-apply, so
+    Terraform runs on the profile alone: no exported keys, not even ones the shell carries."""
+    result, _ = _demo(repo_root, tmp_path, STUB_TF_PROFILE="1", AWS_ACCESS_KEY_ID="shell-key")
+
+    assert result.returncode == 0, result.stderr
+    keys = (tmp_path / "keys").read_text().splitlines()
+    assert {line for line in keys if line.startswith("terraform ")} == {"terraform none recoverable-terraform"}
+
+
+@pytest.mark.p1
+def test_exported_login_keys_stop_the_run_before_any_step(repo_root: Path, tmp_path: Path) -> None:
+    """Keys exported from `aws login` expire 15 minutes later and override it everywhere; a first
+    demo-up outlives them and leaves an errored.tfstate. Refuse to start and say how to clear them."""
+    result, calls = _demo(repo_root, tmp_path, AWS_ACCESS_KEY_ID="stale", AWS_CREDENTIAL_EXPIRATION="2026-12-11T16:00:00Z")
+
+    assert result.returncode == 1
+    assert "unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION" in result.stderr
+    assert not (tmp_path / "keys").exists() and calls == []
 
 
 @pytest.mark.p1
