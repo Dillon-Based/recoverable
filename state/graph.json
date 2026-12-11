@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-10T23:45:02Z",
+  "as_of": "2026-12-11T19:07:38Z",
   "basis": "state",
   "components": [
     {
@@ -134,27 +134,6 @@
     }
   ],
   "schema_version": 1,
-  "unmanaged_resources": [
-    {
-      "id": "internet-gateway/igw-0f7cdf7899211d4b4",
-      "type": "ec2:internet-gateway"
-    },
-    {
-      "id": "subnet-route-table-association/rtbassoc-080cd135dc132d0ff",
-      "type": "ec2:subnet-route-table-association"
-    },
-    {
-      "id": "subnet-route-table-association/rtbassoc-0f0d43b6d2c7cde3e",
-      "type": "ec2:subnet-route-table-association"
-    },
-    {
-      "id": "vpc-block-public-access-options",
-      "type": "ec2:vpc-block-public-access-options"
-    },
-    {
-      "id": "hostedzone/Z05482812IJ3J0AS8O782",
-      "type": "route53:hostedzone"
-    }
-  ],
+  "unmanaged_resources": [],
   "unmapped_peers": []
 }
