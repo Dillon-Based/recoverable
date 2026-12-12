@@ -19,6 +19,14 @@ from recoverable.core.model.graph import Graph
 pytestmark = pytest.mark.p1
 
 TEMPLATE = "aws_fis_experiment_template"
+# The FIS templates the estate plan creates: one per `adapter: fis` entry plus the spike.
+PLANNED_TEMPLATES = {
+    f"{TEMPLATE}.{name}"
+    for name in (
+        "postgres", "redis", "redis_blackhole_spike", "redis_forced_abort",
+        "stop_api", "stop_ledger", "stop_payments",
+    )
+}
 
 
 @pytest.fixture
@@ -62,6 +70,7 @@ def test_every_fis_entry_has_a_planned_demo_tagged_template(specs, planned_templ
 
 @pytest.mark.covers("5.3:AC-2")
 def test_no_template_carries_a_component_tag(planned_templates) -> None:
+    assert set(planned_templates) == PLANNED_TEMPLATES
     for address, template in planned_templates.items():
         assert "recoverable:component" not in (template.get("tags") or {}), address
 

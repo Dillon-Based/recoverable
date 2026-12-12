@@ -23,6 +23,7 @@ pytestmark = [pytest.mark.graphdb, pytest.mark.p2]
 REPO = Path(__file__).resolve().parents[2]
 GRAPH = REPO / "tests/fixtures/discovery/graph.json"
 CATALOG = REPO / "services.yaml"
+FIXTURE_COMPONENTS = {"api", "card-network", "ledger-svc", "payments-svc", "postgres", "redis"}
 QUERY = (REPO / "graphdb/queries/blast-radius.cypher").read_text(encoding="utf-8")
 
 
@@ -51,6 +52,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
 
 @pytest.mark.covers("10.1:AC-1")
 def test_query_equals_core_for_every_component(graph, loaded):
+    assert {c.id for c in graph.components} == FIXTURE_COMPONENTS
     for component in graph.components:
         rows = run_query(DEFAULT_URI, QUERY, {"component": component.id})
         assert tuple(row["id"] for row in rows) == blast_radius(graph, component.id), component.id
