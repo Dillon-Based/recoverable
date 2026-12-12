@@ -19,6 +19,7 @@ ACCOUNT = "123456789012"
 def test_live_simulator_denies_both_roles_and_allows_the_tagged_control() -> None:
     rows = simulate(aws_cli)
 
+    assert [r["id"] for r in rows] == [row_id for row_id, *_ in ROWS]
     assert [f"{r['id']}: {r['decision']}" for r in rows if not r["passed"]] == []
 
 
@@ -42,7 +43,7 @@ def _fake_runner(decision: str, attached: Sequence[dict] = ()):
 def test_an_unrelated_deny_does_not_pass_a_denial_row() -> None:
     rows = simulate(_fake_runner("explicitDeny"))
 
-    assert not any(row["passed"] for row in rows)
+    assert {row["id"]: row["passed"] for row in rows} == {row_id: False for row_id, *_ in ROWS}
 
 
 @pytest.mark.p1

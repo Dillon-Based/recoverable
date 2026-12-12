@@ -111,9 +111,19 @@ def test_fis_needs_exactly_one_template(templates):
 
 
 def test_injector_for_picks_by_adapter():
-    clients = {"ssm": Ssm(), "fis": Fis([])}
-    assert isinstance(injector_for(_spec(), clients), StubSwitchInjector)
-    assert isinstance(injector_for(_spec("fis"), clients), FisInjector)
+    def no_sleep(seconds):
+        pass
+
+    # Asserting on the clients, not the class, also catches the right injector wired to the wrong client.
+    clients = {"ssm": Ssm(), "fis": Fis([_template()])}
+    injector_for(_spec(), clients, no_sleep).start("card-network", _spec())
+    assert (clients["ssm"].history, clients["fis"].started) == (["fail"], [])
+
+    clients = {"ssm": Ssm(), "fis": Fis([_template()])}
+    injector_for(_spec("fis", "api"), clients, no_sleep).start("api", _spec("fis", "api"))
+    assert clients["ssm"].history == []
+    assert [kw["experimentTemplateId"] for kw in clients["fis"].started] == ["T1"]
+
     with pytest.raises(ValueError):
         injector_for(_spec("other"), clients)
 

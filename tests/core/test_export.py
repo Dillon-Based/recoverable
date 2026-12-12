@@ -88,7 +88,6 @@ def test_blast_radius_per_component():
     assert {c["id"] for c in _export_json()["components"] if c["third_party"]} == {"card-network"}
 
 
-@pytest.mark.covers("8.2:verify")
 def _reachable(callees: dict[str, list[str]], entry_point: str, blocked: set[str]) -> set[str]:
     """Components reachable from `entry_point` along `callees`, never entering `blocked`."""
     seen, pending = {entry_point}, [entry_point]
@@ -100,6 +99,7 @@ def _reachable(callees: dict[str, list[str]], entry_point: str, blocked: set[str
     return seen
 
 
+@pytest.mark.covers("8.2:verify")
 def test_blast_radius_matches_an_independent_walk_of_the_edges():
     """P2-013: recompute each Blast Radius from the edges and entry points alone."""
     doc = _export_json()

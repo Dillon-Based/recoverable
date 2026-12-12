@@ -61,7 +61,11 @@ describe("graph model", () => {
       w: cy.getElementById(c.id).width(),
     }));
     expect(new Set(sized.map((s) => s.r)).size).toBeGreaterThan(1);
-    for (const a of sized) for (const b of sized) if (a.r > b.r) expect(a.w).toBeGreaterThan(b.w);
+    const byRadius = [...sized].sort((a, b) => a.r - b.r);
+    const widths = byRadius.map((s) => s.w);
+    expect(widths).toEqual([...widths].sort((a, b) => a - b));
+    // Equal counts share a size and different counts never do.
+    expect(new Set(sized.map((s) => s.w)).size).toBe(new Set(sized.map((s) => s.r)).size);
   });
 
   it("sizes a dot as 24 + 12 * count, with no ceiling", () => {
