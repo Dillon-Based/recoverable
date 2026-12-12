@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData, SloView } from "../src/generated/site-data";
 import { NO_SLOS, render, SLO_MARKS } from "../src/render";
+import { AA_NORMAL_TEXT, colourTokens, contrastRatio } from "./support/contrast";
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const overview = (): SiteData => JSON.parse(read("test/fixtures/overview.json"));
@@ -77,19 +78,7 @@ describe("pipeline SLO panel", () => {
 
 describe("pipeline SLO panel contrast", () => {
   const css = read("src/style.css");
-  const tokens: Record<string, string> = {};
-  for (const m of css.matchAll(/--([a-z]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) tokens[m[1]] = m[2];
-  const lum = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const ratio = (a: string, b: string) => {
-    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-  };
+  const tokens = colourTokens(css);
   // Text colours (`color:`) in the .slo rules only; borders and fills are not text.
   const used = new Set<string>();
   for (const rule of css.matchAll(/(\.slo[^{]*)\{([^}]*)\}/g)) {
@@ -99,7 +88,7 @@ describe("pipeline SLO panel contrast", () => {
   for (const name of used) {
     for (const bg of ["ground", "panel"]) {
       it(`${name} on ${bg} meets AA`, () => {
-        expect(ratio(tokens[name], tokens[bg])).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(tokens[name], tokens[bg])).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
       });
     }
   }

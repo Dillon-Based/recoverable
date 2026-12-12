@@ -89,26 +89,32 @@ def test_blast_radius_per_component():
 
 
 @pytest.mark.covers("8.2:verify")
+def _reachable(callees: dict[str, list[str]], entry_point: str, blocked: set[str]) -> set[str]:
+    """Components reachable from `entry_point` along `callees`, never entering `blocked`."""
+    seen, pending = {entry_point}, [entry_point]
+    while pending:
+        for nxt in callees.get(pending.pop(), ()):
+            if nxt not in seen and nxt not in blocked:
+                seen.add(nxt)
+                pending.append(nxt)
+    return seen
+
+
 def test_blast_radius_matches_an_independent_walk_of_the_edges():
     """P2-013: recompute each Blast Radius from the edges and entry points alone."""
     doc = _export_json()
     callees: dict[str, list[str]] = {}
     for edge in doc["edges"]:
         callees.setdefault(edge["from"], []).append(edge["to"])
-    services = CATALOG["services"]
+    reach = {
+        service_id: _reachable(callees, service["entry_point"], set(service.get("does_not_call", {})))
+        for service_id, service in CATALOG["services"].items()
+    }
+
+    assert [c["id"] for c in doc["components"]] == [c.id for c in GRAPH.components]
     for component in doc["components"]:
-        expected = []
-        for service_id, service in services.items():
-            blocked = set(service.get("does_not_call", {}))
-            seen, pending = {service["entry_point"]}, [service["entry_point"]]
-            while pending:
-                for nxt in callees.get(pending.pop(), ()):
-                    if nxt not in seen and nxt not in blocked:
-                        seen.add(nxt)
-                        pending.append(nxt)
-            if component["id"] in seen:
-                expected.append(service_id)
-        assert component["blast_radius"] == sorted(expected), component["id"]
+        expected = sorted(s for s, seen in reach.items() if component["id"] in seen)
+        assert component["blast_radius"] == expected, component["id"]
 
 
 @pytest.mark.covers("8.2:verify")
@@ -182,7 +188,9 @@ def test_a_real_day_without_seeded_files_is_not_seeded():
 
 def test_no_points_is_null_attainment_and_full_budget():
     views = _slos(())
-    assert all(v.attainment is None and v.remaining_budget == 1.0 and not v.seeded for v in views)
+    assert {v.id: (v.attainment, v.remaining_budget, v.seeded) for v in views} == {
+        slo.id: (None, 1.0, False) for slo in SLOS
+    }
 
 
 def test_slos_are_additive_and_schema_version_stays_one():

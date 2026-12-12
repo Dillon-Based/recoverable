@@ -2,6 +2,7 @@
 
 Run after the four live runs (README, "First live Experiments"). It reads `evidence/ledger`, not AWS.
 A refused run writes no record, so the operator checks that one by its log line.
+Set RECOVERABLE_SESSION_RECORDS to this session's record ids to check only those.
 """
 
 from __future__ import annotations
@@ -12,17 +13,23 @@ import pytest
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.core.model.record import ExperimentRecord
+from tests.support.session_records import in_session
 
 LEDGER = Path(__file__).resolve().parent.parent / "evidence" / "ledger"
 
 
 def _experiments(target: str) -> list[ExperimentRecord]:
-    records = [r for r in load_records(LEDGER) if isinstance(r, ExperimentRecord) and r.body.target_component == target]
+    records = [
+        r for r in in_session(load_records(LEDGER))
+        if isinstance(r, ExperimentRecord) and r.body.target_component == target
+    ]
     return sorted(records, key=lambda r: r.body.started_at)
 
 
 def _result(record: ExperimentRecord, business_service: str):
-    return next(r for r in record.body.results if r.business_service == business_service)
+    found = [r for r in record.body.results if r.business_service == business_service]
+    assert len(found) == 1, f"record {record.record_id} has {len(found)} {business_service} Results"
+    return found[0]
 
 
 @pytest.mark.live
@@ -43,7 +50,8 @@ def test_forced_abort_is_recorded_and_the_normal_redis_run_follows_it() -> None:
     normal = [r for r in redis if not r.body.aborted]
     assert aborted, "no aborted redis record: run `make experiment COMPONENT=redis VARIANT=redis-forced-abort`"
     assert normal, "no normal redis record: run `make experiment COMPONENT=redis`"
-    assert all(r.aborted and not r.passed for r in aborted[-1].body.results)
+    result = _result(aborted[-1], "make-a-payment")
+    assert (result.aborted, result.passed) == (True, False)
     assert normal[-1].body.started_at > aborted[-1].body.started_at, "run the forced abort first"
 
 

@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
+from tests.builders import component, dependency
+
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
 AS_OF = "2026-12-08T00:00:00Z"
+RUNBOOKS = ("make-a-payment.md", "view-balance.md")
 
 pytestmark = pytest.mark.p1
 
@@ -34,7 +39,7 @@ def test_writes_both_runbooks_and_repeat_is_byte_identical(tmp_path):
     first = _run("--as-of", AS_OF, "--out", str(out))
     assert first.returncode == 0, first.stderr
     files = _files(out)
-    assert set(files) == {"make-a-payment.md", "view-balance.md"}
+    assert set(files) == set(RUNBOOKS)
     assert files["make-a-payment.md"].count(b"\n- `") == 6
     assert files["view-balance.md"].count(b"\n- `") == 3
     assert b"180 seconds" in files["view-balance.md"] and b"\r" not in files["view-balance.md"]
@@ -47,9 +52,13 @@ def test_changed_as_of_changes_only_the_as_of_line(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     assert _run("--as-of", AS_OF, "--out", str(a)).returncode == 0
     assert _run("--as-of", "2026-12-09T01:02:03Z", "--out", str(b)).returncode == 0
-    for name, old in _files(a).items():
-        diff = [(x, y) for x, y in zip(old.decode().splitlines(), _files(b)[name].decode().splitlines()) if x != y]
-        assert diff == [("- As of: 2026-12-08T00:00:00Z", "- As of: 2026-12-09T01:02:03Z")]
+    old, new = _files(a), _files(b)
+
+    assert set(old) == set(new) == set(RUNBOOKS)
+    for name in RUNBOOKS:
+        old_text, new_text = old[name].decode(), new[name].decode()
+        assert old_text.count("- As of: 2026-12-08T00:00:00Z\n") == 1
+        assert old_text.replace("- As of: 2026-12-08T00:00:00Z", "- As of: 2026-12-09T01:02:03Z") == new_text
 
 
 @pytest.mark.parametrize("which", ["missing-graph", "bad-graph", "missing-catalog", "bad-catalog"])
@@ -160,19 +169,26 @@ def test_missing_generic_recovery_template_exits_1_and_writes_nothing(tmp_path):
 def test_written_runbooks_carry_recovery_steps(tmp_path):
     out = tmp_path / "out"
     assert _run("--as-of", AS_OF, "--out", str(out)).returncode == 0
-    for text in _files(out).values():
-        assert text.decode().count("  - Recovery steps:") == text.count(b"\n- `")
-        assert b"No recovery steps are written" not in text
+    files = _files(out)
+    graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+
+    assert set(files) == set(RUNBOOKS)
+    for name, raw in files.items():
+        text = raw.decode()
+        blocks = dependency_blocks(critical_section(text))
+        assert set(blocks) == graph_critical(graph, name.removesuffix(".md"))
+        for component, block in blocks.items():
+            assert "  - Recovery steps:" in block, component
+            assert re.search(r"^\s+1\. \S", block, re.MULTILINE), component
+        assert "No recovery steps are written" not in text
 
 
 @pytest.mark.covers("4.4:verify")
 def test_base_graph_prints_diffs_and_writes_no_files(tmp_path):
     data = json.loads(GRAPH.read_text(encoding="utf-8"))
-    data["components"].append({"id": "config-svc", "third_party": False, "entry_point": False})
+    data["components"].append(component("config-svc"))
     for service in ("make-a-payment", "view-balance"):
-        data["dependencies"].append(
-            {"business_service": service, "component": "config-svc", "critical": True, "noncritical_reason": None}
-        )
+        data["dependencies"].append(dependency(service, "config-svc"))
     proposed = tmp_path / "proposed.json"
     proposed.write_text(json.dumps(data), encoding="utf-8")
     out = tmp_path / "out"

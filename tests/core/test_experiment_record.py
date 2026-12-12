@@ -130,7 +130,9 @@ def test_bad_value_is_refused(document, path, field, value):
 def test_boundary_value_is_accepted(document, path, field, value):
     _at(document, path)[field] = value
 
-    _parse(document)
+    parsed = _parse(document).model_dump(mode="json")
+
+    assert _at(parsed, path)[field] == value
 
 
 @pytest.mark.covers("2.2:AC-2")

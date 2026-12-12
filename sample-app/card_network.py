@@ -12,8 +12,9 @@ PARAMETER = "/recoverable/card-network/mode"
 class ModePoller:
     """Cache a recent switch reading; stale or failed reads fail closed."""
 
-    def __init__(self, source, interval=0.5, max_age=1.0):
+    def __init__(self, source, interval=0.5, max_age=1.0, clock=time.monotonic):
         self.source = source
+        self.clock = clock
         self.interval = interval
         self.max_age = max_age
         self.mode = None
@@ -22,7 +23,7 @@ class ModePoller:
         self.stop_event = threading.Event()
 
     def poll(self):
-        started = time.monotonic()
+        started = self.clock()
         try:
             mode = self.source()
         except Exception:  # noqa: BLE001 - unavailable switch must fail closed
@@ -33,7 +34,7 @@ class ModePoller:
 
     def available(self):
         with self.lock:
-            return self.mode == "ok" and time.monotonic() - self.read_at < self.max_age
+            return self.mode == "ok" and self.clock() - self.read_at < self.max_age
 
     def start(self):
         def run():

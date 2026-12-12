@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
 import { render, renderLoading, STATUS_MARKS } from "../src/render";
+import { currentView, detail, region, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
@@ -19,10 +20,12 @@ const texts = (sel: string) => [...root.querySelectorAll(sel)].map((n) => n.text
 describe("overview", () => {
   it("renders the shell: rail, figures strip, content, detail panel", () => {
     render(root, fixture("overview"));
-    for (const sel of [".rail", ".strip", ".content", ".detail"]) {
-      expect(root.querySelector(sel), sel).not.toBeNull();
-    }
-    expect(root.querySelector(".rail .active")?.textContent).toBe("Overview");
+    expect(views(root)).not.toBeNull();
+    expect(region(root, "Coverage")).not.toBeNull();
+    expect(region(root, "Concentration Risks")).not.toBeNull();
+    expect(root.querySelectorAll("main")).toHaveLength(1);
+    expect(detail(root)).not.toBeNull();
+    expect(currentView(root)).toBe("Overview");
   });
 
   it("[8.4:AC-1] shows all four marks, distinct, with date and record id of evidence", () => {
@@ -48,7 +51,11 @@ describe("overview", () => {
 
   it("[8.4:AC-1] lists Concentration Risks and Third-Party apart", () => {
     render(root, fixture("overview"));
-    expect(texts(".risks-figure .risk-component")).toEqual(["api", "ledger-svc", "postgres"]);
+    expect([...region(root, "Concentration Risks").querySelectorAll(".risk-component")].map((n) => n.textContent)).toEqual([
+      "api",
+      "ledger-svc",
+      "postgres",
+    ]);
     expect(texts(".third-party .risk-component")).toEqual(["card-network"]);
   });
 

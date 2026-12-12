@@ -14,6 +14,7 @@ from recoverable.adapters.slo_file import load_slos
 from recoverable.core.check import MARKER, NO_CHANGE, POLICY_URL, build
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
+from tests.builders import component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
@@ -30,11 +31,9 @@ pytestmark = pytest.mark.p1
 def _graph(extra: tuple[str, ...] = ()) -> Graph:
     data = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
     if extra:
-        data["components"].append({"id": "config-svc", "third_party": False, "entry_point": False})
+        data["components"].append(component("config-svc"))
     for service in extra:
-        data["dependencies"].append(
-            {"business_service": service, "component": "config-svc", "critical": True, "noncritical_reason": None}
-        )
+        data["dependencies"].append(dependency(service, "config-svc"))
     return Graph.model_validate_json(json.dumps(data))
 
 

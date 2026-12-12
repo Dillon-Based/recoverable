@@ -6,7 +6,8 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,8 +16,9 @@ import pytest
 from recoverable.adapters.control_map import load_control_map
 from recoverable.core.model.control_map import ControlMap
 from recoverable.adapters import live_results
-from tests.support.live_results import status_of
+from tests.support.live_results import source_sha, status_of
 from tests.support.ids import ulid_sequence
+from tests.support.sample_app import closed_port
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -94,13 +96,9 @@ class LiveResults:
             return
         root = Path(self.config.rootpath)
         try:
-            head = _git(root, "rev-parse", "HEAD")
-            dirty = bool(_git(root, "status", "--porcelain", "--untracked-files=no"))
+            sha, dirty = source_sha(root)
         except (OSError, subprocess.CalledProcessError):
             raise pytest.UsageError("--live-results needs a git commit to record the results against") from None
-        # An uncommitted tree is not the commit HEAD names, so its observations carry no
-        # sha and the trace reports them as invalid instead of counting them.
-        sha = "" if dirty else head
         now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         new, unrecorded = [], []
         for nodeid, run in sorted(self.runs.items()):
@@ -126,10 +124,6 @@ def pytest_configure(config: pytest.Config) -> None:
     if option and os.environ.get("RECOVERABLE_LIVE") == "1" and not hasattr(config, "workerinput"):
         path = Path(option) if Path(option).is_absolute() else REPO_ROOT / option
         config.pluginmanager.register(LiveResults(config, path), "recoverable-live-results")
-
-
-def _git(root: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
 
 
 @pytest.fixture
@@ -158,3 +152,10 @@ def new_id() -> Callable[[], str]:
     """Deterministic ULID factory: the same test always sees the same ids."""
     ids = ulid_sequence(FIXED_AS_OF)
     return lambda: next(ids)
+
+
+@pytest.fixture
+def closed_port_url() -> Iterator[Callable[[], str]]:
+    """Make localhost URLs nothing listens on; their sockets close at teardown."""
+    with ExitStack() as stack:
+        yield lambda: stack.enter_context(closed_port())

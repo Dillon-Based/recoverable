@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import textwrap
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -353,22 +352,26 @@ def test_a_harvest_failure_writes_nothing_and_pushes_nothing(tmp_path: Path, rep
 # ---------------------------------------------------------------- the day step
 
 
-def _date_shim(directory: Path) -> Path | None:
-    """Use the real `date` where it is GNU's; elsewhere a shim for the three forms the step uses."""
-    if subprocess.run(["date", "-u", "-d", "yesterday", "+%F"], capture_output=True).returncode == 0:
-        return None
+# The day the step runs on. A fixed date keeps the "unfinished day" and "yesterday" cases
+# from flipping when a run straddles UTC midnight.
+FAKE_TODAY = "2026-12-10"
+FAKE_YESTERDAY = "2026-12-09"
+
+
+def _date_shim(directory: Path) -> Path:
+    """A `date` for the forms the step uses, reading today from FAKE_TODAY; others fail loudly."""
     shim = directory / "date"
     shim.write_text(
         f"#!{sys.executable}\n"
-        "import sys\nfrom datetime import UTC, datetime, timedelta\n"
-        "args = [a for a in sys.argv[1:] if a != '-u']\n"
-        "now = datetime.now(UTC).date()\n"
-        "if args[0] == '-d':\n"
-        "    if args[1] == 'yesterday':\n        day = now - timedelta(days=1)\n"
-        "    else:\n"
-        "        try:\n            day = datetime.strptime(args[1], '%Y-%m-%d').date()\n"
-        "        except ValueError:\n            sys.exit(1)\n"
-        "else:\n    day = now\n"
+        "import os, sys\nfrom datetime import datetime, timedelta\n"
+        "args = sys.argv[1:]\n"
+        "now = datetime.strptime(os.environ['FAKE_TODAY'], '%Y-%m-%d').date()\n"
+        "if args == ['-u', '+%F']:\n    day = now\n"
+        "elif args == ['-u', '-d', 'yesterday', '+%F']:\n    day = now - timedelta(days=1)\n"
+        "elif len(args) == 4 and args[:2] == ['-u', '-d'] and args[3] == '+%F':\n"
+        "    try:\n        day = datetime.strptime(args[2], '%Y-%m-%d').date()\n"
+        "    except ValueError:\n        sys.exit(1)\n"
+        "else:\n    sys.exit(f'date shim: unsupported form {args}; teach the shim this form')\n"
         "print(day.isoformat())\n"
     )
     shim.chmod(0o755)
@@ -376,20 +379,21 @@ def _date_shim(directory: Path) -> Path | None:
 
 
 def _resolve(text: str, tmp_path: Path, day: str) -> tuple[subprocess.CompletedProcess, str]:
-    shim = _date_shim(tmp_path)
+    _date_shim(tmp_path)
     output = tmp_path / "output"
     output.write_text("")
     script = tmp_path / "day.sh"
     script.write_text(_script(text, "Resolve the day"))
-    path = f"{tmp_path}{os.pathsep}{os.environ['PATH']}" if shim else os.environ["PATH"]
     done = subprocess.run(["bash", "-e", str(script)], capture_output=True, text=True,
-                          env={"PATH": path, "INPUT_DAY": day, "GITHUB_OUTPUT": str(output)})
+                          env={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "INPUT_DAY": day,
+                               "GITHUB_OUTPUT": str(output), "FAKE_TODAY": FAKE_TODAY})
+    assert "date shim: unsupported form" not in done.stderr, done.stderr
     return done, output.read_text()
 
 
 @pytest.mark.p1
 @pytest.mark.parametrize("day", ["tomorrow", "2026-13-01", "2026-02-30", "26-12-01", "2026-12-01 ", "2999-01-01", "2026-12-01; id",
-                                 datetime.now(UTC).date().isoformat()])
+                                 FAKE_TODAY])
 def test_a_malformed_future_or_unfinished_day_fails_with_a_message_and_no_output(text: str, tmp_path: Path, day: str) -> None:
     done, output = _resolve(text, tmp_path, day)
 
@@ -403,4 +407,4 @@ def test_a_given_day_is_used_and_the_default_is_yesterday_in_utc(text: str, tmp_
 
     default, output = _resolve(text, tmp_path, "")
     assert default.returncode == 0
-    assert output == f"day={(datetime.now(UTC) - timedelta(days=1)).date().isoformat()}\n"
+    assert output == f"day={FAKE_YESTERDAY}\n"

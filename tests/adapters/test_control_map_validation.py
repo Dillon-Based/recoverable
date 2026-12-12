@@ -59,6 +59,10 @@ def build(graph_json, as_of, new_id):
     return _build
 
 
+# The committed Control Map in `controls/`: framework id -> number of linked Controls.
+REPO_LINKS_BY_FRAMEWORK = {"dora": 3, "nist-csf-2.0": 2, "pra-fca": 6}
+
+
 def _rewrite(path: Path, pattern: str, replacement: str) -> None:
     """Change the first matching line; fail if none matches."""
     text, count = re.subn(
@@ -76,6 +80,7 @@ def _assert_refused(directory: Path, file: str, named: str) -> None:
 
 
 def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_map):
+    assert {f.framework_id: len(f.links) for f in repo_map.frameworks} == REPO_LINKS_BY_FRAMEWORK
     for framework in repo_map.frameworks:
         prefix = f"{framework.framework_id}:"
         for control in (*framework.allowlist, *(link.control for link in framework.links)):
@@ -88,7 +93,7 @@ def test_every_link_in_the_repo_map_is_explained_cited_and_allowlisted(repo_map)
 @pytest.mark.covers("2.6:AC-1")
 def test_every_link_in_the_repo_map_is_verified_against_a_dated_source(repo_map):
     links = [link for framework in repo_map.frameworks for link in framework.links]
-    assert len(links) == 11
+    assert len(links) == sum(REPO_LINKS_BY_FRAMEWORK.values())
     for link in links:
         assert link.verified_against.source.strip()
         assert isinstance(link.verified_against.date, date)

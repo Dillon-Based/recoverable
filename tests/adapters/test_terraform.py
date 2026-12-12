@@ -13,6 +13,7 @@ from recoverable.core.model.graph import Snapshot
 from tests.support import plans
 from tests.support.plans import configured, plan, resource
 from tests.support.repo_guards import fixture_leaks
+from tests.builders import peer_row
 
 
 def _read(tmp_path: Path, document: object) -> Snapshot:
@@ -185,7 +186,7 @@ def _with_peers(output: dict[str, Any]) -> dict[str, Any]:
 
 @pytest.mark.p1
 def test_the_peer_table_is_read_from_the_output(tmp_path: Path) -> None:
-    table = [{"address": "db.host", "component": "postgres"}]
+    table = [peer_row()]
 
     snapshot = _read(tmp_path, _with_peers({"sensitive": False, "value": table}))
 
@@ -200,7 +201,7 @@ def test_an_absent_or_unknown_peer_table_is_none(tmp_path: Path) -> None:
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("value", [{}, "db.host", [{"address": "db.host"}], [{"address": None, "component": "redis"}]])
+@pytest.mark.parametrize("value", [{}, "db.host", [{"address": "db.host"}], [peer_row(address=None, component="redis")]])
 def test_a_peer_table_of_another_shape_is_refused(tmp_path: Path, value: object) -> None:
     with pytest.raises(TerraformPlanError, match="data_peer_components"):
         _read(tmp_path, _with_peers({"value": value}))
@@ -215,7 +216,7 @@ def _read_state(tmp_path: Path, state: object, plan: object) -> Snapshot:
 
 @pytest.mark.p0
 def test_state_gives_components_and_peers_and_the_plan_gives_declared_edges(tmp_path: Path) -> None:
-    peers = [{"address": "db.example", "component": "ledger-svc"}]
+    peers = [peer_row("db.example", "ledger-svc")]
     deployed = plans.state_of(plans.two_service_plan())
     deployed["values"]["outputs"] = {"data_peer_components": {"value": peers}}
     proposed = plans.two_service_plan()

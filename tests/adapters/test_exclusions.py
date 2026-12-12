@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from recoverable.adapters.exclusions import ExclusionError, load_exclusions
 from recoverable.adapters.resource_explorer import read_listing
@@ -24,7 +25,12 @@ def test_the_sample_listing_leaves_nothing_unmanaged() -> None:
 @pytest.mark.p0
 def test_every_exclusion_line_drops_a_resource_of_the_sample() -> None:
     sample = read_listing(SAMPLE)
-    for line in load_exclusions(COMMITTED):
+    loaded = load_exclusions(COMMITTED)
+    # Read the reasons straight from the YAML, so a loader that drops lines fails here.
+    committed = [entry["reason"] for entry in yaml.safe_load(COMMITTED.read_text())["exclusions"]]
+    assert [line.reason for line in loaded] == committed
+    assert committed, "the committed exclusion list is empty"
+    for line in loaded:
         assert any(line.matches(item) for item in sample), f"no fixture resource for: {line.reason}"
 
 

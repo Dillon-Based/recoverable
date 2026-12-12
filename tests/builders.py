@@ -65,6 +65,11 @@ def business_service(id: str = "view-balance", **overrides: Any) -> dict[str, An
     return record | overrides
 
 
+def component(id: str, *, third_party: bool = False, entry_point: bool = False) -> dict[str, Any]:
+    """A graph Component as `graph.json` writes it."""
+    return {"id": id, "third_party": third_party, "entry_point": entry_point}
+
+
 def dependency(
     business_service: str = "view-balance",
     component: str = "postgres",
@@ -117,3 +122,18 @@ def probe_timeline(pattern: str, *, step_s: float = 1.0) -> list[dict[str, Any]]
         {"offset_s": i * step_s, "ok": ch == "S", "status": 200 if ch == "S" else None}
         for i, ch in enumerate(pattern)
     ]
+
+
+def tagging_entry(arn: str, tags: tuple[dict[str, str], ...] = ()) -> dict[str, Any]:
+    """One `ResourceTagMappingList` entry of the Resource Groups Tagging API."""
+    return {"ResourceARN": arn, "Tags": list(tags)}
+
+
+def peer_row(address: str | None = "db.host", component: str = "postgres") -> dict[str, Any]:
+    """One row of the estate's `data_peer_components` output."""
+    return {"address": address, "component": component}
+
+
+def payment_request(payer: str = "acct-a", payee: str = "acct-b", cents: int = 1250) -> dict[str, Any]:
+    """A well-formed `POST /payments` body. Build malformed bodies inline, so the defect shows."""
+    return {"from_account": payer, "to_account": payee, "amount_cents": cents}

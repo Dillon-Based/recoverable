@@ -1,6 +1,7 @@
 """Offline contracts and operator-run trace export verification."""
 import json
 import re
+import secrets
 import subprocess
 import time
 import uuid
@@ -8,6 +9,7 @@ import uuid
 import pytest
 
 from tests.support.sample_app import REPO_ROOT, load, running
+from tests.builders import payment_request
 
 telemetry = load("telemetry")
 common = load("common")
@@ -49,12 +51,11 @@ def test_http_tracing_propagates_without_sensitive_attributes(monkeypatch):
 
 
 @pytest.mark.covers("1.9:AC-3")
-def test_unavailable_collector_does_not_change_request(monkeypatch):
+def test_unavailable_collector_does_not_change_request(monkeypatch, closed_port_url):
     from opentelemetry import trace
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
-    from tests.support.sample_app import closed_port_url
 
     provider = TracerProvider()
     provider.add_span_processor(BatchSpanProcessor(
@@ -122,11 +123,60 @@ def _missing_evidence(by_service, peers):
     return missing
 
 
-@pytest.mark.live
-@pytest.mark.p1
-@pytest.mark.timeout(120)
-@pytest.mark.covers("1.9:AC-1")
-def test_live_exported_trace_edges():
+def _traceparent() -> tuple[str, str]:
+    """A fresh W3C trace context: (trace id, `traceparent` header value)."""
+    trace_id = secrets.token_hex(16)
+    return trace_id, f"00-{trace_id}-{secrets.token_hex(8)}-01"
+
+
+def _new_trace_objects(s3, bucket, since, seen):
+    """Yield (key, payload) for each object under traces/ written since `since`, once each."""
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="traces/"):
+        for item in page.get("Contents", []):
+            if item["Key"] in seen or item["LastModified"].timestamp() < int(since):
+                continue
+            seen.add(item["Key"])
+            yield item["Key"], json.loads(s3.get_object(Bucket=bucket, Key=item["Key"])["Body"].read())
+
+
+def _spans_by_service(payload, trace_ids):
+    """The payload's spans grouped by `service.name`, keeping only spans of `trace_ids`."""
+    found = {}
+    for resource in payload.get("resourceSpans", []):
+        attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
+        spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])
+                 if span.get("traceId", "").lower() in trace_ids]
+        if spans:
+            found.setdefault(attrs.get("service.name"), []).extend(spans)
+    return found
+
+
+def test_spans_of_other_traces_are_ignored():
+    ours, theirs = "a" * 32, "b" * 32
+
+    def resource(service, *trace_ids):
+        return {"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": service}}]},
+                "scopeSpans": [{"spans": [{"traceId": t, "spanId": f"{n:016x}"} for n, t in enumerate(trace_ids)]}]}
+
+    payload = {"resourceSpans": [resource("api", ours, theirs), resource("ledger-svc", theirs)]}
+
+    assert _spans_by_service(payload, {ours}) == {"api": [{"traceId": ours, "spanId": f"{0:016x}"}]}
+
+
+def test_a_traceparent_is_a_fresh_w3c_header():
+    trace_id, header = _traceparent()
+
+    assert re.fullmatch(r"00-[0-9a-f]{32}-[0-9a-f]{16}-01", header) and header.split("-")[1] == trace_id
+    assert _traceparent()[0] != trace_id
+
+
+@pytest.fixture(scope="module")
+def live_trace_run():
+    """Send payment and balance traffic under this module's own trace ids and collect the
+    exported spans of those traces only, until every expected edge shows or 90 s pass.
+
+    Other live tests send the same traffic to the same bucket; filtering by trace id keeps
+    their late uploads from satisfying these checks."""
     import boto3
     from tests.test_sample_payments import _deployed_api_url, call
 
@@ -138,25 +188,46 @@ def test_live_exported_trace_edges():
     s3 = boto3.client("s3", region_name="us-east-1")
     start = time.time()
     url = _deployed_api_url()
-    seen, by_service = set(), {}
+    seen, keys, trace_ids, by_service, responses = set(), [], set(), {}, []
     missing = _missing_evidence(by_service, peers)
-    # Each pass sends traffic and reads what has been exported, until every edge shows.
     while missing and time.time() - start < 90:
-        key = str(uuid.uuid4())
-        body = {"from_account": "synthetic-trace-a", "to_account": "synthetic-trace-b", "amount_cents": 1}
-        status, _ = call(url + "/payments", "POST", body, key, synthetic="true")
-        assert status in (201, 202)
-        assert call(url + "/balance?account=synthetic-trace-a")[0] == 200
-        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix="traces/"):
-            for item in page.get("Contents", []):
-                if item["Key"] in seen or item["LastModified"].timestamp() < int(start):
-                    continue
-                seen.add(item["Key"])
-                assert _trace_key(item["Key"])
-                payload = json.loads(s3.get_object(Bucket=bucket, Key=item["Key"])["Body"].read())
-                for resource in payload.get("resourceSpans", []):
-                    attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
-                    spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])]
-                    by_service.setdefault(attrs.get("service.name"), []).extend(spans)
+        payment_trace, payment_parent = _traceparent()
+        balance_trace, balance_parent = _traceparent()
+        trace_ids |= {payment_trace, balance_trace}
+        body = payment_request("synthetic-trace-a", "synthetic-trace-b", 1)
+        responses.append(("POST /payments", call(url + "/payments", "POST", body, str(uuid.uuid4()), synthetic="true",
+                                                  headers={"traceparent": payment_parent})[0]))
+        responses.append(("GET /balance", call(url + "/balance?account=synthetic-trace-a",
+                                               headers={"traceparent": balance_parent})[0]))
+        for key, payload in _new_trace_objects(s3, bucket, start, seen):
+            keys.append(key)
+            for service, spans in _spans_by_service(payload, trace_ids).items():
+                by_service.setdefault(service, []).extend(spans)
         missing = _missing_evidence(by_service, peers)
-    assert missing == []
+    return {"keys": keys, "missing": missing, "responses": responses}
+
+
+@pytest.mark.live
+@pytest.mark.p1
+@pytest.mark.timeout(120)
+@pytest.mark.covers("1.9:AC-1")
+def test_live_exported_trace_edges(live_trace_run):
+    failed = [(request, status) for request, status in live_trace_run["responses"] if status not in (200, 201, 202)]
+    assert live_trace_run["missing"] == [], f"requests that failed while collecting: {failed}"
+
+
+@pytest.mark.live
+@pytest.mark.p1
+@pytest.mark.timeout(120)
+def test_live_trace_objects_use_the_partitioned_key_format(live_trace_run):
+    assert live_trace_run["keys"], "no trace object was exported during the run"
+    assert [key for key in live_trace_run["keys"] if not _trace_key(key)] == []
+
+
+@pytest.mark.live
+@pytest.mark.p1
+@pytest.mark.timeout(120)
+def test_live_traced_requests_succeed(live_trace_run):
+    assert live_trace_run["responses"]
+    assert [(r, s) for r, s in live_trace_run["responses"]
+            if s not in ((201, 202) if r.startswith("POST") else (200,))] == []

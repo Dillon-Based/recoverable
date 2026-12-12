@@ -6,6 +6,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from recoverable.adapters.estate import AwsTagReader, EstateError, api_origin
+from tests.builders import tagging_entry
 
 pytestmark = pytest.mark.p1
 
@@ -91,7 +92,7 @@ def test_other_aws_errors_are_raised():
     ],
 )
 def test_arn_resources(resource, arn):
-    tagging = Tagging([{"ResourceTagMappingList": [{"ResourceARN": arn, "Tags": [DEMO]}]}])
+    tagging = Tagging([{"ResourceTagMappingList": [tagging_entry(arn, (DEMO,))]}])
     assert _reader(tagging).read_tags(resource) == {"recoverable:demo": "true"}
     assert tagging.calls == [{"ResourceARNList": [arn]}]
 
@@ -108,8 +109,8 @@ def test_template_tags_need_exactly_one_match():
 
 
 def test_component_is_demo_only_if_every_resource_is():
-    ok = {"ResourceARN": "a", "Tags": [DEMO]}
-    bad = {"ResourceARN": "b", "Tags": []}
+    ok = tagging_entry("a", (DEMO,))
+    bad = tagging_entry("b")
     paged = Tagging([{"ResourceTagMappingList": [ok], "PaginationToken": "t"}, {"ResourceTagMappingList": [ok]}])
     assert _reader(paged).read_tags("redis")["recoverable:demo"] == "true"
     assert paged.calls[0]["TagFilters"] == [{"Key": "recoverable:component", "Values": ["redis"]}]

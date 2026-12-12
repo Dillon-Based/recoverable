@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters import live_results as lr
-from tests.support.live_results import status_of
+from tests.support.git_repo import commit_all, init_repo, write
+from tests.support.live_results import source_sha, status_of
 
 pytestmark = pytest.mark.p2
 
@@ -115,11 +116,29 @@ def test_a_live_run_writes_every_outcome_against_its_criteria(tmp_path):
     by_req = {r["requirement_id"]: r for r in data["results"]}
     assert "observed 1" in by_req["recoverable--e9-s1--AC-2"]["evidence"]
     assert "no deployed estate" in by_req["recoverable--e9-s1--AC-3"]["evidence"]
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    assert data["source_sha"] in (head, "")  # empty only when the tree has uncommitted changes
+    expected_sha, _ = source_sha(ROOT)
+    assert data["source_sha"] == expected_sha
     assert {r["source_sha"] for r in data["results"]} == {data["source_sha"]}
     assert len({r["id"] for r in data["results"]}) == len(data["results"])
     assert "not recorded (no covers marker)" in run.stdout and "test_without_covers" in run.stdout
+
+
+def test_a_clean_checkout_records_its_head(tmp_path):
+    repo = init_repo(tmp_path / "repo")
+    write(repo, "a.txt", "one")
+    head = commit_all(repo)
+    write(repo, "untracked.txt", "not part of the tree")
+
+    assert source_sha(repo) == (head, False)
+
+
+def test_a_dirty_checkout_records_no_sha(tmp_path):
+    repo = init_repo(tmp_path / "repo")
+    write(repo, "a.txt", "one")
+    commit_all(repo)
+    write(repo, "a.txt", "two")
+
+    assert source_sha(repo) == ("", True)
 
 
 def test_a_rerun_replaces_its_records_instead_of_appending(tmp_path):

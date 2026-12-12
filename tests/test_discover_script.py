@@ -97,26 +97,40 @@ def test_a_run_guards_discovers_guards_again_and_leaves_no_secrets(repo_root: Pa
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    ("fail", "after", "discovers"),
+    ("fail", "after", "discovers", "creates_plan"),
     [
-        ("git fetch", "", False),
-        ("ledger-guard", "", False),
-        ("show -json", "", False),
-        ("recoverable discover", "", True),
-        ("ledger-guard", "recoverable discover", True),
+        ("git fetch", "", False, False),
+        ("ledger-guard", "", False, False),
+        ("show -json", "", False, True),
+        ("recoverable discover", "", True, True),
+        ("ledger-guard", "recoverable discover", True, True),
     ],
     ids=["fetch", "guard-before", "show", "discover", "guard-after"],
 )
 def test_a_failed_step_stops_the_run_with_its_exit_code(
-    repo_root: Path, tmp_path: Path, fail: str, after: str, discovers: bool
+    repo_root: Path, tmp_path: Path, fail: str, after: str, discovers: bool, creates_plan: bool
 ) -> None:
     result, calls = _run(repo_root, tmp_path, fail=fail, after=after)
 
     assert result.returncode == 3, result.stderr
     assert fail in calls[-1]
     assert any("recoverable discover" in call for call in calls) == discovers
-    if any("-out=" in call for call in calls):
-        assert not _work_directory(calls).exists()
+    assert any("-out=" in call for call in calls) == creates_plan
+
+
+@pytest.mark.p1
+@pytest.mark.parametrize(
+    ("fail", "after"),
+    [("show -json", ""), ("recoverable discover", ""), ("ledger-guard", "recoverable discover")],
+    ids=["show", "discover", "guard-after"],
+)
+def test_a_failed_step_after_the_plan_removes_the_work_directory(
+    repo_root: Path, tmp_path: Path, fail: str, after: str
+) -> None:
+    result, calls = _run(repo_root, tmp_path, fail=fail, after=after)
+
+    assert result.returncode == 3, result.stderr
+    assert not _work_directory(calls).exists()
 
 
 @pytest.mark.p1

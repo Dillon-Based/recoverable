@@ -18,16 +18,32 @@ def _job(repo_root: Path) -> dict:
     return yaml.safe_load((repo_root / ".github/workflows/test.yml").read_text())["jobs"]["dashboard"]
 
 
+def _runs(job: dict) -> list[str]:
+    return [" ".join(s["run"].split()) for s in job["steps"] if "run" in s]
+
+
 @pytest.mark.covers("8.1:AC-4")
-def test_dashboard_job_runs_the_checks_on_node_24_with_pinned_actions(repo_root: Path) -> None:
+def test_dashboard_job_always_runs_and_fails_closed(repo_root: Path) -> None:
     job = _job(repo_root)
     assert "if" not in job and "continue-on-error" not in job
-    uses = [step["uses"] for step in job["steps"] if "uses" in step]
+
+
+@pytest.mark.covers("8.1:AC-4")
+def test_dashboard_job_pins_every_action_to_a_sha(repo_root: Path) -> None:
+    uses = [step["uses"] for step in _job(repo_root)["steps"] if "uses" in step]
     assert uses and all(PINNED.match(u) for u in uses)
-    node = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/setup-node@"))
+
+
+@pytest.mark.covers("8.1:AC-4")
+def test_dashboard_job_runs_on_node_24(repo_root: Path) -> None:
+    node = next(s for s in _job(repo_root)["steps"] if s.get("uses", "").startswith("actions/setup-node@"))
     assert str(node["with"]["node-version"]) == "24"
 
-    runs = [" ".join(s["run"].split()) for s in job["steps"] if "run" in s]
+
+@pytest.mark.covers("8.1:AC-4")
+def test_dashboard_job_installs_then_checks_types_and_tests_in_the_dashboard(repo_root: Path) -> None:
+    job = _job(repo_root)
+    runs = _runs(job)
     for command in ("npm ci", "npm run types:check", "npx tsc --noEmit", "npm test"):
         assert command in runs
     assert runs.index("npm ci") < runs.index("npm run types:check")
