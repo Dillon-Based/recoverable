@@ -204,7 +204,15 @@ def main() -> None:
     for query_parser in (graphdb_blast, graphdb_critical, graphdb_risks):
         query_parser.add_argument("--queries", type=Path, default=Path("graphdb/queries"), help="query directory (default: graphdb/queries)")
         query_parser.add_argument("--uri", default="bolt://127.0.0.1:7687", help=uri_help)
+    sql = commands.add_parser("sql", help="run a saved query from sql/queries over the Evidence Ledger and print a table")
+    sql.add_argument("name", help="the query file's name without .sql")
+    sql.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+    sql.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory (default: evidence/ledger)")
     args = parser.parse_args()
+    if args.command == "sql":
+        from recoverable.cli.sql import sql as run_sql
+
+        run_sql(args.name, args.ledger, args.as_of or datetime.now(UTC).replace(microsecond=0))
     if args.command == "graphdb":
         from recoverable.cli import graphdb as graphdb_wiring
 

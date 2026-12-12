@@ -100,6 +100,7 @@ tests/
     ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
   test_experiment_script.py  `scripts/experiment.sh` with git and uv stubbed (`make experiment`)
   core/ adapters/ cli/   tests for the matching src/recoverable/ packages
+  sql/                saved queries in sql/queries/ against the ledger owners' own parsing
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
   test_ledger_envelope.py  every ledger file against schemas/record.schema.json and the model
   test_support.py     reference examples: fixtures, parametrize, builder overrides
