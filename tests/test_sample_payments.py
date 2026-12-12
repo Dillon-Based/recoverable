@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 from tests.conftest import FIXED_AS_OF
-from tests.support.sample_app import REPO_ROOT, closed_port_url, load, running
+from tests.support.sample_app import REPO_ROOT, load, running
 
 common = load("common")
 api = load("api")
@@ -277,7 +277,7 @@ def test_postgres_down_on_lookup_is_503(estate):
 
 @pytest.mark.p1
 @pytest.mark.parametrize("method", ["POST", "GET"])
-def test_ledger_unreachable_is_503_with_no_silent_success(method):
+def test_ledger_unreachable_is_503_with_no_silent_success(method, closed_port_url):
     cache, store = FakeCache(), FakeStore()
     payments = payments_svc.make_handler(cache, closed_port_url(), common.HttpClient(timeout=2), store.daily_total)
     with running(payments) as payments_url, \
@@ -293,7 +293,7 @@ def test_ledger_unreachable_is_503_with_no_silent_success(method):
 
 @pytest.mark.p1
 @pytest.mark.parametrize("method", ["POST", "GET"])
-def test_payments_svc_unreachable_is_502(method):
+def test_payments_svc_unreachable_is_502(method, closed_port_url):
     with running(api.make_handler(closed_port_url(), common.HttpClient(timeout=2))) as api_url:
         if method == "POST":
             status, _ = pay(Estate(api_url))
@@ -571,28 +571,35 @@ def test_pending_recovers_in_background_without_client_traffic():
 
 @pytest.mark.covers("1.7:AC-1")
 def test_card_switch_fails_closed_when_read_stalls():
-    import time
     from threading import Event
 
     card = load("card_network")
-    blocked = Event()
-    def source():
-        blocked.wait(1)
+    now = [100.0]
+    reader_started, release = Event(), Event()
+
+    def stalled_source():
+        reader_started.set()
+        release.wait(2)
         return "ok"
-    poller = card.ModePoller(lambda: "ok", max_age=0.05)
+
+    poller = card.ModePoller(lambda: "ok", max_age=0.05, clock=lambda: now[0])
     poller.poll()
     assert poller.available()
-    poller.source = source
+    poller.source = stalled_source
     thread = poller.start()
-    Event().wait(0.1)
-    assert not poller.available()
-    blocked.set()
-    poller.stop_event.set()
-    thread.join(timeout=2)
+    try:
+        assert reader_started.wait(2), "the poller never started its read"
+        now[0] += 0.06  # past max_age while the read is still stalled
+        assert not poller.available()
+    finally:
+        release.set()
+        poller.stop_event.set()
+        thread.join(timeout=2)
+    # The stalled read finished, but it started before max_age ran out: still stale.
     assert not poller.available()
 
 
-def test_unreachable_card_persists_pending_and_redis_failure_rejects():
+def test_unreachable_card_persists_pending_and_redis_failure_rejects(closed_port_url):
     cache, store = FakeCache(), FakeStore()
     with running(ledger_svc.make_handler(store)) as ledger_url:
         client = common.HttpClient(timeout=0.1)

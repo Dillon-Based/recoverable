@@ -6,7 +6,8 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from recoverable.core.model.control_map import ControlMap
 from recoverable.adapters import live_results
 from tests.support.live_results import source_sha, status_of
 from tests.support.ids import ulid_sequence
+from tests.support.sample_app import closed_port
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -150,3 +152,10 @@ def new_id() -> Callable[[], str]:
     """Deterministic ULID factory: the same test always sees the same ids."""
     ids = ulid_sequence(FIXED_AS_OF)
     return lambda: next(ids)
+
+
+@pytest.fixture
+def closed_port_url() -> Iterator[Callable[[], str]]:
+    """Make localhost URLs nothing listens on; their sockets close at teardown."""
+    with ExitStack() as stack:
+        yield lambda: stack.enter_context(closed_port())

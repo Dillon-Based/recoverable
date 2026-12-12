@@ -49,12 +49,11 @@ def test_http_tracing_propagates_without_sensitive_attributes(monkeypatch):
 
 
 @pytest.mark.covers("1.9:AC-3")
-def test_unavailable_collector_does_not_change_request(monkeypatch):
+def test_unavailable_collector_does_not_change_request(monkeypatch, closed_port_url):
     from opentelemetry import trace
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
-    from tests.support.sample_app import closed_port_url
 
     provider = TracerProvider()
     provider.add_span_processor(BatchSpanProcessor(

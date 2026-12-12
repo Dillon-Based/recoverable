@@ -10,6 +10,11 @@ import pytest
 from recoverable.adapters.probes.http import NoRedirect, payment_probe_once, probe_once, run_probe
 from recoverable.cli import main as cli
 
+# Catalog probes fire once per second; 200 ms absorbs thread scheduling, while a changed
+# cadence (0.5 s or 2 s) still fails.
+PROBE_CADENCE_S = 1.0
+CADENCE_TOLERANCE_S = 0.2
+
 
 @pytest.mark.covers("1.1:AC-2")
 def test_probe_success_and_http_failure():
@@ -183,7 +188,8 @@ def test_catalog_independence_and_worker_errors():
         return True, 200
     result = run_catalog_probes("http://example.invalid", catalog, duration=2.2, probe=slow)
     offsets = [row["offset_s"] for row in result["view-balance"]]
-    assert len(offsets) == 3 and 0.8 < offsets[1] - offsets[0] < 1.2
+    assert len(offsets) == 3
+    assert abs((offsets[1] - offsets[0]) - PROBE_CADENCE_S) < CADENCE_TOLERANCE_S
     assert released == [True]
     assert len(result["make-a-payment"]) == 2
     def broken(target, spec):
@@ -198,31 +204,44 @@ def test_catalog_rejects_invalid_before_start():
         run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
 
 
+def _error_or_trickling_handler(client_done):
+    """`/slow` trickles one header byte every 50 ms until `client_done` (at most 40 bytes);
+    any other path answers 503 at once."""
+    from http.server import BaseHTTPRequestHandler
+
+    def trickle_header(connection):
+        connection.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+        for _ in range(40):
+            if client_done.wait(timeout=0.05):
+                return
+            connection.sendall(b"x")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/slow":
+                self.send_response(503)
+                self.end_headers()
+                return
+            try:
+                trickle_header(self.connection)
+            except OSError:
+                pass  # the client hung up, as the deadline test expects
+
+        def log_message(self, *args):
+            pass
+
+    return Handler
+
+
 @pytest.mark.covers("1.8:AC-2")
 def test_catalog_http_errors_and_total_header_deadline():
     import time
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from http.server import ThreadingHTTPServer
     from threading import Event, Thread
     from recoverable.adapters.probes.http import catalog_probe_once
 
     client_done = Event()
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            if self.path == "/slow":
-                try:
-                    self.connection.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
-                    # Trickle the header until the client gives up (at most 40 bytes).
-                    for _ in range(40):
-                        if client_done.wait(timeout=0.05):
-                            break
-                        self.connection.sendall(b"x")
-                except OSError:
-                    pass
-            else:
-                self.send_response(503)
-                self.end_headers()
-        def log_message(self, *args): pass
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _error_or_trickling_handler(client_done))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
