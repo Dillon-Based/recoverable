@@ -151,6 +151,21 @@ source_modules = [
 ]
 forbidden_modules = ["recoverable.adapters.neo4j_graph", "recoverable.cli.graphdb", "neo4j"]
 
+# The SQL queries are oracles that check the Python owners; no published output reads them.
+[[tool.importlinter.contracts]]
+name = "no core or published-output module reads the ledger through SQL (AD-3)"
+type = "forbidden"
+source_modules = [
+  "recoverable.core",
+  "recoverable.cli.report",
+  "recoverable.cli.runbooks",
+  "recoverable.cli.check",
+  "recoverable.cli.experiment",
+  "recoverable.cli.discover",
+  "recoverable.cli.slo",
+]
+forbidden_modules = ["recoverable.adapters.ledger_sql", "recoverable.cli.sql", "duckdb"]
+
 [[tool.importlinter.contracts]]
 name = "only adapters.neo4j_graph imports neo4j (AD-3)"
 type = "forbidden"
