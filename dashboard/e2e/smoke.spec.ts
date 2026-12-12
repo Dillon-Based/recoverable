@@ -1,7 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// P2-016: the built page makes only static-file requests, every one to the page's own origin.
-test("[8.1:AC-1][8.7:verify] the dashboard and the report load with only same-origin static requests", async ({ page, baseURL }) => {
+type SiteData = { coverage: { text: string } };
+
+async function siteData(page: Page, path: string): Promise<SiteData> {
+  const response = await page.request.get(path);
+  expect(response.status(), path).toBe(200);
+  return (await response.json()) as SiteData;
+}
+
+test("[8.1:AC-1] the dashboard renders the exported Coverage once its data has loaded", async ({ page }) => {
+  // Register the wait before navigating, so a fast response cannot be missed.
+  const data = page.waitForResponse("**/data/site-data.json");
+  await page.goto("/");
+  const response = await data;
+  expect(response.status()).toBe(200);
+  const exported = (await response.json()) as SiteData;
+
+  const coverage = page.getByRole("region", { name: "Coverage" });
+  await expect(coverage.getByText(exported.coverage.text, { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("[8.1:AC-1] the report shows its heading and the exported Coverage", async ({ page }) => {
+  const exported = await siteData(page, "/report/data/site-data.json");
+
+  await page.goto("/report/");
+
+  await expect(page.getByRole("heading", { level: 1, name: "Recoverable report" })).toBeVisible();
+  await expect(page.locator('[data-coverage="overall"]')).toHaveText(exported.coverage.text);
+});
+
+// P2-016: the built pages make only static-file requests, every one to the page's own origin.
+test("[8.1:AC-1][8.7:verify] the dashboard and the report make only same-origin static GET requests", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const requests: { method: string; url: string }[] = [];
   const failed: string[] = [];
@@ -10,15 +40,16 @@ test("[8.1:AC-1][8.7:verify] the dashboard and the report load with only same-or
     if (response.status() !== 200) failed.push(`${response.status()} ${response.url()}`);
   });
 
+  const data = page.waitForResponse("**/data/site-data.json");
   await page.goto("/");
-  await expect(page.locator(".error")).toHaveCount(0);
-  await expect(page.locator(".coverage-text")).not.toHaveText("");
-
+  await data;
   await page.goto("/report/");
-  await expect(page.locator("body")).not.toBeEmpty();
-  expect(failed).toEqual([]);
+  await page.waitForLoadState("load");
 
-  expect(requests.length).toBeGreaterThan(0);
+  expect(failed).toEqual([]);
+  expect(requests.map((r) => new URL(r.url).pathname)).toEqual(
+    expect.arrayContaining(["/", "/data/site-data.json", "/report/"]),
+  );
   for (const { method, url } of requests) {
     const parsed = new URL(url);
     expect(parsed.origin, `${method} ${url}`).toBe(origin);
@@ -26,5 +57,4 @@ test("[8.1:AC-1][8.7:verify] the dashboard and the report load with only same-or
     expect(parsed.search, url).toBe("");
     expect(parsed.pathname, url).toMatch(/^\/$|^\/report\/$|\.(html|js|css|json|svg|png|ico|woff2?)$/);
   }
-  expect(requests.map((r) => new URL(r.url).pathname)).toContain("/data/site-data.json");
 });

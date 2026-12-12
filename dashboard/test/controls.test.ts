@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
 import { CONTROL_MARKS, NO_CONTROLS, render } from "../src/render";
+import { button, currentView, group, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
@@ -54,13 +55,12 @@ describe("control status view", () => {
 
   it("[8.6:verify] filters by status", () => {
     render(root, fixture("controls"), { view: "controls" });
-    const button = (name: string) =>
-      [...root.querySelectorAll<HTMLButtonElement>(".control-filters button")].find((b) => b.textContent === name)!;
-    button("Lapsed").click();
+    const filter = (name: string) => button(group(root, "Filter by Control Status"), name);
+    filter("Lapsed").click();
     expect(rows().map(status)).toEqual(["Lapsed"]);
-    expect(button("Lapsed").getAttribute("aria-pressed")).toBe("true");
+    expect(filter("Lapsed").getAttribute("aria-pressed")).toBe("true");
     expect(root.querySelectorAll(".control-group")).toHaveLength(1);
-    button("All").click();
+    filter("All").click();
     expect(rows()).toHaveLength(3);
   });
 
@@ -68,9 +68,7 @@ describe("control status view", () => {
     const data = fixture("controls");
     data.controls = data.controls.filter((c) => c.status !== "Lapsed");
     render(root, data, { view: "controls" });
-    [...root.querySelectorAll<HTMLButtonElement>(".control-filters button")]
-      .find((b) => b.textContent === "Lapsed")!
-      .click();
+    button(group(root, "Filter by Control Status"), "Lapsed").click();
     expect(root.querySelector(".control-groups .empty")?.textContent).toBe("No Controls are Lapsed");
     render(root, fixture("overview"), { view: "controls" });
     expect(root.querySelector(".content .empty")?.textContent).toBe(NO_CONTROLS);
@@ -78,10 +76,10 @@ describe("control status view", () => {
 
   it("opens from the rail", () => {
     render(root, fixture("controls"));
-    const item = [...root.querySelectorAll<HTMLElement>(".rail li")].find((li) => li.textContent === "Control status")!;
-    expect(item.getAttribute("aria-disabled")).toBeNull();
-    item.querySelector("button")!.click();
+    const entry = button(views(root), "Control status");
+    expect(entry.closest("li")?.getAttribute("aria-disabled")).toBeNull();
+    entry.click();
     expect(root.querySelector("h1")?.textContent).toBe("Control status");
-    expect(root.querySelector(".rail li[aria-current=page]")?.textContent).toBe("Control status");
+    expect(currentView(root)).toBe("Control status");
   });
 });

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
 import { render, renderError, STATUS_MARKS } from "../src/render";
+import { alerts, region } from "./support/dom";
 
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
@@ -18,7 +19,7 @@ describe("render", () => {
   it("[8.1:AC-2] prints the exported Coverage text", () => {
     const data = fixture("all-states");
     render(root, data);
-    expect(root.querySelector(".coverage-text")?.textContent).toBe(data.coverage.text);
+    expect(region(root, "Coverage").querySelector("p")?.textContent).toBe(data.coverage.text);
   });
 
   it("[8.1:AC-2] prints every Dependency Status with its mark", () => {
@@ -50,8 +51,6 @@ describe("render", () => {
 
   it("shows a plain error naming the file", () => {
     renderError(root, "site-data.json", "HTTP 404");
-    expect(root.querySelector(".error")?.textContent).toBe(
-      "Could not load site-data.json: HTTP 404",
-    );
+    expect(alerts(root).map((a) => a.textContent)).toEqual(["Could not load site-data.json: HTTP 404"]);
   });
 });

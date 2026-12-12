@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
 import { componentDetail, graphElements, graphStyle, mountGraph } from "../src/graph";
 import { render } from "../src/render";
+import { button, currentView, detail, image, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
@@ -121,12 +122,12 @@ describe("graph view", () => {
 
   it("[8.5:AC-2] switches from the rail and fills the panel on selection", () => {
     render(root, data, { headless: true });
-    (root.querySelectorAll(".rail button")[1] as HTMLButtonElement).click();
-    expect(root.querySelector(".rail .active")?.textContent).toBe("Dependency graph");
+    button(views(root), "Dependency graph").click();
+    expect(currentView(root)).toBe("Dependency graph");
     const picker = [...root.querySelectorAll<HTMLButtonElement>(".component-picker button")];
     expect(picker).toHaveLength(data.components.length);
     picker.find((b) => b.textContent === "postgres")!.click();
-    const panel = root.querySelector(".detail")!;
+    const panel = detail(root);
     expect(panel.querySelector("h2")?.textContent).toBe("postgres");
     expect(panel.querySelector(".blast-radius")?.textContent).toBe("Blast Radius 2");
     expect(panel.textContent).toContain("Make a payment");
@@ -141,11 +142,11 @@ describe("graph view", () => {
         .find((b) => b.textContent === id)!
         .click();
     pick("postgres");
-    expect(root.querySelector(".detail .status")?.textContent).toBe("Untested");
-    expect(root.querySelector(".detail a")).toBeNull();
+    expect(detail(root).querySelector(".status")?.textContent).toBe("Untested");
+    expect(detail(root).querySelector("a")).toBeNull();
     pick("redis");
-    expect(root.querySelector(".detail .status")?.textContent).toBe("Failing");
-    expect(root.querySelector(".detail a")).not.toBeNull();
+    expect(detail(root).querySelector(".status")?.textContent).toBe("Failing");
+    expect(detail(root).querySelector("a")).not.toBeNull();
   });
 
   it("says so when there are no Components", () => {
@@ -155,11 +156,11 @@ describe("graph view", () => {
 
   it("returns to Overview from the graph view", () => {
     render(root, data, { view: "graph", headless: true });
-    expect(root.querySelector(".graph-canvas")).not.toBeNull();
-    (root.querySelectorAll(".rail button")[0] as HTMLButtonElement).click();
+    expect(image(root, "Dependency graph")).not.toBeNull();
+    button(views(root), "Overview").click();
     expect(root.querySelector("h1")?.textContent).toBe("Overview");
-    expect(root.querySelector(".graph-canvas")).toBeNull();
-    expect(root.querySelector(".rail .active")?.textContent).toBe("Overview");
+    expect(image(root, "Dependency graph")).toBeNull();
+    expect(currentView(root)).toBe("Overview");
   });
 
   it("shows the empty prompt again when the selection is cleared", () => {
@@ -170,11 +171,11 @@ describe("graph view", () => {
     expect(seen).toEqual(["redis", null]);
     graph.destroy();
     render(root, data, { view: "graph", headless: true });
-    const button = root.querySelector<HTMLButtonElement>(".component-picker button")!;
-    button.click();
-    expect(root.querySelector(".detail .empty")).toBeNull();
-    button.click();
-    expect(root.querySelector(".detail .empty")?.textContent).toContain("Select a Component");
+    const first = root.querySelector<HTMLButtonElement>(".component-picker button")!;
+    first.click();
+    expect(detail(root).querySelector(".empty")).toBeNull();
+    first.click();
+    expect(detail(root).querySelector(".empty")?.textContent).toContain("Select a Component");
   });
 
   it("mountGraph reports selection", () => {
