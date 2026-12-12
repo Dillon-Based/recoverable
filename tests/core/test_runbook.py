@@ -11,6 +11,7 @@ import yaml
 
 from recoverable.core.model.graph import Graph
 from recoverable.core.runbook import MissingDependencies, render
+from tests.builders import component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 8, tzinfo=UTC)
@@ -132,9 +133,9 @@ def test_every_critical_dependency_has_its_own_recovery_steps():
 def test_unknown_component_gets_the_generic_recovery_steps():
     graph = _graph()
     rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
-    rows.append({"business_service": "view-balance", "component": "config-svc", "critical": True, "noncritical_reason": None})
+    rows.append(dependency("view-balance", "config-svc"))
     components = [c.model_dump(mode="json", by_alias=True) for c in graph.components]
-    components.append({"id": "config-svc", "entry_point": False, "third_party": False})
+    components.append(component("config-svc"))
     text = render(_graph(dependencies=rows, components=components), CATALOG, TEMPLATES, AS_OF)["view-balance"]
     assert "No recovery steps are written for `config-svc` yet." in "\n".join(_recovery_of(text, "config-svc"))
     assert "No recovery steps are written" not in "\n".join(_recovery_of(text, "postgres"))
@@ -142,12 +143,9 @@ def test_unknown_component_gets_the_generic_recovery_steps():
 
 def _with_config_svc(graph: Graph, services: tuple[str, ...]) -> Graph:
     rows = [d.model_dump(mode="json", by_alias=True) for d in graph.dependencies]
-    rows += [
-        {"business_service": s, "component": "config-svc", "critical": True, "noncritical_reason": None}
-        for s in services
-    ]
+    rows += [dependency(s, "config-svc") for s in services]
     comps = [c.model_dump(mode="json") for c in graph.components]
-    comps.append({"id": "config-svc", "third_party": False, "entry_point": False})
+    comps.append(component("config-svc"))
     return _graph(dependencies=rows, components=comps)
 
 

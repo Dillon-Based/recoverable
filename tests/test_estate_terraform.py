@@ -355,14 +355,25 @@ def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: s
     assert violations == ["aws_ecs_task_definition.api -> payments-svc"]
 
 
+@pytest.fixture
+def payments_blocks(repo_root: Path) -> dict[str, str]:
+    """The parsed Terraform blocks of `infra/estate/payments.tf`."""
+    return _blocks((repo_root / "infra/estate/payments.tf").read_text())
+
+
 @pytest.mark.covers("1.7:AC-3")
-def test_card_network_access_and_wiring(repo_root: Path) -> None:
-    text = (repo_root / "infra/estate/payments.tf").read_text()
-    blocks = _blocks(text)
-    policy = blocks["data.aws_iam_policy_document.card_network_switch"]
+def test_card_network_switch_parameter_is_readable_only(payments_blocks: dict[str, str]) -> None:
+    policy = payments_blocks["data.aws_iam_policy_document.card_network_switch"]
     assert 'actions   = ["ssm:GetParameter"]' in policy
     assert 'resources = [aws_ssm_parameter.card_network_mode.arn]' in policy
-    task = blocks["aws_ecs_task_definition.payments_svc"]
-    assert 'aws_service_discovery_service.card_network.name' in task
-    sg = blocks["aws_security_group.card_network"]
+
+
+@pytest.mark.covers("1.7:AC-3")
+def test_payments_svc_finds_card_network_through_service_discovery(payments_blocks: dict[str, str]) -> None:
+    assert 'aws_service_discovery_service.card_network.name' in payments_blocks["aws_ecs_task_definition.payments_svc"]
+
+
+@pytest.mark.covers("1.7:AC-3")
+def test_card_network_admits_only_payments_svc(payments_blocks: dict[str, str]) -> None:
+    sg = payments_blocks["aws_security_group.card_network"]
     assert 'security_groups = [aws_security_group.payments_svc.id]' in sg

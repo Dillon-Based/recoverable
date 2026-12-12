@@ -370,25 +370,36 @@ def test_observing_needs_the_peer_table(as_of: datetime) -> None:
         observe([_span("api", "client", as_of)], _snapshot([], []), as_of, WINDOW)
 
 
-@pytest.mark.p0
-def test_declared_and_observed_edges_merge_and_every_edge_is_reachable(as_of: datetime) -> None:
-    snapshot = _traced_estate(("api", "ledger-svc"), ("ledger-svc", "api"))
-    observed = Observed.model_validate_json(json.dumps({
+# Out of order, repeated, a self-call and a Component the plan no longer has.
+OBSERVED_EDGES = (
+    ("api", "postgres"),
+    ("api", "postgres"),
+    ("api", "ledger-svc"),
+    ("api", "api"),
+    ("api", "config-svc"),
+    ("config-svc", "postgres"),
+)
+UNMAPPED_PEERS = (("api", "z"), ("api", "a"), ("api", "z"))
+
+
+def _observed_document(edges=OBSERVED_EDGES, peers=UNMAPPED_PEERS, as_of: str = "2026-12-07T11:00:00Z") -> Observed:
+    """An Observed document in its wire shape, built from (from, to) and (from, peer) pairs."""
+    return Observed.model_validate_json(json.dumps({
         "schema_version": 1,
-        "as_of": "2026-12-07T11:00:00Z",
-        # Out of order, repeated, a self-call and a Component the plan no longer has.
-        "edges": [
-            {"from": "api", "to": "postgres"},
-            {"from": "api", "to": "postgres"},
-            {"from": "api", "to": "ledger-svc"},
-            {"from": "api", "to": "api"},
-            {"from": "api", "to": "config-svc"},
-            {"from": "config-svc", "to": "postgres"},
-        ],
-        "unmapped_peers": [{"from": "api", "peer": "z"}, {"from": "api", "peer": "a"}, {"from": "api", "peer": "z"}],
+        "as_of": as_of,
+        "edges": [{"from": a, "to": b} for a, b in edges],
+        "unmapped_peers": [{"from": a, "peer": p} for a, p in peers],
     }))
 
-    graph = build(snapshot, "plan", as_of, [_service()], observed)
+
+def _merged_graph(as_of: datetime):
+    snapshot = _traced_estate(("api", "ledger-svc"), ("ledger-svc", "api"))
+    return build(snapshot, "plan", as_of, [_service()], _observed_document())
+
+
+@pytest.mark.p0
+def test_declared_and_observed_edges_merge_and_every_edge_is_reachable(as_of: datetime) -> None:
+    graph = _merged_graph(as_of)
 
     assert [(e.source, e.target, e.kind, e.hidden_coupling) for e in graph.edges] == [
         ("api", "ledger-svc", "both", False),
@@ -396,9 +407,21 @@ def test_declared_and_observed_edges_merge_and_every_edge_is_reachable(as_of: da
         ("ledger-svc", "api", "declared", False),
     ]
     assert [d.component for d in graph.dependencies] == ["api", "ledger-svc", "postgres"]
-    assert [p.peer for p in graph.unmapped_peers] == ["a", "z"]
-    assert graph.as_of == as_of
-    Draft202012Validator(observed_schema()).validate(observed.model_dump(mode="json", by_alias=True))
+
+
+@pytest.mark.p1
+def test_unmapped_peers_are_deduplicated_and_sorted(as_of: datetime) -> None:
+    assert [p.peer for p in _merged_graph(as_of).unmapped_peers] == ["a", "z"]
+
+
+@pytest.mark.p1
+def test_the_merged_graph_carries_the_build_time(as_of: datetime) -> None:
+    assert _merged_graph(as_of).as_of == as_of
+
+
+@pytest.mark.p1
+def test_an_observed_document_validates_against_its_schema() -> None:
+    Draft202012Validator(observed_schema()).validate(_observed_document().model_dump(mode="json", by_alias=True))
 
 
 @pytest.mark.p1

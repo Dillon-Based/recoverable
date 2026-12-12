@@ -30,6 +30,19 @@ def _arn(service: str, resource: str, region: str = "us-east-1") -> str:
     return f"arn:aws:{service}:{region}:{ACCOUNT}:{resource}"
 
 
+def _nat_gateways(gateway_id: str, state: str, tags: list[dict[str, str]] | None = None) -> dict:
+    """An `ec2 describe-nat-gateways` response holding one gateway, tagged when `tags` is given."""
+    gateway: dict = {"NatGatewayId": gateway_id, "State": state}
+    if tags is not None:
+        gateway["Tags"] = tags
+    return {"NatGateways": [gateway]}
+
+
+def _tasks(*statuses: str, failures: tuple[str, ...] = ()) -> dict:
+    """An `ecs describe-tasks` response: one task per last status, one failure per reason."""
+    return {"tasks": [{"lastStatus": s} for s in statuses], "failures": [{"reason": r} for r in failures]}
+
+
 def _tagged(*arns: str, tags: list[dict] | None = None) -> dict:
     tags = [{"Key": "recoverable:demo", "Value": "true"}] if tags is None else tags
     return {"ResourceTagMappingList": [{"ResourceARN": arn, "Tags": tags} for arn in arns]}
@@ -94,8 +107,7 @@ CASES = {
         {"Addresses": [{"AllocationId": "eipalloc-1"}]}, {"Addresses": []}),
     ("ec2", "natgateway"): (
         _arn("ec2", "natgateway/nat-1"), "ec2 describe-nat-gateways",
-        {"NatGateways": [{"NatGatewayId": "nat-1", "State": "available"}]},
-        {"NatGateways": [{"NatGatewayId": "nat-1", "State": "deleted"}]}),
+        _nat_gateways("nat-1", "available"), _nat_gateways("nat-1", "deleted")),
     ("ecs", "cluster"): (
         _arn("ecs", "cluster/demo"), "ecs describe-clusters",
         {"clusters": [{"status": "ACTIVE"}], "failures": []},
@@ -106,8 +118,7 @@ CASES = {
         {"services": [{"status": "INACTIVE"}], "failures": []}),
     ("ecs", "task"): (
         _arn("ecs", "task/demo/abc"), "ecs describe-tasks",
-        {"tasks": [{"lastStatus": "DEPROVISIONING"}], "failures": []},
-        {"tasks": [{"lastStatus": "STOPPED"}], "failures": []}),
+        _tasks("DEPROVISIONING"), _tasks("STOPPED")),
     ("ecs", "task-definition"): (
         _arn("ecs", "task-definition/api:1"), "ecs describe-task-definition",
         {"taskDefinition": {"status": "ACTIVE"}}, {"taskDefinition": {"status": "INACTIVE"}}),
@@ -243,8 +254,7 @@ def test_fis_experiment_that_no_longer_exists_is_clean(capsys: pytest.CaptureFix
         ("task-definition/api:1", "ecs describe-task-definition",
          _error("ClientException", "Unable to describe task definition.")),
         ("service/demo/api", "ecs describe-services", _error("ClusterNotFoundException")),
-        ("task/demo/abc", "ecs describe-tasks",
-         {"tasks": [], "failures": [{"reason": "MISSING"}]}),
+        ("task/demo/abc", "ecs describe-tasks", _tasks(failures=("MISSING",))),
         ("cluster/demo", "ecs describe-clusters",
          {"clusters": [], "failures": [{"reason": "MISSING"}]}),
     ],
@@ -266,8 +276,7 @@ def test_ecs_ghost_the_service_no_longer_knows_is_clean(
         ("ec2 describe-addresses", {"Addresses": [{"AllocationId": "eipalloc-9"}]}),
         ("ec2 describe-network-interfaces",
          {"NetworkInterfaces": [{"NetworkInterfaceId": "eni-9"}]}),
-        ("ec2 describe-nat-gateways",
-         {"NatGateways": [{"NatGatewayId": "nat-9", "State": "available"}]}),
+        ("ec2 describe-nat-gateways", _nat_gateways("nat-9", "available")),
         ("rds describe-db-snapshots",
          {"DBSnapshots": [{"DBSnapshotArn": _arn("rds", "snapshot:rds:old-9")}]}),
         ("rds describe-db-cluster-snapshots",
@@ -374,9 +383,7 @@ def test_bootstrap_resources_are_not_listed(capsys: pytest.CaptureFixture[str]) 
         "ec2 describe-addresses": {
             "Addresses": [{"AllocationId": "eipalloc-1", "Tags": BOOTSTRAP}]
         },
-        "ec2 describe-nat-gateways": {
-            "NatGateways": [{"NatGatewayId": "nat-1", "State": "available", "Tags": BOOTSTRAP}]
-        },
+        "ec2 describe-nat-gateways": _nat_gateways("nat-1", "available", BOOTSTRAP),
         "rds describe-db-snapshots": {
             "DBSnapshots": [{"DBSnapshotArn": _arn("rds", "snapshot:a"), "TagList": BOOTSTRAP}]
         },
@@ -436,8 +443,7 @@ def test_failed_aws_call_is_never_clean(
     [
         ("task-definition/api:1", "ecs describe-task-definition",
          _error("ClientException", "User is not authorized")),
-        ("task/demo/abc", "ecs describe-tasks",
-         {"tasks": [], "failures": [{"reason": "ACCESS_DENIED"}]}),
+        ("task/demo/abc", "ecs describe-tasks", _tasks(failures=("ACCESS_DENIED",))),
     ],
     ids=["other-client-exception", "failure-inside-a-successful-call"],
 )

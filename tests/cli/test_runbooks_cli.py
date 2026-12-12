@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
+from tests.builders import component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -185,11 +186,9 @@ def test_written_runbooks_carry_recovery_steps(tmp_path):
 @pytest.mark.covers("4.4:verify")
 def test_base_graph_prints_diffs_and_writes_no_files(tmp_path):
     data = json.loads(GRAPH.read_text(encoding="utf-8"))
-    data["components"].append({"id": "config-svc", "third_party": False, "entry_point": False})
+    data["components"].append(component("config-svc"))
     for service in ("make-a-payment", "view-balance"):
-        data["dependencies"].append(
-            {"business_service": service, "component": "config-svc", "critical": True, "noncritical_reason": None}
-        )
+        data["dependencies"].append(dependency(service, "config-svc"))
     proposed = tmp_path / "proposed.json"
     proposed.write_text(json.dumps(data), encoding="utf-8")
     out = tmp_path / "out"

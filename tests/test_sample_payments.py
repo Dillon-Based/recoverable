@@ -16,6 +16,7 @@ import pytest
 
 from tests.conftest import FIXED_AS_OF
 from tests.support.sample_app import REPO_ROOT, load, running
+from tests.builders import payment_request
 
 common = load("common")
 api = load("api")
@@ -23,7 +24,7 @@ payments_svc = load("payments_svc")
 ledger_svc = load("ledger_svc")
 
 UNKNOWN_ID = "00000000-0000-4000-8000-000000000000"
-VALID = {"from_account": "acct-a", "to_account": "acct-b", "amount_cents": 1250}
+VALID = payment_request()
 
 
 class FakeCache:
@@ -350,7 +351,7 @@ def _deployed_api_url() -> str:
 def test_live_payment_through_alb_is_read_back_from_postgres():
     url = _deployed_api_url()
     key = f"live-{uuid.uuid4()}"
-    body = {"from_account": "live-probe-a", "to_account": "live-probe-b", "amount_cents": 1}
+    body = payment_request("live-probe-a", "live-probe-b", 1)
 
     status, created = call(url + "/payments", "POST", body, key)
     assert status == 201, created
@@ -472,25 +473,46 @@ def test_http_client_retries_failed_http_error_body_read(monkeypatch):
     assert len(calls) == 2
 
 
-@pytest.mark.covers("1.6:AC-1", "1.6:AC-2", "1.6:AC-3", "1.6:AC-4", "1.8:AC-1")
-def test_balance_synthetic_and_legacy_replay(estate):
+SYNTHETIC = payment_request("synthetic-a", "synthetic-b", 10)
+
+
+@pytest.mark.covers("1.6:AC-1", "1.6:AC-4")
+def test_balance_sums_incoming_outgoing_and_self_transfers(estate):
     assert pay(estate)[0] == 201
-    assert pay(estate, {"from_account": "acct-b", "to_account": "acct-a", "amount_cents": 250}, "back")[0] == 201
-    assert pay(estate, {"from_account": "acct-a", "to_account": "acct-a", "amount_cents": 50}, "self")[0] == 201
+    assert pay(estate, payment_request("acct-b", "acct-a", 250), "back")[0] == 201
+    assert pay(estate, payment_request("acct-a", "acct-a", 50), "self")[0] == 201
+
     assert call(estate.url + "/balance?account=acct-a") == (200, {"account": "acct-a", "balance_cents": -1000})
     assert call(estate.url + "/balance?account=unknown")[1]["balance_cents"] == 0
-    synth = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 10}
-    status, row = pay(estate, synth, "synth", synthetic="true")
+
+
+@pytest.mark.covers("1.6:AC-2", "1.6:AC-4", "1.8:AC-1")
+def test_synthetic_payments_are_validated_recorded_and_excluded_from_balances(estate):
+    assert pay(estate)[0] == 201
+    before = call(estate.url + "/balance?account=acct-a")[1]["balance_cents"]
+
+    status, row = pay(estate, SYNTHETIC, "synth", synthetic="true")
+
     assert status == 201 and row["synthetic"] is True
-    assert pay(estate, synth, "synth", synthetic="true") == (status, row)
-    assert pay(estate, synth, "invalid")[0] == 400
-    assert pay(estate, {**synth, "to_account": "acct-a"}, "mixed", synthetic="true")[0] == 400
-    assert call(estate.url + "/balance?account=acct-a")[1]["balance_cents"] == -1000
-    legacy = estate.store.insert({**synth, "idempotency_key": "legacy"})
-    assert pay(estate, synth, "legacy") == (201, legacy)
+    assert pay(estate, SYNTHETIC, "synth", synthetic="true") == (status, row)
+    assert pay(estate, SYNTHETIC, "invalid")[0] == 400
+    assert pay(estate, {**SYNTHETIC, "to_account": "acct-a"}, "mixed", synthetic="true")[0] == 400
+    assert call(estate.url + "/balance?account=acct-a")[1]["balance_cents"] == before
+
+
+@pytest.mark.covers("1.6:AC-3")
+def test_a_legacy_unmarked_synthetic_row_replays_by_its_key(estate):
+    legacy = estate.store.insert({**SYNTHETIC, "idempotency_key": "legacy"})
+
+    assert pay(estate, SYNTHETIC, "legacy") == (201, legacy)
     estate.cache.values.clear()
-    assert pay(estate, synth, "legacy") == (201, legacy)
+    assert pay(estate, SYNTHETIC, "legacy") == (201, legacy)
+
+
+@pytest.mark.covers("1.6:AC-1")
+def test_balance_is_503_when_the_ledger_database_is_down(estate):
     estate.store.down = True
+
     assert call(estate.url + "/balance?account=acct-a")[0] == 503
 
 
@@ -503,7 +525,7 @@ def test_old_ledger_does_not_accept_synthetic_payment():
                 self.not_found()
     cache, store = FakeCache(), FakeStore()
     with running(OldLedger) as url, running(payments_svc.make_handler(cache, url, common.HttpClient(), store.daily_total)) as payments_url:
-        body = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 1}
+        body = payment_request("synthetic-a", "synthetic-b", 1)
         assert call(payments_url + "/payments", "POST", body, "key", synthetic="true")[0] == 502
 
 
@@ -513,10 +535,10 @@ def test_live_balance_and_synthetic_isolation():
     url = _deployed_api_url()
     suffix = str(uuid.uuid4())
     account = "live-" + suffix
-    body = {"from_account": account, "to_account": "live-peer-" + suffix, "amount_cents": 7}
+    body = payment_request(account, "live-peer-" + suffix, 7)
     assert call(url + "/payments", "POST", body, suffix)[0] == 201
     assert call(url + "/balance?account=" + account)[1]["balance_cents"] == -7
-    synthetic = {"from_account": "synthetic-a-" + suffix, "to_account": "synthetic-b-" + suffix, "amount_cents": 1}
+    synthetic = payment_request("synthetic-a-" + suffix, "synthetic-b-" + suffix, 1)
     status, row = call(url + "/payments", "POST", synthetic, "synthetic-" + suffix, synthetic="true")
     assert status == 201 and row["synthetic"]
     assert call(url + "/balance?account=" + account)[1]["balance_cents"] == -7
@@ -655,7 +677,7 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
     poller = card.ModePoller(lambda: mode["value"], interval=0.01, max_age=0.2)
     poll_thread = poller.start()
     cache, store = FakeCache(), FakeStore()
-    synthetic = {"from_account": "synthetic-a", "to_account": "synthetic-b", "amount_cents": 10}
+    synthetic = payment_request("synthetic-a", "synthetic-b", 10)
     stops = []
     with ExitStack() as stack:
         card_url = stack.enter_context(running(card.make_handler(poller)))

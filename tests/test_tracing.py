@@ -9,6 +9,7 @@ import uuid
 import pytest
 
 from tests.support.sample_app import REPO_ROOT, load, running
+from tests.builders import payment_request
 
 telemetry = load("telemetry")
 common = load("common")
@@ -193,7 +194,7 @@ def live_trace_run():
         payment_trace, payment_parent = _traceparent()
         balance_trace, balance_parent = _traceparent()
         trace_ids |= {payment_trace, balance_trace}
-        body = {"from_account": "synthetic-trace-a", "to_account": "synthetic-trace-b", "amount_cents": 1}
+        body = payment_request("synthetic-trace-a", "synthetic-trace-b", 1)
         responses.append(("POST /payments", call(url + "/payments", "POST", body, str(uuid.uuid4()), synthetic="true",
                                                   headers={"traceparent": payment_parent})[0]))
         responses.append(("GET /balance", call(url + "/balance?account=synthetic-trace-a",
