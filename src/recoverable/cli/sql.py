@@ -1,16 +1,17 @@
-"""The SQL wiring: runs a saved query over the Evidence Ledger files and prints a table."""
+"""The SQL wiring: runs a saved query over the Evidence Ledger files and the Control Map, and prints a table."""
 
 from datetime import UTC, datetime
 from pathlib import Path
 
+from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_sql import LedgerSqlError, query_ledger
 from recoverable.cli.discover import _fail
 
 QUERIES = Path("sql/queries")
 
 
-def sql(name: str, ledger: Path, as_of: datetime) -> None:
-    """Print the rows of the saved query `name`; exit 1 if the name, the query or the ledger is unusable."""
+def sql(name: str, ledger: Path, as_of: datetime, controls: Path) -> None:
+    """Print the rows of the saved query `name`; exit 1 if the name, the query, the Control Map or the ledger is unusable."""
     # Looked up among the files, so a name with a path in it is just unknown.
     known = {path.stem: path for path in QUERIES.glob("*.sql")}
     if name not in known:
@@ -21,7 +22,12 @@ def sql(name: str, ledger: Path, as_of: datetime) -> None:
     except (OSError, UnicodeError) as exc:
         _fail(path, exc)
     try:
-        columns, rows = query_ledger(ledger, text, as_of=as_of)
+        control_map = load_control_map(controls)
+    except (OSError, UnicodeError, ValueError) as exc:
+        _fail(controls, exc)
+    allowlisted = [control for framework in control_map.frameworks for control in framework.allowlist]
+    try:
+        columns, rows = query_ledger(ledger, text, as_of=as_of, controls=allowlisted)
     except LedgerSqlError as exc:
         _fail("sql", exc)
     _print_table(columns, [[_cell(value) for value in row] for row in rows])

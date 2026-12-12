@@ -2,12 +2,16 @@
 
 The `ledger` view has one row per ledger file, with the record's envelope and a `body` holding the fields of
 both record kinds, NULL where the kind has no such field. `body.probe_timelines` is left out.
+
+The `controls` table has one row per Control id the caller passes, in its one column `control`. It is separate
+from `ledger.controls`, the ids a record is stamped with.
 """
 
 from __future__ import annotations
 
 import glob
 import json
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -41,8 +45,10 @@ class LedgerSqlError(Exception):
     """The ledger cannot be read as records, or the query failed."""
 
 
-def query_ledger(ledger_root: Path, sql: str, *, as_of: datetime) -> tuple[list[str], list[tuple[Any, ...]]]:
-    """The column names and rows of `sql` over the `ledger` view, with `$as_of` bound to `as_of`."""
+def query_ledger(
+    ledger_root: Path, sql: str, *, as_of: datetime, controls: Iterable[str]
+) -> tuple[list[str], list[tuple[Any, ...]]]:
+    """The column names and rows of `sql` over `ledger` and `controls`, with `$as_of` bound to `as_of`."""
     if not ledger_root.is_dir():
         raise LedgerSqlError(f"{ledger_root}: not a ledger directory")
     with duckdb.connect(":memory:") as connection:
@@ -51,6 +57,7 @@ def query_ledger(ledger_root: Path, sql: str, *, as_of: datetime) -> tuple[list[
             _create_view(connection, ledger_root)
         except (duckdb.Error, OSError, ValueError, OverflowError) as exc:
             raise LedgerSqlError(f"{ledger_root}: unusable ledger: {exc}") from exc
+        _create_controls(connection, controls)
         try:
             result = connection.execute(sql, {"as_of": as_of})
             return [column[0] for column in result.description], result.fetchall()
@@ -85,6 +92,12 @@ def _create_view(connection: duckdb.DuckDBPyConnection, ledger_root: Path) -> No
     names = list(_COLUMNS)
     if any(row[names.index(name)] is None for row in rows for name in _REQUIRED):
         raise ValueError(f"a file lacks {', '.join(_REQUIRED[:-1])} or {_REQUIRED[-1]}")
+
+
+def _create_controls(connection: duckdb.DuckDBPyConnection, controls: Iterable[str]) -> None:
+    connection.execute("CREATE TABLE controls (control VARCHAR)")
+    # One list parameter, because `executemany` rejects an empty list of rows.
+    connection.execute("INSERT INTO controls SELECT DISTINCT unnest($ids::VARCHAR[])", {"ids": list(controls)})
 
 
 def _literal(text: str) -> str:

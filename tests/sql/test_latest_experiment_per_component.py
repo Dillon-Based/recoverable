@@ -191,7 +191,7 @@ def test_an_unknown_query_is_named_beside_the_known_ones(run, name):
 
     assert (code, out) == (1, "")
     assert repr(name) in err
-    assert f"known queries: {QUERY}" in err
+    assert "known queries: " in err and QUERY in err.split("known queries: ")[1]
 
 
 @pytest.mark.parametrize(

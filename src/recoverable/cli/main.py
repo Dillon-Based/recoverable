@@ -208,11 +208,12 @@ def main() -> None:
     sql.add_argument("name", help="the query file's name without .sql")
     sql.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     sql.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory (default: evidence/ledger)")
+    sql.add_argument("--controls", type=Path, default=Path("controls"), help="Control Map directory (default: controls)")
     args = parser.parse_args()
     if args.command == "sql":
         from recoverable.cli.sql import sql as run_sql
 
-        run_sql(args.name, args.ledger, args.as_of or datetime.now(UTC).replace(microsecond=0))
+        run_sql(args.name, args.ledger, args.as_of or datetime.now(UTC).replace(microsecond=0), args.controls)
     if args.command == "graphdb":
         from recoverable.cli import graphdb as graphdb_wiring
 
