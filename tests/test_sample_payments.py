@@ -119,7 +119,8 @@ class Estate:
 
 
 def call(url: str, method: str = "GET", body: object = None, key: str | None = None,
-         raw: bytes | None = None, synthetic: str | None = None) -> tuple[int, dict]:
+         raw: bytes | None = None, synthetic: str | None = None,
+         headers: dict[str, str] | None = None) -> tuple[int, dict]:
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     request = Request(url, data=data, method=method)
     if data is not None:
@@ -128,6 +129,8 @@ def call(url: str, method: str = "GET", body: object = None, key: str | None = N
         request.add_header("Idempotency-Key", key)
     if synthetic is not None:
         request.add_header("x-recoverable-synthetic", synthetic)
+    for name, value in (headers or {}).items():
+        request.add_header(name, value)
     try:
         with urlopen(request, timeout=10) as response:
             return response.status, json.loads(response.read())
