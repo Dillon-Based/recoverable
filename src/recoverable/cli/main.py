@@ -173,6 +173,8 @@ def main() -> None:
     check.add_argument("--catalog", type=Path, default=Path("services.yaml"), help="catalog path (default: services.yaml)")
     check.add_argument("--ledger", type=Path, default=Path("evidence/ledger"), help="Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)")
     check.add_argument("--policies", type=Path, default=Path("policies"), help="directory of Rego Policies run with Conftest (default: policies)")
+    check.add_argument("--slos", type=Path, default=Path("slo/slos.yaml"), help="SLO file (default: slo/slos.yaml)")
+    check.add_argument("--sli", type=Path, default=Path("slo/sli"), help="SLI points directory; a missing one means no points (default: slo/sli)")
     check.add_argument("--as-of", type=_rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
     check.add_argument("--post-to", type=_pull_request, metavar="OWNER/REPO#N", help="also create or update the one comment on this pull request; needs GITHUB_TOKEN (API root: GITHUB_API_URL)")
     slo = commands.add_parser("slo", help="pipeline SLO commands")
@@ -252,7 +254,8 @@ def main() -> None:
             parser.error("--observed needs --base-plan and --head-plan")
         run_check(args.base_graph, args.head_graph, args.catalog, args.ledger,
                   args.as_of or datetime.now(UTC).replace(microsecond=0),
-                  args.base_plan, args.head_plan, args.observed, args.post_to, args.policies)
+                  args.base_plan, args.head_plan, args.observed, args.post_to, args.policies,
+                  slos=args.slos, sli=args.sli)
     if args.command == "discover":
         if args.state is not None and args.traces is None:
             parser.error("--state needs --traces: a live run records what it observed")

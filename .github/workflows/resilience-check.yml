@@ -7,7 +7,9 @@
 # Fork pull requests are skipped, since a fork's code must not reach the role.
 #
 # The Policies come from the base checkout, so a pull request cannot change the Policies that judge
-# it (DW-5); test.yml still runs `conftest verify` on the pull request's own policies/. The check's
+# it (DW-5); test.yml still runs `conftest verify` on the pull request's own policies/. The Pipeline
+# SLO file and SLI points (slo/slos.yaml, slo/sli) also come from the base checkout, so a pull request
+# cannot loosen the targets or the history its error budget is judged against (AD-8). The check's
 # code itself runs from the head and is reviewed like any other change.
 #
 # Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
@@ -135,5 +137,7 @@ jobs:
             --observed ../base/state/observed.json \
             --ledger ../base/evidence/ledger \
             --policies ../base/policies \
+            --slos ../base/slo/slos.yaml \
+            --sli ../base/slo/sli \
             --as-of "$as_of" \
             --post-to "$REPOSITORY#$PULL_REQUEST"
