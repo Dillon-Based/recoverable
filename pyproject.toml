@@ -8,6 +8,8 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     # [crt] for the `aws login` credential provider: make demo outlasts its 15-minute keys (AGENTS.md).
     "boto3[crt]>=1.44,<2",
+    # `recoverable sql` queries the Evidence Ledger files with it.
+    "duckdb>=2.0.1,<2.1",
     "jinja2>=3.1,<4",
     "neo4j>=5.26,<6",
     "pydantic>=2.14,<3",
@@ -148,6 +150,21 @@ source_modules = [
   "recoverable.cli.check",
 ]
 forbidden_modules = ["recoverable.adapters.neo4j_graph", "recoverable.cli.graphdb", "neo4j"]
+
+# The SQL queries are oracles that check the Python owners; no published output reads them.
+[[tool.importlinter.contracts]]
+name = "no core or published-output module reads the ledger through SQL (AD-3)"
+type = "forbidden"
+source_modules = [
+  "recoverable.core",
+  "recoverable.cli.report",
+  "recoverable.cli.runbooks",
+  "recoverable.cli.check",
+  "recoverable.cli.experiment",
+  "recoverable.cli.discover",
+  "recoverable.cli.slo",
+]
+forbidden_modules = ["recoverable.adapters.ledger_sql", "recoverable.cli.sql", "duckdb"]
 
 [[tool.importlinter.contracts]]
 name = "only adapters.neo4j_graph imports neo4j (AD-3)"

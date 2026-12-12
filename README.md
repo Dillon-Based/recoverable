@@ -440,6 +440,80 @@ make demo-down
 plans against isolated empty local state. It stages and scans the scrubbed files
 before replacing the corpus. See `tests/README.md` for output details.
 
+## Ask the ledger
+
+Four saved queries, in `sql/queries/`, ask the Evidence Ledger questions in SQL. `recoverable sql` runs one with an in-memory DuckDB straight over the record files: there is no database to start or load, it needs no AWS credentials and it writes nothing. The SQL is an oracle that checks the Python that owns each answer, and it never feeds a published output: the report, the dashboard export, the Runbooks and the Resilience Check do not read it, which `lint-imports` enforces.
+
+Run these from the repository root: the queries and the default files are found relative to the current directory. `--as-of` sets the time a question is asked at (now, if omitted), and records after it are ignored, so each command below keeps printing the same output as records are appended.
+
+Three more options point a query at other files than the committed ones. `--ledger` changes the records that every query reads. `--controls` names the Control Map, which every query loads, so an unusable one stops any of them; only `controls-not-evidenced` uses its Controls in the answer. `--graph` names the graph file, which only `coverage` reads.
+
+What was the latest Experiment on each target Component?
+
+```sh
+uv run recoverable sql latest-experiment-per-component --as-of 2026-12-12T00:00:00Z
+```
+
+```text
+target_component  record_id                   recorded_at                  fault_type          aborted
+api               01M9K87YTE4EATRBJD1F9WP9P7  2026-12-11T19:12:43.759571Z  task-stop           false
+card-network      01M9K84W2JM70SX2HJ03WQSH39  2026-12-11T19:10:53.766382Z  third-party-outage  false
+ledger-svc        01M9K8EENKZ7WD01SSKR4HRXRX  2026-12-11T19:16:40.969164Z  task-stop           false
+payments-svc      01M9K8BAAVXV2N46ZXGXVF3PCY  2026-12-11T19:14:26.453148Z  task-stop           false
+postgres          01M9K8JJ0GDMP0YZA44S2XRQTG  2026-12-11T19:19:06.404441Z  failover            false
+redis             01M9K8PZZNJ4VHST8E67NQYBN5  2026-12-11T19:21:18.104861Z  network-blackhole   false
+```
+
+How did each Business Service's latest Results compare with its Impact Tolerance? An aborted Result's Disruption Duration is a lower bound (`at-least`).
+
+```sh
+uv run recoverable sql results-against-tolerance --as-of 2026-12-12T00:00:00Z
+```
+
+```text
+business_service  component     record_id                   recorded_at                  disruption_duration_s  disruption_bound  impact_tolerance_s  passed  aborted
+make-a-payment    api           01M9K87YTE4EATRBJD1F9WP9P7  2026-12-11T19:12:43.759571Z  0.0                    measured          50.0                true    false
+make-a-payment    card-network  01M9K84W2JM70SX2HJ03WQSH39  2026-12-11T19:10:53.766382Z  0.0                    measured          50.0                true    false
+make-a-payment    ledger-svc    01M9K8EENKZ7WD01SSKR4HRXRX  2026-12-11T19:16:40.969164Z  0.0                    measured          50.0                true    false
+make-a-payment    payments-svc  01M9K8BAAVXV2N46ZXGXVF3PCY  2026-12-11T19:14:26.453148Z  0.0                    measured          50.0                true    false
+make-a-payment    postgres      01M9K8JJ0GDMP0YZA44S2XRQTG  2026-12-11T19:19:06.404441Z  23.00091               measured          50.0                true    false
+make-a-payment    redis         01M9K8PZZNJ4VHST8E67NQYBN5  2026-12-11T19:21:18.104861Z  60.73081499999999      measured          50.0                false   false
+view-balance      api           01M9K87YTE4EATRBJD1F9WP9P7  2026-12-11T19:12:43.759571Z  0.0                    measured          50.0                true    false
+view-balance      ledger-svc    01M9K8EENKZ7WD01SSKR4HRXRX  2026-12-11T19:16:40.969164Z  0.0                    measured          50.0                true    false
+view-balance      postgres      01M9K8JJ0GDMP0YZA44S2XRQTG  2026-12-11T19:19:06.404441Z  18.021927              measured          50.0                true    false
+```
+
+What is Coverage, per Business Service and overall?
+
+```sh
+uv run recoverable sql coverage --as-of 2026-12-12T00:00:00Z
+```
+
+```text
+business_service  passing  total
+make-a-payment    5        6
+view-balance      3        3
+(overall)         8        9
+```
+
+Which Controls were not Evidenced? This one asks partway through 2026-12-09, when the ledger held one Discovery Record and no Experiment Record. A Control whose latest record is more than 90 days before `--as-of` is listed as `Lapsed`.
+
+```sh
+uv run recoverable sql controls-not-evidenced --as-of 2026-12-09T12:00:00Z
+```
+
+```text
+control               status       latest_recorded_at
+dora:Art.24           No Evidence
+dora:Art.25           No Evidence
+dora:Art.28           No Evidence
+nist-csf-2.0:RC.RP    No Evidence
+pra-fca:PRA-OR-5.1    No Evidence
+pra-fca:SYSC-15A.5.3  No Evidence
+```
+
+`uv run pytest tests/sql` compares each query with its Python owner (`parse_record`, `core.status` and `core.evidence`) on the fixture ledgers and the committed one, checks that running them leaves the ledger unchanged, and checks that the commands above print exactly the output shown.
+
 ## Graph database
 
 The Blast Radius, Critical Dependency and Concentration Risk computations also run as named Cypher queries in a local Neo4j Community database. They check `core.graph` and feed no Runbook, report or check. Neo4j runs in Docker on 127.0.0.1 with authentication off, needs no AWS credentials and costs nothing. `recoverable graphdb load` clears the database and loads `state/graph.json` and `services.yaml` (`--graph` and `--catalog` change them): Components as nodes, `edges[]` as `CALLS` relationships with `hidden_coupling`, and each Business Service with its entry point and its does-not-call and non-critical Components. It never loads `dependencies[]`, so the queries recompute them.
