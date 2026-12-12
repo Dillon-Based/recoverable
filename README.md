@@ -444,7 +444,9 @@ before replacing the corpus. See `tests/README.md` for output details.
 
 Four saved queries, in `sql/queries/`, ask the Evidence Ledger questions in SQL. `recoverable sql` runs one with an in-memory DuckDB straight over the record files: there is no database to start or load, it needs no AWS credentials and it writes nothing. The SQL is an oracle that checks the Python that owns each answer, and it never feeds a published output: the report, the dashboard export, the Runbooks and the Resilience Check do not read it, which `lint-imports` enforces.
 
-`--as-of` sets the time a question is asked at (now, if omitted), and records after it are ignored, so each command below keeps printing the same output as records are appended. `--ledger`, `--controls` and `--graph` point a query at other files than the committed ones.
+Run these from the repository root: the queries and the default files are found relative to the current directory. `--as-of` sets the time a question is asked at (now, if omitted), and records after it are ignored, so each command below keeps printing the same output as records are appended.
+
+Three more options point a query at other files than the committed ones. `--ledger` changes the records that every query reads. `--controls` names the Control Map, which every query loads, so an unusable one stops any of them; only `controls-not-evidenced` uses its Controls in the answer. `--graph` names the graph file, which only `coverage` reads.
 
 What was the latest Experiment on each target Component?
 

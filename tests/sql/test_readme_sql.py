@@ -9,15 +9,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.ledger_sql import FIXTURES, GRAPH
+
 pytestmark = pytest.mark.covers("12.5:verify")
 
 # A one-command `sh` block followed by the `text` block holding its output.
 COMMAND_THEN_OUTPUT = re.compile(r"^```sh\n([^\n]+)\n```\n\n```text\n(.*?)^```$", re.DOTALL | re.MULTILINE)
 FIXTURE_FILES = [
     "--ledger",
-    "tests/fixtures/ledgers/full-coverage-one-failed",
+    f"{FIXTURES}/full-coverage-one-failed",
     "--graph",
-    "tests/fixtures/discovery/graph.json",
+    GRAPH,
 ]
 
 

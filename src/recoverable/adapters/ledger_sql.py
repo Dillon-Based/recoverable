@@ -62,8 +62,7 @@ def query_ledger(
             raise LedgerSqlError(f"{ledger_root}: unusable ledger: {exc}") from exc
         _create_controls(connection, controls)
         try:
-            # `read_json` reads its path as a glob: escape it. A variable, because a query need not use it.
-            connection.execute("SET VARIABLE graph = $path", {"path": glob.escape(str(graph.absolute()))})
+            _register_graph(connection, graph)
             result = connection.execute(sql, {"as_of": as_of})
             return [column[0] for column in result.description], result.fetchall()
         except (duckdb.Error, ValueError, OverflowError) as exc:
@@ -103,6 +102,11 @@ def _create_controls(connection: duckdb.DuckDBPyConnection, controls: Iterable[s
     connection.execute("CREATE TABLE controls (control VARCHAR)")
     # One list parameter, because `executemany` rejects an empty list of rows.
     connection.execute("INSERT INTO controls SELECT DISTINCT unnest($ids::VARCHAR[])", {"ids": list(controls)})
+
+
+def _register_graph(connection: duckdb.DuckDBPyConnection, graph: Path) -> None:
+    # `read_json` reads its path as a glob: escape it. A variable, because a query need not use it.
+    connection.execute("SET VARIABLE graph = $path", {"path": glob.escape(str(graph.absolute()))})
 
 
 def _literal(text: str) -> str:
