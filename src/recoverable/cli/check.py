@@ -1,6 +1,6 @@
 """The Resilience Check wiring: with the plans, the only module besides `cli.discover` that reads Terraform (AD-2, AD-8).
 
-Reads two graphs, or two plans and the observed edges, plus the catalog and the ledger; prints the comment, writes nothing; with `--post-to` it also posts it.
+Reads two graphs, or two plans and the observed edges, plus the catalog, the ledger and the Pipeline SLOs; prints the comment, writes nothing; with `--post-to` it also posts it.
 """
 
 import os
@@ -16,6 +16,7 @@ from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
 from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.ledger_store import load_records
+from recoverable.adapters.slo_file import load_sli_points, load_slos
 from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.discover import _fail
 from recoverable.cli.runbooks import _load_graph, load_templates
@@ -67,12 +68,16 @@ def check(
     observed: Path | None = None,
     post_to: tuple[str, int] | None = None,
     policies: Path = Path("policies"),
+    slos: Path = Path("slo/slos.yaml"),
+    sli: Path = Path("slo/sli"),
 ) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
     The graphs come from `base_graph` and `head_graph`, or from `base_plan` and `head_plan` with the
     `observed` edges of the base commit; both use `as_of`. With `post_to` (repository, pull request number) the comment is
     also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A gating Policy Finding also exits 1, after printing and posting. A missing `ledger` means every Dependency is Untested.
+    The Pipeline SLOs in `slos` are evaluated over the points in `sli` (a missing directory has none); an exhausted budget
+    adds the advisory Error budget section and never changes the exit code.
     """
     token = os.environ.get("GITHUB_TOKEN")
     if post_to is not None and not token:
@@ -101,6 +106,14 @@ def check(
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
         _fail(ledger, exc)
+    try:
+        definitions = load_slos(slos).slos
+    except ValueError as exc:
+        _fail(slos, exc)
+    try:
+        points = load_sli_points(sli)
+    except (OSError, UnicodeError, ValueError) as exc:
+        _fail(sli, exc)
     templates = load_templates(Path("templates/runbook"))
     for path, graph in ((base_graph, base), (head_graph, head)):
         missing = sorted(set(data["services"]) - {d.business_service for d in graph.dependencies})
@@ -111,7 +124,7 @@ def check(
     except ConftestError as exc:
         _fail("conftest" if isinstance(exc, ConftestMissing) else policies, exc)
     try:
-        comment = build(base, head, data, templates, as_of, records, findings)
+        comment = build(base, head, data, templates, as_of, records, findings, slos=definitions, points=points)
     except TemplateError as exc:
         _fail(Path("templates/runbook"), exc)
     print(comment, end="")

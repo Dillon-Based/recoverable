@@ -1,23 +1,26 @@
-"""Pure text of the Resilience Check comment (AD-1): graphs, catalog, templates, records and `as_of` in."""
+"""Pure text of the Resilience Check comment (AD-1): graphs, catalog, templates, records, SLOs and `as_of` in."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from recoverable.core.graph import concentration_risks
 from recoverable.core.model.graph import Graph
 from recoverable.core.runbook import diff
+from recoverable.core.slo import evaluate
 from recoverable.core.status import DependencyStatus, dependency_statuses
 
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
+    from recoverable.core.model.slo import SliPoint, SloDefinition
     from recoverable.core.policy_input import PolicyFinding
 
 MARKER = "<!-- recoverable:resilience-check -->"
 GATING = "gating"
 NO_CHANGE = "No change to the resilience of any Business Service."
+POLICY_URL = "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md"
 
 Section = tuple[str, str]
 
@@ -65,6 +68,24 @@ def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
     return ("Policy Findings", "\n".join(lines)) if findings else None
 
 
+def _percent(value: float) -> str:
+    return f"{value * 100:.1f}%"
+
+
+def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_of: datetime) -> Section | None:
+    """One line per Pipeline SLO whose remaining budget is 0 at `as_of`, then the policy link; advisory only."""
+    lines = [
+        f"- `{status.id}`: attainment {_percent(status.attainment)} against a target of {_percent(status.target)}; "
+        f"budget exhausted{' (seeded)' if status.seeded else ''}"
+        for status in evaluate(slos, points, as_of)
+        if status.remaining_budget == 0
+    ]
+    if not lines:
+        return None
+    lines += ["", f"See the [error budget policy]({POLICY_URL}) for the response."]
+    return "Error budget", "\n".join(lines)
+
+
 def build(
     base: Graph,
     head: Graph,
@@ -73,8 +94,15 @@ def build(
     as_of: datetime,
     records: Iterable[Record] = (),
     findings: Iterable[PolicyFinding] = (),
+    *,
+    slos: Sequence[SloDefinition] = (),
+    points: Iterable[SliPoint] = (),
 ) -> str:
-    """The comment, starting with `MARKER`; sections with nothing to say are left out."""
+    """The comment, starting with `MARKER`; sections with nothing to say are left out.
+
+    The Error budget section says nothing about Business Service resilience, so when it is the only
+    section the no-change line still comes first.
+    """
     records = tuple(records)
     candidates = (
         _runbook_diffs(base, head, catalog, templates, as_of, records),
@@ -83,7 +111,11 @@ def build(
         _policy_findings(findings),
     )
     sections = [section for section in candidates if section is not None]
+    budget = _error_budget(slos, points, as_of)
+    if budget is not None:
+        sections.append(budget)
     if not sections:
         return f"{MARKER}\n{NO_CHANGE}\n"
     body = "\n\n".join(f"## {title}\n\n{text}" for title, text in sections)
-    return f"{MARKER}\n\n{body}\n"
+    lead = f"{NO_CHANGE}\n\n" if sections == [budget] else "\n"
+    return f"{MARKER}\n{lead}{body}\n"

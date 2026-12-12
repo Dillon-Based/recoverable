@@ -22,6 +22,8 @@ LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
 CATALOG = ROOT / "tests/fixtures/services-180.yaml"
 AS_OF = "2026-12-07T12:00:00Z"
 MARKER = "<!-- recoverable:resilience-check -->"
+# Pinned so a temp working directory still finds the SLO file, and the committed SLI points never add an Error budget section.
+SLO_ARGS = ("--slos", str(ROOT / "slo/slos.yaml"), "--sli", str(ROOT / "tests/fixtures/no-such-sli-dir"))
 
 pytestmark = pytest.mark.p1
 
@@ -34,7 +36,7 @@ def _main(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _check(*args: str, cwd: Path = ROOT, catalog: Path = CATALOG) -> subprocess.CompletedProcess[str]:
-    return _main(cwd, "check", "--ledger", str(LEDGER), "--catalog", str(catalog), "--as-of", AS_OF, *args)
+    return _main(cwd, "check", "--ledger", str(LEDGER), "--catalog", str(catalog), "--as-of", AS_OF, *SLO_ARGS, *args)
 
 
 def _head_plan(tmp_path: Path) -> Path:
@@ -249,7 +251,7 @@ def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[s
     return subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check", "--ledger", str(LEDGER), "--catalog", str(CATALOG),
          "--as-of", AS_OF, "--base-plan", str(plans.COMMITTED_PLAN), "--head-plan", str(head), "--observed", str(OBSERVED),
-         "--policies", str(policies), "--post-to", "octo/demo#7"],
+         "--policies", str(policies), "--post-to", "octo/demo#7", *SLO_ARGS],
         cwd=ROOT, capture_output=True, text=True, env=env,
     )
 

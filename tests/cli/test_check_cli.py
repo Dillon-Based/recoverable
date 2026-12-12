@@ -19,11 +19,17 @@ MARKER = "<!-- recoverable:resilience-check -->"
 pytestmark = pytest.mark.p1
 
 
-def _run(*, base: Path = GRAPH, head: Path = GRAPH, ledger: Path = LEDGER, catalog: Path = CATALOG) -> subprocess.CompletedProcess[str]:
+# The committed slo/sli holds real and seeded points that could exhaust a budget one day; pin a missing directory instead.
+NO_SLI = ROOT / "tests/fixtures/no-such-sli-dir"
+
+
+def _run(*, base: Path = GRAPH, head: Path = GRAPH, ledger: Path = LEDGER, catalog: Path = CATALOG,
+         slos: Path | None = None, sli: Path = NO_SLI) -> subprocess.CompletedProcess[str]:
+    extra = ["--slos", str(slos)] if slos is not None else []
     return subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
          "--base-graph", str(base), "--head-graph", str(head), "--ledger", str(ledger),
-         "--catalog", str(catalog), "--as-of", AS_OF],
+         "--catalog", str(catalog), "--as-of", AS_OF, "--sli", str(sli), *extra],
         cwd=ROOT, capture_output=True, text=True,
     )
 
@@ -176,3 +182,46 @@ def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_s
 @pytest.mark.covers("11.4:verify")
 def test_complete_catalog_has_no_catalog_finding():
     assert "catalog-entry-incomplete" not in _run().stdout
+
+
+def _exhausting_sli(tmp_path: Path) -> Path:
+    """20 check-latency points in the window, 2 of them bad: attainment 90% against a 95% target."""
+    root = tmp_path / "sli"
+    root.mkdir()
+    lines = [
+        json.dumps({"schema_version": 1, "sli": "check-latency", "day": "2026-12-06", "run_id": n + 1,
+                    "value": 200.0 if n < 2 else 60.0, "good": n >= 2, "as_of": "2026-12-06T12:00:00Z", "seeded": False})
+        for n in range(20)
+    ]
+    (root / "2026-12-06.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return root
+
+
+@pytest.mark.covers("13.1:AC-2", "13.1:verify")
+def test_exhausted_check_latency_adds_the_error_budget_section_and_exits_0(tmp_path):
+    before = _status()
+    result = _run(sli=_exhausting_sli(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(f"{MARKER}\nNo change")
+    assert "## Error budget\n\n- `check-latency`: attainment 90.0% against a target of 95.0%; budget exhausted\n" in result.stdout
+    assert "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md" in result.stdout
+    assert _status() == before
+
+
+@pytest.mark.covers("13.1:verify")
+@pytest.mark.parametrize("which", ["missing", "invalid"])
+def test_unusable_slo_file_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
+    slos = tmp_path / "slos.yaml"
+    if which == "invalid":
+        slos.write_text("schema_version: 1\nslos: [{id: check-latency}]\n", encoding="utf-8")
+    result = _run(slos=slos, sli=_exhausting_sli(tmp_path))
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert str(slos) in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("13.1:verify")
+def test_missing_sli_directory_has_no_error_budget_section(tmp_path):
+    result = _run(sli=tmp_path / "none")
+    assert result.returncode == 0, result.stderr
+    assert "Error budget" not in result.stdout and "##" not in result.stdout

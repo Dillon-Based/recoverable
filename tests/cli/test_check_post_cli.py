@@ -30,7 +30,8 @@ def _run(api: str | None, token: str | None = "tok", ledger: Path = LEDGER) -> s
     return subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
          "--base-graph", str(GRAPH), "--head-graph", str(GRAPH), "--ledger", str(ledger),
-         "--catalog", str(CATALOG), "--as-of", "2026-12-07T12:00:00Z", "--post-to", "octo/demo#7"],
+         "--catalog", str(CATALOG), "--as-of", "2026-12-07T12:00:00Z", "--post-to", "octo/demo#7",
+         "--sli", str(ROOT / "tests/fixtures/no-such-sli-dir")],
         cwd=ROOT, capture_output=True, text=True, env=env,
     )
 
