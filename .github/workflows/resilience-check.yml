@@ -6,8 +6,12 @@
 # `pull_request_target` and no secret: the comment is posted with the run's `github.token`.
 # Fork pull requests are skipped, since a fork's code must not reach the role.
 #
+# The Policies come from the base checkout, so a pull request cannot change the Policies that judge
+# it (DW-5); test.yml still runs `conftest verify` on the pull request's own policies/. The check's
+# code itself runs from the head and is reviewed like any other change.
+#
 # Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
-# Findings never fail the run; only an internal error or a failed post does.
+# Advisory findings never fail the run; a gating Policy Finding, an internal error or a failed post does.
 # Actions are pinned to commit SHAs; the comment names the release.
 name: resilience-check
 
@@ -130,5 +134,6 @@ jobs:
             --head-plan "$RUNNER_TEMP/plans/head.json" \
             --observed ../base/state/observed.json \
             --ledger ../base/evidence/ledger \
+            --policies ../base/policies \
             --as-of "$as_of" \
             --post-to "$REPOSITORY#$PULL_REQUEST"

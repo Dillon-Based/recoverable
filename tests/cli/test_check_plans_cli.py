@@ -224,6 +224,25 @@ def test_promoting_policy_d_changes_one_line_and_fails_the_check_on_the_untagged
     assert "The check failed because of the gating Policy Findings" in promoted.stdout
 
 
+@pytest.mark.covers("11.9:verify")
+def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
+    """The workflow's `--policies ../base/policies`: a head checkout without (d) cannot drop (d)'s finding."""
+    checkout = tmp_path / "head"
+    shutil.copytree(ROOT / "templates", checkout / "templates")
+    shutil.copytree(ROOT / "policies", checkout / "policies")
+    (checkout / "policies/demo_tag.rego").unlink()
+    (checkout / "policies/demo_tag_test.rego").unlink()
+    plan = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
+    args = ("--base-plan", str(plans.COMMITTED_PLAN), "--head-plan", str(plan), "--observed", str(OBSERVED))
+
+    own = _check(*args, cwd=checkout)
+    base = _check(*args, "--policies", str(ROOT / "policies"), cwd=checkout)
+
+    assert own.returncode == 0 and "demo-tag-missing" not in own.stdout, own.stderr
+    assert base.returncode == 0, base.stderr
+    assert "- `demo-tag-missing` (advisory): planned resource aws_s3_bucket.stray has no recoverable:demo tag" in base.stdout
+
+
 def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL")}
     env.update(GITHUB_TOKEN="tok", GITHUB_API_URL=api)

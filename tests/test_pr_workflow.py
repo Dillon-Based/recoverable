@@ -72,6 +72,11 @@ def test_the_test_job_runs_the_schema_drift_check(jobs: dict) -> None:
     assert " ".join(check["run"].split()) == "uv run recoverable schemas --check"
 
 
+@pytest.mark.covers("11.9:verify")
+def test_the_test_job_runs_the_policy_tests_on_the_pull_requests_policies(jobs: dict) -> None:
+    assert "conftest verify --policy policies" in _runs(jobs["test"])
+
+
 @pytest.mark.p0
 def test_the_history_test_runs_in_a_full_clone(jobs: dict) -> None:
     """The ledger guard reads `git log` and refuses shallow clones, so the checkout is not shallow."""

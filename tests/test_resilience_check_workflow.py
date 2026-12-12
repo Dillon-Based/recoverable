@@ -95,6 +95,14 @@ def test_check_gets_head_commit_time_and_the_base_ledger_and_observed(job):
     assert "--base-plan" in step and "--head-plan" in step
 
 
+@pytest.mark.covers("11.9:verify")
+def test_the_check_takes_the_policies_from_the_base_never_the_head(job):
+    step = next(s for s in _steps(job) if "recoverable check" in s)
+    assert "--policies ../base/policies" in step
+    assert step.index("cd head") < step.index("recoverable check")  # so ../base is the base checkout
+    assert step.count("--policies") == 1 and "head/policies" not in step
+
+
 def test_the_check_writes_nothing_into_the_checkout(text):
     assert 'echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"' in text
     assert 'PYTHONDONTWRITEBYTECODE: "1"' in text
