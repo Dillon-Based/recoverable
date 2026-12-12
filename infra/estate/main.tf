@@ -187,6 +187,7 @@ resource "aws_ecs_task_definition" "api" {
       environment = [
         { name = "PAYMENTS_URL", value = "http://${aws_service_discovery_service.payments_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
         { name = "LEDGER_URL", value = "http://${aws_service_discovery_service.ledger_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
+        { name = "CONFIG_URL", value = "http://${aws_service_discovery_service.config_svc.name}.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}" },
       ]
       logConfiguration = {
         logDriver = "awslogs"
