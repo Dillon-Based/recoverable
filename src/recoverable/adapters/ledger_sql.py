@@ -5,6 +5,9 @@ both record kinds, NULL where the kind has no such field. `body.probe_timelines`
 
 The `controls` table has one row per Control id the caller passes, in its one column `control`. It is separate
 from `ledger.controls`, the ids a record is stamped with.
+
+The session variable `graph` holds the graph file's path, for a query to give to `read_json`. The file is not
+read here, so a query that does not use it runs whatever the path holds.
 """
 
 from __future__ import annotations
@@ -46,9 +49,9 @@ class LedgerSqlError(Exception):
 
 
 def query_ledger(
-    ledger_root: Path, sql: str, *, as_of: datetime, controls: Iterable[str]
+    ledger_root: Path, sql: str, *, as_of: datetime, controls: Iterable[str], graph: Path
 ) -> tuple[list[str], list[tuple[Any, ...]]]:
-    """The column names and rows of `sql` over `ledger` and `controls`, with `$as_of` bound to `as_of`."""
+    """The column names and rows of `sql` over `ledger`, `controls` and `graph`, with `$as_of` bound to `as_of`."""
     if not ledger_root.is_dir():
         raise LedgerSqlError(f"{ledger_root}: not a ledger directory")
     with duckdb.connect(":memory:") as connection:
@@ -59,10 +62,12 @@ def query_ledger(
             raise LedgerSqlError(f"{ledger_root}: unusable ledger: {exc}") from exc
         _create_controls(connection, controls)
         try:
+            # `read_json` reads its path as a glob: escape it. A variable, because a query need not use it.
+            connection.execute("SET VARIABLE graph = $path", {"path": glob.escape(str(graph.absolute()))})
             result = connection.execute(sql, {"as_of": as_of})
             return [column[0] for column in result.description], result.fetchall()
         except (duckdb.Error, ValueError, OverflowError) as exc:
-            raise LedgerSqlError(f"{ledger_root}: query failed: {exc}") from exc
+            raise LedgerSqlError(f"query failed: {exc}") from exc
 
 
 def _create_view(connection: duckdb.DuckDBPyConnection, ledger_root: Path) -> None:
