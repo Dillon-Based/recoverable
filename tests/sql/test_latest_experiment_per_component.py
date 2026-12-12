@@ -26,6 +26,7 @@ CASES = [
     "one-failed-result",
     "two-failed-results",
     "full-coverage-one-failed",
+    "one-aborted-result",
 ]
 
 

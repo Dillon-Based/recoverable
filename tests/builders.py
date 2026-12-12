@@ -31,6 +31,7 @@ FIXTURE_LEDGER_CASES = (
     "one-failed-result",
     "two-failed-results",
     "full-coverage-one-failed",
+    "one-aborted-result",
 )
 
 # What the Control Map in `controls/` stamps on a Discovery Record.
