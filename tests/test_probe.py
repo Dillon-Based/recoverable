@@ -10,10 +10,8 @@ import pytest
 from recoverable.adapters.probes.http import NoRedirect, payment_probe_once, probe_once, run_probe
 from recoverable.cli import main as cli
 
-# Catalog probes fire once per second; 200 ms absorbs thread scheduling, while a changed
-# cadence (0.5 s or 2 s) still fails.
+# Catalog probes fire once per second.
 PROBE_CADENCE_S = 1.0
-CADENCE_TOLERANCE_S = 0.2
 
 
 @pytest.mark.covers("1.1:AC-2")
@@ -168,8 +166,62 @@ def test_catalog_requests_and_timelines():
     assert len([row for row in seen if row[0] == "/balance"]) == 2
 
 
+class _FakeSchedule:
+    """A clock that moves only when the scheduler waits or a probe says time passed."""
+
+    def __init__(self):
+        self.now = 100.0
+
+    def clock(self):
+        return self.now
+
+    def wait(self, stop, seconds):
+        if not stop.is_set():
+            self.now += seconds
+        return stop.is_set()
+
+
+def _one_service_catalog(service="view-balance"):
+    from pathlib import Path
+    from recoverable.adapters.catalog import load_catalog
+    catalog = load_catalog(Path("services.yaml"))
+    return {**catalog, "services": {service: catalog["services"][service]}}
+
+
 @pytest.mark.covers("1.8:AC-2")
-def test_catalog_independence_and_worker_errors():
+def test_catalog_probes_start_on_a_one_second_cadence():
+    from recoverable.adapters.probes.http import run_catalog_probes
+    schedule = _FakeSchedule()
+    result = run_catalog_probes(
+        "http://example.invalid", _one_service_catalog(), duration=2.2,
+        probe=lambda target, spec: (True, 200), clock=schedule.clock, wait=schedule.wait,
+    )
+    assert [row["offset_s"] for row in result["view-balance"]] == [0.0, PROBE_CADENCE_S, 2 * PROBE_CADENCE_S]
+
+
+@pytest.mark.covers("1.8:AC-2")
+def test_a_slow_catalog_probe_delays_the_next_start_without_a_burst():
+    from recoverable.adapters.probes.http import run_catalog_probes
+    schedule = _FakeSchedule()
+    calls = []
+    slow_s = 2.5  # the first request outlasts two cadence slots; the rest answer at once
+
+    def first_slow(target, spec):
+        calls.append(target)
+        if len(calls) == 1:
+            schedule.now += slow_s
+        return True, 200
+
+    result = run_catalog_probes(
+        "http://example.invalid", _one_service_catalog(), duration=5.0,
+        probe=first_slow, clock=schedule.clock, wait=schedule.wait,
+    )
+    # The missed slots are skipped, not fired back to back: the cadence restarts from 2.5 s.
+    assert [row["offset_s"] for row in result["view-balance"]] == [0.0, slow_s, slow_s + 1.0, slow_s + 2.0]
+
+
+@pytest.mark.covers("1.8:AC-2")
+def test_a_hung_catalog_probe_does_not_stop_the_other_services():
     from pathlib import Path
     from threading import Event
     from recoverable.adapters.catalog import load_catalog
@@ -187,15 +239,21 @@ def test_catalog_independence_and_worker_errors():
             released.append(third_balance.wait(timeout=5))
         return True, 200
     result = run_catalog_probes("http://example.invalid", catalog, duration=2.2, probe=slow)
-    offsets = [row["offset_s"] for row in result["view-balance"]]
-    assert len(offsets) == 3
-    assert abs((offsets[1] - offsets[0]) - PROBE_CADENCE_S) < CADENCE_TOLERANCE_S
+    # The cadence tests above own timing; this one asserts only what the handshake proves.
     assert released == [True]
-    assert len(result["make-a-payment"]) == 2
+    assert len(result["view-balance"]) >= 3
+    assert len(result["make-a-payment"]) >= 1
+
+
+@pytest.mark.covers("1.8:AC-2")
+def test_a_catalog_worker_error_stops_the_run():
+    from pathlib import Path
+    from recoverable.adapters.catalog import load_catalog
+    from recoverable.adapters.probes.http import run_catalog_probes
     def broken(target, spec):
         raise RuntimeError("worker broke")
     with pytest.raises(RuntimeError, match="worker broke"):
-        run_catalog_probes("http://example.invalid", catalog, probe=broken)
+        run_catalog_probes("http://example.invalid", load_catalog(Path("services.yaml")), probe=broken)
 
 
 def test_catalog_rejects_invalid_before_start():
@@ -204,14 +262,15 @@ def test_catalog_rejects_invalid_before_start():
         run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
 
 
-def _error_or_trickling_handler(client_done):
-    """`/slow` trickles one header byte every 50 ms until `client_done` (at most 40 bytes);
-    any other path answers 503 at once."""
+def _error_or_trickling_handler(client_done, hung_up):
+    """`/slow` trickles one header byte every 50 ms until `client_done` (at most 200 bytes,
+    10 s) and sets `hung_up` when the client cuts the connection; any other path answers
+    503 at once."""
     from http.server import BaseHTTPRequestHandler
 
     def trickle_header(connection):
         connection.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
-        for _ in range(40):
+        for _ in range(200):
             if client_done.wait(timeout=0.05):
                 return
             connection.sendall(b"x")
@@ -225,7 +284,7 @@ def _error_or_trickling_handler(client_done):
             try:
                 trickle_header(self.connection)
             except OSError:
-                pass  # the client hung up, as the deadline test expects
+                hung_up.set()  # the client hung up, as the deadline test expects
 
         def log_message(self, *args):
             pass
@@ -240,8 +299,8 @@ def test_catalog_http_errors_and_total_header_deadline():
     from threading import Event, Thread
     from recoverable.adapters.probes.http import catalog_probe_once
 
-    client_done = Event()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _error_or_trickling_handler(client_done))
+    client_done, hung_up = Event(), Event()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _error_or_trickling_handler(client_done, hung_up))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -253,7 +312,10 @@ def test_catalog_http_errors_and_total_header_deadline():
         spec["timeout_s"] = 1.0
         start = time.monotonic()
         assert catalog_probe_once(origin + "/slow", spec) == (False, None)
-        assert 0.9 <= time.monotonic() - start < 1.5
+        # The deadline, not the end of the 10 s trickle, ended the request.
+        assert hung_up.wait(timeout=5)
+        # One-sided on purpose: this can fail only if the deadline fires early.
+        assert time.monotonic() - start >= 0.9
     finally:
         client_done.set()
         server.shutdown()

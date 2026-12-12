@@ -128,11 +128,27 @@ def catalog_probe_once(target, spec):
             process.close()
 
 
-def run_catalog_probes(base_url, catalog, *, duration=None, report=None, retain=True, probe=catalog_probe_once):
+def _wait_on_stop(stop, seconds):
+    return stop.wait(seconds)
+
+
+def run_catalog_probes(
+    base_url,
+    catalog,
+    *,
+    duration=None,
+    report=None,
+    retain=True,
+    probe=catalog_probe_once,
+    clock=time.monotonic,
+    wait=_wait_on_stop,
+):
     """Run each validated service independently; return evidence-shaped timelines.
 
     Set retain=False for an indefinite streaming consumer. The report callback receives
-    the service ID and observation and is serialized across service workers.
+    the service ID and observation and is serialized across service workers. `clock`
+    and `wait(stop, seconds)` (True once `stop` is set) drive the schedule; tests pass
+    fakes so the cadence does not depend on the wall clock.
     """
     from threading import Event, Lock, Thread
     from urllib.parse import urlsplit
@@ -152,18 +168,18 @@ def run_catalog_probes(base_url, catalog, *, duration=None, report=None, retain=
     stop = Event()
     lock = Lock()
     failures = []
-    start = time.monotonic()
+    start = clock()
 
     def worker(service, spec):
         try:
             next_start = start
             while not stop.is_set():
-                now = time.monotonic()
+                now = clock()
                 if duration is not None and now - start >= duration:
                     break
-                if stop.wait(max(0.0, next_start - now)):
+                if wait(stop, max(0.0, next_start - now)):
                     break
-                started = time.monotonic()
+                started = clock()
                 if duration is not None and started - start >= duration:
                     break
                 ok, status = probe(origin + spec["path"], spec)
@@ -173,7 +189,7 @@ def run_catalog_probes(base_url, catalog, *, duration=None, report=None, retain=
                         timelines[service].append(observation)
                     if report is not None:
                         report(service, observation)
-                next_start = max(next_start + 1.0, time.monotonic())
+                next_start = max(next_start + 1.0, clock())
         except BaseException as exc:
             with lock:
                 failures.append(exc)
