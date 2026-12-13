@@ -63,9 +63,12 @@ def test_failure_does_not_replace_existing_corpus(tmp_path, monkeypatch, failure
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("fail_at", ["none", "plan", "state", "trace"])
+@pytest.mark.parametrize(
+    ("fail_at", "plans", "state_pull", "list_objects"),
+    [("none", 2, True, True), ("plan", 1, False, False), ("state", 2, True, False), ("trace", 2, True, True)],
+)
 @pytest.mark.covers("1.11:AC-1", "1.11:AC-2", "1.11:AC-3")
-def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp_path, fail_at):
+def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp_path, fail_at, plans, state_pull, list_objects):
     import os
     import shutil
     import subprocess
@@ -108,10 +111,9 @@ esac
     calls = log.read_text()
     assert (result.returncode == 0) == (fail_at == "none")
     assert ("publish" in calls) == (fail_at == "none")
-    assert "-refresh=false" in calls
-    if fail_at == "none":
-        assert calls.count("-refresh=false") == 2
-        assert "-chdir=infra/estate state pull" in calls
+    assert calls.count("-refresh=false") == plans
+    assert ("-chdir=infra/estate state pull" in calls) == state_pull
+    assert ("list-objects-v2" in calls) == list_objects
     assert not list(tmp_path.glob("tmp.*"))
 
 
