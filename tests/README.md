@@ -223,7 +223,7 @@ needs the bootstrap layer and operator credentials, not the estate.
 ### Reproducing the captured fixture corpus
 
 With the deployed estate up and its Terraform backend initialized, export AWS
-login credentials as described in the root README. Generate Probe traffic so
+login credentials as described in `docs/operator-guide.md`. Generate Probe traffic so
 that the trace bucket contains an OTLP JSON object, then run `make fixtures`.
 The command produces `tests/fixtures/estate/plan.json`, `untagged-plan.json`,
 `state.json` and `trace.json`. Both plans use isolated empty local state and
@@ -242,7 +242,7 @@ uv run pytest tests/test_fixture_capture.py tests/test_fixture_scrubber.py tests
 ```
 
 The operator runs deployment and teardown once per shared live session, following
-the root README. Do not check in raw state or trace captures.
+`docs/operator-guide.md`. Do not check in raw state or trace captures.
 
 ### Discovery fixtures
 
@@ -266,6 +266,6 @@ The estate corpus produced by `make fixtures` has its own OTLP export.
 
 ### Card network and pending settlement
 
-Run `UV_CACHE_DIR=/tmp/recoverable-uv-cache uv run pytest tests/test_sample_payments.py tests/test_ledger_database.py tests/test_estate_terraform.py tests/test_demo_script.py` for offline API, migration, wiring and deployment-script checks. The PostgreSQL test is skipped unless `RECOVERABLE_TEST_POSTGRES_DSN` names a disposable local database. The API test starts the actual background retry worker and verifies recovery without another payment request; it needs permission to bind localhost ports. For the operator-run live switch check, see the card-network section of the root README.
+Run `UV_CACHE_DIR=/tmp/recoverable-uv-cache uv run pytest tests/test_sample_payments.py tests/test_ledger_database.py tests/test_estate_terraform.py tests/test_demo_script.py` for offline API, migration, wiring and deployment-script checks. The PostgreSQL test is skipped unless `RECOVERABLE_TEST_POSTGRES_DSN` names a disposable local database. The API test starts the actual background retry worker and verifies recovery without another payment request; it needs permission to bind localhost ports. For the operator-run live switch check, see the card-network section of `docs/operator-guide.md`.
 
-The trace export check is operator-run against the shared live estate: follow the login, deployment, `tests/test_tracing.py -k live_exported_trace_edges`, and final teardown commands in the root README's Trace export verification section. The test sends synthetic traffic for one minute and checks the exported OTLP JSON and data peer mapping. Offline tracing checks, including in-memory OpenTelemetry propagation, run with the normal non-live suite.
+The trace export check is operator-run against the shared live estate: follow the login, deployment, `tests/test_tracing.py -k live_exported_trace_edges`, and final teardown commands in the Trace export verification section of `docs/operator-guide.md`. The test sends synthetic traffic for one minute and checks the exported OTLP JSON and data peer mapping. Offline tracing checks, including in-memory OpenTelemetry propagation, run with the normal non-live suite.

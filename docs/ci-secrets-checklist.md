@@ -28,7 +28,7 @@ epic-sample-estate R4/R11). Their inputs are role ARNs stored as repository
 Set up once, for `aws-oidc.yml`:
 
 - [ ] Settings → Environments → New environment `experiments`. Under **Deployment branches and tags** choose **Selected branches and tags** and add only `main`. Do this before applying bootstrap: a workflow that names a missing environment creates it with no restriction
-- [ ] Apply bootstrap (see `README.md`)
+- [ ] Apply bootstrap (see `docs/operator-guide.md`)
 - [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_EXPERIMENT_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw experiment_role_arn`
 - [ ] After merge: Actions → `aws-oidc` → **Run workflow** on `main`. It prints the assumed `recoverable-experiment` role
 
@@ -48,6 +48,6 @@ masked, so it can show in this public repository's run logs.
 
 Set up once, for `resilience-check.yml` (it runs on every non-fork pull request, assumes `recoverable-check` and posts one comment with the run's own `github.token`; it uses no secret):
 
-- [ ] Apply bootstrap (see `README.md`)
+- [ ] Apply bootstrap (see `docs/operator-guide.md`)
 - [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_CHECK_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw check_role_arn`
 - [ ] Settings → Actions → General → Workflow permissions: the workflow asks for `pull-requests: write` itself, so the repository default can stay read-only
