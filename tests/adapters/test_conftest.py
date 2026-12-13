@@ -10,6 +10,7 @@ import pytest
 from recoverable.adapters import conftest as adapter
 from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
 from recoverable.core.policy_input import PolicyFinding
+from tests.builders import component
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICIES = ROOT / "policies"
@@ -21,7 +22,7 @@ pytestmark = pytest.mark.p1
 def _input(added_third_party: bool) -> bytes:
     proposed = json.loads(json.dumps(GRAPH))
     if added_third_party:
-        proposed["components"].append({"id": "ledger-api", "third_party": True, "entry_point": False})
+        proposed["components"].append(component("ledger-api", third_party=True))
     return json.dumps({"as_of": "2026-12-07T12:00:00Z", "base": GRAPH, "proposed": proposed, "catalog": {}}).encode()
 
 
