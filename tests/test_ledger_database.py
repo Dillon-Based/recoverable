@@ -1,4 +1,4 @@
-"""Optional PostgreSQL migration and locking check against a disposable database."""
+"""Optional PostgreSQL migration and locking checks against a disposable database."""
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -9,9 +9,13 @@ from tests.support.sample_app import load
 
 ledger = load("ledger_svc")
 
+pytestmark = pytest.mark.p2
 
-@pytest.mark.covers("1.6:AC-3")
-def test_postgres_concurrent_migration_preserves_legacy_rows():
+
+@pytest.fixture
+def scoped():
+    """A fresh schema holding one pre-`synthetic` legacy row (9 cents, a to b), migrated by two
+    concurrent `create_table` calls. Yields the schema-scoped DSN; drops the schema afterwards."""
     dsn = os.environ.get("RECOVERABLE_TEST_POSTGRES_DSN")
     if not dsn:
         pytest.skip("set RECOVERABLE_TEST_POSTGRES_DSN to a disposable PostgreSQL database")
@@ -30,19 +34,41 @@ def test_postgres_concurrent_migration_preserves_legacy_rows():
                          (uuid.uuid4(), "legacy", "a", "b", 9))
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(lambda _: ledger.PostgresStore(scoped).create_table(), range(2)))
-        store = ledger.PostgresStore(scoped)
-        assert store.get_by_key("legacy")["synthetic"] is False
-        assert store.get_by_key("legacy")["status"] == "settled"
-        with psycopg.connect(scoped) as conn:
-            conn.execute("INSERT INTO payments (payment_id, idempotency_key, from_account, to_account, amount_cents, synthetic) VALUES (%s, %s, %s, %s, %s, true)",
-                         (uuid.uuid4(), "synthetic", "synthetic-a", "b", 100))
-        assert store.balance("b") == 9
-        pending = store.insert({"idempotency_key": "pending", "from_account": "a", "to_account": "b", "amount_cents": 7, "status": "pending_authorization"})
-        assert store.balance("b") == 9
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            rows = list(pool.map(lambda _: store.settle(pending["payment_id"]), range(4)))
-        assert all(row["status"] == "settled" for row in rows)
-        assert store.balance("b") == 16
+        yield scoped
     finally:
         with psycopg.connect(dsn, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.mark.covers("1.6:AC-3")
+def test_postgres_concurrent_migration_preserves_legacy_rows(scoped):
+    legacy = ledger.PostgresStore(scoped).get_by_key("legacy")
+    assert legacy["synthetic"] is False
+    assert legacy["status"] == "settled"
+
+
+@pytest.mark.covers("1.6:AC-2")
+def test_postgres_synthetic_payments_are_not_in_the_balance(scoped):
+    import psycopg
+
+    with psycopg.connect(scoped) as conn:
+        conn.execute("INSERT INTO payments (payment_id, idempotency_key, from_account, to_account, amount_cents, synthetic) VALUES (%s, %s, %s, %s, %s, true)",
+                     (uuid.uuid4(), "synthetic", "synthetic-a", "b", 100))
+    assert ledger.PostgresStore(scoped).balance("b") == 9
+
+
+@pytest.mark.covers("1.7:AC-2")
+def test_postgres_pending_payments_are_not_in_the_balance(scoped):
+    store = ledger.PostgresStore(scoped)
+    store.insert({"idempotency_key": "pending", "from_account": "a", "to_account": "b", "amount_cents": 7, "status": "pending_authorization"})
+    assert store.balance("b") == 9
+
+
+@pytest.mark.covers("1.7:AC-2")
+def test_postgres_concurrent_settle_counts_the_payment_once(scoped):
+    store = ledger.PostgresStore(scoped)
+    pending = store.insert({"idempotency_key": "pending", "from_account": "a", "to_account": "b", "amount_cents": 7, "status": "pending_authorization"})
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = list(pool.map(lambda _: store.settle(pending["payment_id"]), range(4)))
+    assert [row["status"] for row in rows] == ["settled"] * 4
+    assert store.balance("b") == 16

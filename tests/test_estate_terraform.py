@@ -192,17 +192,38 @@ def _assert_endpoint_expressions(text: str) -> None:
     assert re.search(r'address\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address,\s*component\s*=\s*"redis"', text)
 
 
-@pytest.mark.p1
-@pytest.mark.covers("1.7:AC-3", "1.9:AC-2", "1.14:AC-1", "1.14:AC-3", "5.3:AC-1", "5.3:AC-2")
-def test_empty_state_plan_and_configuration(repo_root: Path) -> None:
+@pytest.fixture
+def empty_plan(repo_root: Path) -> dict:
+    """The committed empty-state plan."""
     import json
-    estate = repo_root / "infra/estate"
-    plan = json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
-    _assert_current_source(plan, estate)
-    _assert_estate_plan(plan)
-    main = (estate / "main.tf").read_text()
+    return json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
+
+
+# 5.3:AC-1 ("pytest and terraform validate pass") is established by no single assertion; it stays
+# on the fixture-freshness test, as it was on the combined test, until the trace places it.
+@pytest.mark.p1
+@pytest.mark.covers("1.14:AC-1", "5.3:AC-1", "5.3:AC-2")
+def test_the_plan_fixture_matches_the_estate_source(repo_root: Path, empty_plan: dict) -> None:
+    _assert_current_source(empty_plan, repo_root / "infra/estate")
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.7:AC-3", "1.9:AC-2", "1.14:AC-1", "1.14:AC-3")
+def test_the_plan_tags_counts_and_peers(empty_plan: dict) -> None:
+    _assert_estate_plan(empty_plan)
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.14:AC-1")
+def test_unowned_resources_default_to_platform(repo_root: Path) -> None:
+    main = (repo_root / "infra/estate/main.tf").read_text()
     assert re.search(r'default_tags\s*\{\s*tags\s*=\s*\{[^}]*"recoverable:component"\s*=\s*"_platform"', main)
-    _assert_endpoint_expressions("\n".join(p.read_text() for p in sorted(estate.glob("*.tf"))))
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.7:AC-3", "1.9:AC-2", "1.14:AC-1")
+def test_endpoints_are_reference_wired(repo_root: Path) -> None:
+    _assert_endpoint_expressions("\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf"))))
 
 
 @pytest.mark.p1
