@@ -124,18 +124,20 @@ def _assert_experiment_trust(plan: dict) -> None:
 
 def _assert_mutations_are_conditioned(plan: dict) -> None:
     found, reads = set(), set()
-    for statement in _policy(plan, "experiment"):
-        for action in _list(statement["Action"]):
-            assert "*" not in action and "?" not in action, action
-            for resource in _list(statement["Resource"]):
-                if action in ("ssm:GetParameter", "ssm:ListTagsForResource"):
-                    assert resource == SWITCH, resource
-                elif READ_ACTION.match(action):
-                    reads.add(action)
-                else:
-                    assert (action, resource) in MUTATIONS, (action, resource)
-                    assert statement.get("Condition") == MUTATIONS[action, resource], (action, resource)
-                    found.add((action, resource))
+    triples = [(statement, action, resource)
+               for statement in _policy(plan, "experiment")
+               for action in _list(statement["Action"])
+               for resource in _list(statement["Resource"])]
+    for statement, action, resource in triples:
+        assert "*" not in action and "?" not in action, action
+        if action in ("ssm:GetParameter", "ssm:ListTagsForResource"):
+            assert resource == SWITCH, resource
+        elif READ_ACTION.match(action):
+            reads.add(action)
+        else:
+            assert (action, resource) in MUTATIONS, (action, resource)
+            assert statement.get("Condition") == MUTATIONS[action, resource], (action, resource)
+            found.add((action, resource))
     assert found == MUTATIONS.keys()
     assert sorted(reads) == sorted(EXPERIMENT_READS)
 

@@ -98,17 +98,23 @@ def workflow_violations(name: str, text: str) -> list[str]:
         permissions = top_permissions if own is None else own
         assumed = False
         for number, step in enumerate(steps, start=1):
-            where = f"{name}: job {job_id}, step {number}"
-            if ASSUME_ROLE.search(step):
-                if "role-to-assume:" not in step:
-                    found.append(f"{where}: AWS credentials without role-to-assume")
-                elif not re.search(r"id-token:\s*write", permissions):
-                    found.append(f"{where}: assumes a role without id-token: write")
-                else:
-                    assumed = True
-            elif AWS_STEP.search(_unfold(step)) and not assumed:
-                found.append(f"{where}: AWS step without an OIDC role")
+            problem, assumed = _step_violation(step, permissions, assumed)
+            if problem:
+                found.append(f"{name}: job {job_id}, step {number}: {problem}")
     return found
+
+
+def _step_violation(step: str, permissions: str, assumed: bool) -> tuple[str | None, bool]:
+    """What is wrong with one step, if anything, and whether a role is assumed after it."""
+    if not ASSUME_ROLE.search(step):
+        if AWS_STEP.search(_unfold(step)) and not assumed:
+            return "AWS step without an OIDC role", assumed
+        return None, assumed
+    if "role-to-assume:" not in step:
+        return "AWS credentials without role-to-assume", assumed
+    if not re.search(r"id-token:\s*write", permissions):
+        return "assumes a role without id-token: write", assumed
+    return None, True
 
 
 def _workflows(repo_root: Path) -> list[Path]:

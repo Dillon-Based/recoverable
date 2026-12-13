@@ -4,6 +4,7 @@ stays hidden (story 2 acceptance criterion 3)."""
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -286,6 +287,23 @@ def test_targeted_ledger_svc_apply_builds_its_internet_route(repo_root: Path) ->
     assert {"aws_route_table.public", "aws_internet_gateway.demo"} <= closure
 
 
+def _components_behind_locals(start: list[str], blocks: dict[str, str], owners: dict[str, str],
+                              named: Callable[[str], list[str]]) -> set[str]:
+    """The Components a chain of locals reaches, walked from the locals in `start`."""
+    stack, seen, hidden = list(start), set(), set()
+    while stack:
+        local = stack.pop()
+        if local in seen:
+            continue
+        seen.add(local)
+        for name in named(blocks[local]):
+            if name.startswith("local."):
+                stack.append(name)
+            elif name in owners:
+                hidden.add(owners[name])
+    return hidden
+
+
 def _components_only_through_a_local(text: str) -> list[str]:
     """`block -> component` for each Component that an ECS task definition or service
     reaches through a local and never names itself. Plan JSON does not resolve locals,
@@ -306,19 +324,7 @@ def _components_only_through_a_local(text: str) -> list[str]:
         if caller.split(".")[0] not in ("aws_ecs_task_definition", "aws_ecs_service"):
             continue
         direct = {owners.get(name) for name in named(body)}
-        stack = [name for name in named(body) if name.startswith("local.")]
-        seen: set[str] = set()
-        hidden: set[str] = set()
-        while stack:
-            local = stack.pop()
-            if local in seen:
-                continue
-            seen.add(local)
-            for name in named(blocks[local]):
-                if name.startswith("local."):
-                    stack.append(name)
-                elif name in owners:
-                    hidden.add(owners[name])
+        hidden = _components_behind_locals([name for name in named(body) if name.startswith("local.")], blocks, owners, named)
         found.extend(f"{caller} -> {component}"
                      for component in hidden - direct - {owners.get(caller), "_platform"})
     return sorted(found)

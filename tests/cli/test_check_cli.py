@@ -102,7 +102,7 @@ def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
 
 def _third_party_head(tmp_path: Path) -> Path:
     data = json.loads(GRAPH.read_text(encoding="utf-8"))
-    data["components"].append({"id": "ledger-api", "third_party": True, "entry_point": False})
+    data["components"].append(component("ledger-api", third_party=True))
     path = tmp_path / "third-party-head.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
