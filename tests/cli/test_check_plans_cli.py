@@ -201,9 +201,12 @@ def promoted_policies(tmp_path: Path) -> Path:
 
 @pytest.mark.covers("11.6:verify")
 def test_every_shipped_policy_declares_advisory():
-    for rego in sorted((ROOT / "policies").glob("*.rego")):
-        if rego.name.endswith("_test.rego") or rego.name == "lib.rego":
-            continue
+    policies = sorted(
+        rego for rego in (ROOT / "policies").glob("*.rego") if not rego.name.endswith("_test.rego") and rego.name != "lib.rego"
+    )
+    # A new Policy joins this list, so the check below can never pass by finding nothing.
+    assert [rego.stem for rego in policies] == ["catalog", "concentration", "coverage", "demo_tag", "third_party_added"]
+    for rego in policies:
         text = rego.read_text(encoding="utf-8")
         assert 'severity := "advisory"' in text and "gating" not in text, rego.name
 

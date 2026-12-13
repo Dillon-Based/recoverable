@@ -161,7 +161,8 @@ def _assert_estate_plan(plan: dict) -> None:
         assert dns[0]["dns_records"][0]["ttl"] == 5
     output = plan["output_changes"]["data_peer_components"]
     assert [item["component"] for item in output["after"]] == ["postgres", "redis"]
-    assert all(item["address"] for item in output["after_unknown"])
+    # One entry per peer, each address known only after apply.
+    assert output["after_unknown"] == [{"address": True}, {"address": True}]
 
 
 def _assert_current_source(plan: dict, estate: Path) -> None:

@@ -29,6 +29,9 @@ def _documented(repo_root: Path) -> list[tuple[list[str], str]]:
     pairs = [(shlex.split(command), output) for command, output in COMMAND_THEN_OUTPUT.findall(section)]
     # A command block without an output block would otherwise go unrun.
     assert section.count("```sh\n") == len(pairs)
+    # One documented command per saved query, so no caller can loop over an empty or partial list.
+    assert sorted(argv[4] for argv, _ in pairs) == sorted(p.stem for p in (repo_root / "sql/queries").glob("*.sql"))
+    assert pairs
     return pairs
 
 
@@ -44,7 +47,6 @@ def test_there_is_one_command_per_saved_query(repo_root):
 
     assert all(argv[:4] == ["uv", "run", "recoverable", "sql"] and "--as-of" in argv for argv in commands)
     assert len(commands) == 4
-    assert sorted(argv[4] for argv in commands) == sorted(p.stem for p in (repo_root / "sql/queries").glob("*.sql"))
 
 
 @pytest.mark.p2

@@ -78,6 +78,19 @@ def test_optional_maps_must_be_mappings(catalog, field, value):
     assert validate_catalog(catalog) == [f"services.view-balance.{field}: must be a mapping"]
 
 
-@pytest.mark.parametrize("data", [None, [], {}, {"components": [], "services": []}])
-def test_invalid_root(data):
-    assert validate_catalog(data)
+NOT_A_MAPPING = "catalog: must be a mapping"
+NO_COMPONENTS = "components: must be a non-empty list"
+NO_SERVICES = "services: must be a non-empty mapping"
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (None, [NOT_A_MAPPING, NO_COMPONENTS, NO_SERVICES]),
+        ([], [NOT_A_MAPPING, NO_COMPONENTS, NO_SERVICES]),
+        ({}, [NO_COMPONENTS, NO_SERVICES]),
+        ({"components": [], "services": []}, [NO_COMPONENTS, NO_SERVICES]),
+    ],
+)
+def test_invalid_root(data, expected):
+    assert validate_catalog(data) == expected
