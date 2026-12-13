@@ -49,18 +49,30 @@ def _status() -> str:
     return subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-@pytest.mark.covers("6.1:AC-1", "6.1:AC-3", "11.3:verify")
-def test_added_dependency_is_named_in_each_section_and_nothing_is_written(tmp_path):
+@pytest.mark.covers("6.1:AC-1", "11.3:verify")
+def test_added_dependency_is_named_in_each_section(tmp_path):
+    result = _run(head=_head(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith(f"{MARKER}\n")
+    assert result.stdout.splitlines().count("- `config-svc`") == 2 and "- `config-svc`: `make-a-payment`, `view-balance`" in result.stdout
+    assert result.stdout.count("```diff") == 2
+    assert "## Policy Findings" in result.stdout
+    assert "- `concentration-risk-new-or-widened` (advisory): new Concentration Risk config-svc: make-a-payment, view-balance" in result.stdout
+
+
+def test_rerunning_check_gives_the_same_comment(tmp_path):
     head = _head(tmp_path)
-    before = _status()
     first = _run(head=head)
     assert first.returncode == 0, first.stderr
-    assert first.stdout.startswith(f"{MARKER}\n")
-    assert first.stdout.splitlines().count("- `config-svc`") == 2 and "- `config-svc`: `make-a-payment`, `view-balance`" in first.stdout
-    assert first.stdout.count("```diff") == 2
-    assert "## Policy Findings" in first.stdout
-    assert "- `concentration-risk-new-or-widened` (advisory): new Concentration Risk config-svc: make-a-payment, view-balance" in first.stdout
     assert _run(head=head).stdout == first.stdout
+
+
+@pytest.mark.covers("6.1:AC-3")
+def test_check_writes_nothing_to_the_checkout(tmp_path):
+    head = _head(tmp_path)
+    before = _status()
+    result = _run(head=head)
+    assert result.returncode == 0, result.stderr
     assert _status() == before
 
 

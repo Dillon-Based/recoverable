@@ -144,20 +144,41 @@ def _run(estate, *, component="card-network", variant=None, tags=DEMO, put_error
     return ssm
 
 
-@pytest.mark.covers("5.4:AC-1")
-def test_card_network_records_and_refreshes_the_runbook(estate, capsys):
-    root = estate[0]
+@pytest.fixture
+def card_network_run(estate, capsys):
+    """One card-network Experiment: the estate root, the switch's history and what it printed."""
     ssm = _run(estate)
+    return estate[0], ssm.history, capsys.readouterr().out
 
-    assert ssm.history == ["fail", "ok"]
+
+@pytest.mark.covers("5.4:AC-1")
+def test_card_network_sets_the_switch_to_fail_then_ok(card_network_run):
+    _, history, _ = card_network_run
+    assert history == ["fail", "ok"]
+
+
+@pytest.mark.covers("5.4:AC-1")
+def test_card_network_records_one_passing_result(card_network_run):
+    root, _, _ = card_network_run
     [record] = load_records(root / "ledger")
     assert record.body.target_component == "card-network"
     assert {r.business_service for r in record.body.results} == {"make-a-payment"}
     assert [r.passed for r in record.body.results] == [True]  # recovered within the tolerance
+
+
+@pytest.mark.covers("5.4:AC-1")
+def test_card_network_refreshes_only_its_runbook(card_network_run):
+    root, _, _ = card_network_run
+    [record] = load_records(root / "ledger")
     assert sorted(p.name for p in (root / "runbooks").iterdir()) == ["make-a-payment.md"]
     text = (root / "runbooks/make-a-payment.md").read_text()
     assert record.recorded_at.strftime("%Y-%m-%d") in text and "Passing" in text
-    assert "make-a-payment: Passed" in capsys.readouterr().out
+
+
+@pytest.mark.covers("5.4:AC-1")
+def test_card_network_prints_the_result(card_network_run):
+    _, _, out = card_network_run
+    assert "make-a-payment: Passed" in out
 
 
 @pytest.mark.covers("5.4:AC-2")
