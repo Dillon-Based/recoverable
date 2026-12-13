@@ -2,7 +2,7 @@
 # epic-sample-estate and call `recoverable <stage>`.
 .PHONY: install test test-p0 test-live lint-imports ci-local policy-test
 
-# Conftest runs the Policies; CI installs this release (README, "Policies").
+# Conftest runs the Policies; CI installs this release (docs/operator-guide.md, "Prerequisites").
 CONFTEST_VERSION := 0.71.1
 
 install:

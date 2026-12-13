@@ -1,6 +1,6 @@
 """Story 5.5: the committed ledger holds the first live Experiments. Operator only.
 
-Run after the four live runs (README, "First live Experiments"). It reads `evidence/ledger`, not AWS.
+Run after the four live runs (docs/operator-guide.md, "First live Experiments"). It reads `evidence/ledger`, not AWS.
 A refused run writes no record, so the operator checks that one by its log line.
 Set RECOVERABLE_SESSION_RECORDS to this session's record ids to check only those.
 """

@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 source scripts/aws-creds.sh
 
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
-  echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2
+  echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see docs/operator-guide.md." >&2
   exit 1
 fi
 

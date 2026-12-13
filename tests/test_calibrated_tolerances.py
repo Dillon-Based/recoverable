@@ -1,8 +1,8 @@
 """Story 5.6: the committed ledger and Runbooks hold the calibrated Experiments. Operator only.
 
-Run after the sequence in the README ("Calibrate the Impact Tolerances"). It reads
+Run after the sequence in docs/operator-guide.md ("Calibrate the Impact Tolerances"). It reads
 `evidence/ledger`, `services.yaml` and `runbooks/`, not AWS. That postgres really
-failed over is checked by the operator against the RDS events (README step 3).
+failed over is checked by the operator against the RDS events (operator guide, step 3).
 Set RECOVERABLE_SESSION_RECORDS to this session's record ids to check only those.
 """
 

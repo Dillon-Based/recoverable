@@ -64,7 +64,7 @@ capture_trace_bucket() {
 }
 
 if [[ -z "${RECOVERABLE_STATE_BUCKET:-}" ]]; then
-  echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see README.md." >&2
+  echo "Set RECOVERABLE_STATE_BUCKET to the manually applied bootstrap bucket; see docs/operator-guide.md." >&2
   exit 1
 fi
 if ! aws s3api head-bucket --bucket "$RECOVERABLE_STATE_BUCKET" --region us-east-1; then
