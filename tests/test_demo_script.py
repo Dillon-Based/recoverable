@@ -77,19 +77,22 @@ def test_check_follows_destroy_and_either_failure_fails_the_run(
 
     assert result.returncode == exit_code, result.stderr
     calls = (tmp_path / "calls").read_text().splitlines()
-    if capture == "recorder-unavailable":
-        assert calls.pop(0).startswith("run python -m scripts.demo_evidence down ")
-        assert "continuing without capture" in result.stderr
-    assert calls == [
+    unavailable = capture == "recorder-unavailable"
+    assert [c.split(" down ")[0] for c in calls] == [
+        *(["run python -m scripts.demo_evidence"] if unavailable else []),
         "destroy",
         "run python scripts/teardown_check.py",
     ]
-    if capture == "recording":
-        assert (progress / "estate").read_text().startswith("estate-a 3\n")
-        assert "api-deployment" in (progress / "estate").read_text()
-        assert (progress / "trace-bucket").read_text() == "traces\n"
-        assert (progress / "bootstrap-ok").exists() == (exit_code == 0)
-        assert (progress / "trace-bucket-removed").exists() == (exit_code == 0)
+    assert ("continuing without capture" in result.stderr) == unavailable
+    recorded = {path.name: path.read_text() for path in progress.iterdir()}
+    if capture != "recording":
+        assert recorded == {}
+    else:
+        assert recorded["estate"].startswith("estate-a 3\n")
+        assert "api-deployment" in recorded["estate"]
+        assert recorded["trace-bucket"] == "traces\n"
+        assert ("bootstrap-ok" in recorded) == (exit_code == 0)
+        assert ("trace-bucket-removed" in recorded) == (exit_code == 0)
 
 
 @pytest.mark.covers("1.1:AC-1")
