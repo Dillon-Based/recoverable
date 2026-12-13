@@ -558,6 +558,12 @@ def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
     assert db.execute(sql, ("synthetic-a", "synthetic-a", True)).fetchone()[0] == -100
 
 
+def _frozen_clock():
+    """A clock that never moves: a read never goes stale, so only the switch mode decides
+    availability. Staleness has its own test (test_card_switch_fails_closed_when_read_stalls)."""
+    return 0.0
+
+
 @pytest.mark.covers("1.7:AC-1", "1.7:AC-2", "5.5:verify")
 def test_pending_recovers_in_background_without_client_traffic():
     import time
@@ -565,7 +571,7 @@ def test_pending_recovers_in_background_without_client_traffic():
 
     card = load("card_network")
     mode = {"value": "fail"}
-    poller = card.ModePoller(lambda: mode["value"], interval=0.02, max_age=0.2)
+    poller = card.ModePoller(lambda: mode["value"], interval=0.02, max_age=0.2, clock=_frozen_clock)
     poll_thread = poller.start()
     cache, store = FakeCache(), FakeStore()
     stop = Event()
@@ -674,7 +680,7 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
 
     card = load("card_network")
     mode = {"value": "fail"}
-    poller = card.ModePoller(lambda: mode["value"], interval=0.01, max_age=0.2)
+    poller = card.ModePoller(lambda: mode["value"], interval=0.01, max_age=0.2, clock=_frozen_clock)
     poll_thread = poller.start()
     cache, store = FakeCache(), FakeStore()
     synthetic = payment_request("synthetic-a", "synthetic-b", 10)
