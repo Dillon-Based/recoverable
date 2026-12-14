@@ -9,7 +9,7 @@ import pytest
 
 from recoverable.adapters import conftest as adapter
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing, evaluate
-from recoverable.core.policy_input import PolicyFinding
+from recoverable.core.policy_input import PolicyFinding, PolicyResults, TierResult
 from tests.builders import component
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,14 +32,78 @@ def _input(added_third_party: bool) -> bytes:
 
 @pytest.mark.covers("11.1:verify")
 def test_added_third_party_is_a_finding_and_the_exit_code_is_ignored():
-    assert evaluate(_input(True), POLICIES) == (
-        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component ledger-api"),
+    assert evaluate(_input(True), POLICIES) == PolicyResults(
+        (PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component ledger-api"),), ()
     )
 
 
 @pytest.mark.covers("11.1:verify")
 def test_nothing_added_is_no_finding():
-    assert evaluate(_input(False), POLICIES) == ()
+    assert evaluate(_input(False), POLICIES) == PolicyResults((), ())
+
+
+TIER_DATA = {"version": 1, "stateful_types": ["aws_db_instance"], "force_replace": {}}
+POSTGRES_REPLACE = {
+    "address": "aws_db_instance.postgres",
+    "type": "aws_db_instance",
+    "component": "postgres",
+    "action": "replace",
+}
+
+
+def test_the_tier_result_comes_out_of_deny_beside_the_findings_with_its_tier_and_signals():
+    document = {**_document(True), "planned_changes": [POSTGRES_REPLACE], "change_risk_tier": TIER_DATA}
+
+    results = evaluate(json.dumps(document).encode(), POLICIES)
+
+    assert results.findings == (
+        PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component ledger-api"),
+    )
+    assert results.tiers == (
+        TierResult(
+            "1.0.0",
+            "high",
+            (
+                {
+                    "id": "stateful-replace",
+                    "message": "replace of stateful aws_db_instance.postgres on Component postgres",
+                },
+            ),
+        ),
+    )
+
+
+def test_the_tier_policy_gives_no_result_without_tier_data_and_the_policy_dir_holds_no_data():
+    document = {**_document(False), "planned_changes": [POSTGRES_REPLACE], "change_risk_tier": None}
+    assert evaluate(json.dumps(document).encode(), POLICIES).tiers == ()
+
+
+def _tier_output(metadata: dict) -> str:
+    return json.dumps([{"failures": [{"msg": "Change Risk Tier high", "metadata": metadata}]}])
+
+
+def test_tier_results_are_read_and_their_signals_sorted():
+    signals = [{"id": "b", "message": "2"}, {"id": "a", "message": "1"}]
+    metadata = {"policy_id": "change-risk-tier", "version": "1.0.0", "tier": "high", "signals": signals}
+    assert adapter._parse(_tier_output(metadata)) == PolicyResults(
+        (), (TierResult("1.0.0", "high", ({"id": "a", "message": "1"}, {"id": "b", "message": "2"})),)
+    )
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"version": "1.0.0", "tier": "severe", "signals": []},
+        {"version": "", "tier": "low", "signals": []},
+        {"version": "1.0.0", "tier": "low"},
+        {"version": "1.0.0", "tier": "low", "signals": [{"id": "a"}]},
+        {"version": "1.0.0", "tier": "low", "signals": ["a"]},
+    ],
+    ids=["bad-tier", "no-version", "no-signals", "signal-without-message", "signal-not-object"],
+)
+def test_malformed_tier_results_are_rejected(metadata):
+    with pytest.raises(ConftestError, match="change-risk-tier"):
+        adapter._parse(_tier_output({"policy_id": "change-risk-tier", **metadata}))
 
 
 @pytest.mark.covers("11.1:verify")

@@ -14,17 +14,18 @@ from jinja2 import TemplateError
 
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing
 from recoverable.adapters.github import GithubError, upsert_comment
-from recoverable.adapters.terraform import read_plan, read_plan_with_resources
+from recoverable.adapters.terraform import read_plan_with_resources
 from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.check import InvalidGraph, assess
+from recoverable.core.check import InvalidGraph, TierResultCount, assess
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph, Observed, Snapshot
 
 RUNBOOK_TEMPLATES = flags.RUNBOOK_TEMPLATES
+TIER_DATA = "change-risk-tier.yaml"
 
 
 def _read[T](plan: Path, read: Callable[[Path], T]) -> T:
@@ -80,6 +81,9 @@ def check(
     also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A gating Policy Finding also exits 1, after printing and posting. A missing `ledger` means every Dependency is Untested.
     The Pipeline SLOs in `slos` are evaluated over the points in `sli` (a missing directory has none); an exhausted budget
     adds the advisory Error budget section and never changes the exit code.
+    The `change-risk-tier` data comes from `policies` (the base checkout in CI); with it and a planned change to a
+    Component, the comment ends with the advisory Change Cost Forecast section. Policies that give other than one
+    tier result with that data exit 1 naming `policies`.
     """
     token = os.environ.get("GITHUB_TOKEN") or ""
     if post_to is not None and not token:
@@ -87,16 +91,20 @@ def check(
     if isinstance(change, Graphs):
         graphs = load_inputs(incomplete_catalog=catalog, graph=change.head, base_graph=change.base)
         data, base, head, resources = graphs.incomplete_catalog, graphs.base_graph, graphs.graph, []
+        base_values, head_values = {}, {}
     else:
         data = load_inputs(incomplete_catalog=catalog).incomplete_catalog
         try:
             edges = Observed.model_validate_json(change.observed.read_bytes())
         except (OSError, ValueError) as exc:
             raise UnusableInput(change.observed, exc) from exc
-        base = _plan_graph(_read(change.base, read_plan), change.base, data, edges, as_of, catalog)
-        head_snapshot, resources = _read(change.head, read_plan_with_resources)
+        base_snapshot, _, base_values = _read(change.base, read_plan_with_resources)
+        base = _plan_graph(base_snapshot, change.base, data, edges, as_of, catalog)
+        head_snapshot, resources, head_values = _read(change.head, read_plan_with_resources)
         head = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
-    inputs = load_inputs(ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES)
+    inputs = load_inputs(
+        ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES, tier_data=policies / TIER_DATA
+    )
     try:
         assessment = assess(
             base,
@@ -109,9 +117,14 @@ def check(
             slos=inputs.slos,
             points=inputs.sli_points,
             planned_resources=resources,
+            base_planned=base_values,
+            head_planned=head_values,
+            tier_data=inputs.tier_data,
         )
     except InvalidGraph as exc:
         raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
+    except TierResultCount as exc:
+        raise CommandFailed(policies, exc) from exc
     except ConftestError as exc:
         raise CommandFailed("conftest" if isinstance(exc, ConftestMissing) else policies, exc) from exc
     except TemplateError as exc:

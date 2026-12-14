@@ -1,20 +1,23 @@
-"""The Resilience Check's Assessment of one proposed change (AD-1): the comment, its Policy Findings and whether it gates.
+"""The Resilience Check's Assessment of one proposed change (AD-1): the comment, its Policy Findings, its Change Cost
+Forecast and whether it gates.
 
-Graphs, catalog, templates, records, SLOs and `as_of` come in; Policies are evaluated through a PolicyEvaluator port,
-so this module stays pure.
+Graphs, catalog, templates, records, SLOs, planned values, tier data and `as_of` come in; Policies are evaluated
+through a PolicyEvaluator port, so this module stays pure.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
+from recoverable.core.forecast import forecast as build_forecast
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
+from recoverable.core.model.forecast import Forecast
 from recoverable.core.model.graph import Graph
-from recoverable.core.policy_input import PolicyEvaluator, PolicyFinding
+from recoverable.core.policy_input import CHANGE_RISK_TIER, PlannedValues, PolicyEvaluator, PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
 from recoverable.core.runbook import diff
 from recoverable.core.slo import evaluate
@@ -28,6 +31,10 @@ MARKER = "<!-- recoverable:resilience-check -->"
 GATING = "gating"
 NO_CHANGE = "No change to the resilience of any Business Service."
 POLICY_URL = "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md"
+FORECAST_TITLE = "Change Cost Forecast"
+SCORES_THE_PLAN = (
+    "The Change Risk Tier scores the planned resource changes themselves, not changes to the dependency graph."
+)
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -41,12 +48,20 @@ class InvalidGraph(ValueError):
         self.side: Side = side
 
 
+class TierResultCount(ValueError):
+    """The Policies gave a number of `change-risk-tier` results the tier data rules out: an internal error."""
+
+
 @dataclass(frozen=True)
 class Assessment:
-    """The Resilience Check's result for one proposed change: the comment and the Policy Findings in it."""
+    """The Resilience Check's result for one proposed change: the comment, the Policy Findings in it and the Forecast.
+
+    The Forecast is advisory: `gates` never reads it.
+    """
 
     comment: str
     findings: tuple[PolicyFinding, ...]
+    forecast: Forecast | None = None
 
     @property
     def gates(self) -> bool:
@@ -118,6 +133,19 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
     return "Error budget", "\n".join(lines)
 
 
+_TIER_NAMES = {"low": "Low", "medium": "Medium", "high": "High"}
+
+
+def _forecast_text(forecast: Forecast, graph_unchanged: bool) -> str:
+    lines = [SCORES_THE_PLAN, ""] if graph_unchanged else []
+    lines.append(
+        f"Change Risk Tier: **{_TIER_NAMES[forecast.tier]}** (`{CHANGE_RISK_TIER}` {forecast.change_risk_tier_version})"
+    )
+    if forecast.signals:
+        lines += ["", *(f"- `{signal.id}`: {signal.message}" for signal in forecast.signals)]
+    return "\n".join(lines)
+
+
 def _comment(
     base: Graph,
     head: Graph,
@@ -129,11 +157,14 @@ def _comment(
     *,
     slos: Sequence[SloDefinition] = (),
     points: Iterable[SliPoint] = (),
+    forecast: Forecast | None = None,
 ) -> str:
     """The comment, starting with `MARKER`; sections with nothing to say are left out.
 
     The Error budget section says nothing about Business Service resilience, so when it is the only
-    section the no-change line still comes first.
+    section the no-change line still comes first. The Change Cost Forecast section is always last, so the
+    comment without it is an exact prefix of the comment with it; when no section before it speaks about
+    Business Service resilience, it opens by saying the tier scores the planned change itself.
     """
     records = tuple(records)
     candidates = (
@@ -147,10 +178,30 @@ def _comment(
     if budget is not None:
         sections.append(budget)
     if not sections:
-        return f"{MARKER}\n{NO_CHANGE}\n"
-    body = "\n\n".join(f"## {title}\n\n{text}" for title, text in sections)
-    lead = f"{NO_CHANGE}\n\n" if sections == [budget] else "\n"
-    return f"{MARKER}\n{lead}{body}\n"
+        comment = f"{MARKER}\n{NO_CHANGE}\n"
+    else:
+        body = "\n\n".join(f"## {title}\n\n{text}" for title, text in sections)
+        lead = f"{NO_CHANGE}\n\n" if sections == [budget] else "\n"
+        comment = f"{MARKER}\n{lead}{body}\n"
+    if forecast is None:
+        return comment
+    text = _forecast_text(forecast, graph_unchanged=sections in ([], [budget]))
+    return f"{comment}\n## {FORECAST_TITLE}\n\n{text}\n"
+
+
+def score(policy_input: Mapping[str, Any], tiers: Sequence[TierResult]) -> TierResult | None:
+    """The one Change Risk Tier result, or None when the policy input has no tier data (a base from before it).
+
+    Raises TierResultCount when the input has tier data and the Policies gave other than exactly one result,
+    or has none and they gave any.
+    """
+    if policy_input["change_risk_tier"] is None:
+        if tiers:
+            raise TierResultCount(f"{len(tiers)} {CHANGE_RISK_TIER} result(s) without tier data; expected none")
+        return None
+    if len(tiers) != 1:
+        raise TierResultCount(f"{len(tiers)} {CHANGE_RISK_TIER} results with tier data; expected exactly one")
+    return tiers[0]
 
 
 def assess(
@@ -165,11 +216,17 @@ def assess(
     slos: Sequence[SloDefinition] = (),
     points: Iterable[SliPoint] = (),
     planned_resources: Iterable[dict] = (),
+    base_planned: PlannedValues | None = None,
+    head_planned: PlannedValues | None = None,
+    tier_data: Mapping[str, Any] | None = None,
 ) -> Assessment:
     """Assess the change from `base` to `head`; the same arguments and Policies give the same Assessment.
 
     Raises InvalidGraph when either graph lacks a Dependency the catalog declares, before any Policy runs.
     `planned_resources` are the head plan's taggable resources; a check from graphs has none.
+    `base_planned` and `head_planned` are the plans' planned values by address and `tier_data` the base's
+    `change-risk-tier` data, or None when the base has none (then there is no forecast).
+    Raises TierResultCount when the Policies' tier results do not fit the tier data.
     Errors from `evaluate` and from rendering the templates pass through unchanged.
     """
     sides: tuple[tuple[Side, Graph], ...] = (("base", base), ("head", head))
@@ -179,6 +236,22 @@ def assess(
         except MissingDependencies as exc:
             raise InvalidGraph(side, exc) from exc
     records = tuple(records)
-    findings = tuple(evaluate(build_policy_input(base, head, catalog, as_of, records, planned_resources)))
-    comment = _comment(base, head, catalog, templates, as_of, records, findings, slos=slos, points=points)
-    return Assessment(comment, findings)
+    policy_input = build_policy_input(
+        base,
+        head,
+        catalog,
+        as_of,
+        records,
+        planned_resources,
+        base_planned=base_planned,
+        head_planned=head_planned,
+        tier_data=tier_data,
+    )
+    results = evaluate(policy_input)
+    tier = score(policy_input, results.tiers)
+    forecast = None if tier is None else build_forecast(policy_input, tier)
+    findings = tuple(results.findings)
+    comment = _comment(
+        base, head, catalog, templates, as_of, records, findings, slos=slos, points=points, forecast=forecast
+    )
+    return Assessment(comment, findings, forecast)

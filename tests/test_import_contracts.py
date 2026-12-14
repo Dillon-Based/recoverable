@@ -18,6 +18,7 @@ NEO4J_ADAPTER = "only cli.graphdb uses the Neo4j adapter (AD-1, AD-3)"
 NEO4J_DRIVER = "only adapters.neo4j_graph imports neo4j (AD-3)"
 READS = "only cli.discover and cli.check read Terraform and traces (AD-2, AD-8)"
 SQL = "no core or published-output module reads the ledger through SQL (AD-3)"
+FORECAST = "only core.check imports core.forecast (AD-11)"
 
 
 def _lint(
@@ -69,6 +70,7 @@ def _lint(
     "10.2:AC-2",
     "10.3:AC-3",
     "12.5:verify",
+    "14.1:verify",
 )
 def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
     result = _lint(repo_root, tmp_path, None)
@@ -84,9 +86,10 @@ def test_unmodified_source_keeps_every_contract(repo_root, tmp_path):
         ("from recoverable.core.model import ledger_format", WRITES),
         ("from recoverable.adapters.terraform import read_plan", READS),
         ("from recoverable.adapters import otel_s3", READS),
+        ("from recoverable.core.forecast import forecast", FORECAST),
     ],
 )
-@pytest.mark.covers("2.1:AC-3", "3.3:AC-3", "6.2:verify")
+@pytest.mark.covers("2.1:AC-3", "3.3:AC-3", "6.2:verify", "14.1:verify")
 def test_planted_import_breaks_its_contract(repo_root, tmp_path, planted, broken):
     result = _lint(repo_root, tmp_path, planted)
 
@@ -141,3 +144,11 @@ def test_sql_import_in_an_output_wiring_breaks_the_sql_contract(repo_root, tmp_p
     assert result.returncode != 0
     assert f"{SQL} BROKEN" in result.stdout, result.stdout + result.stderr
     assert f"recoverable.cli.{module}" in result.stdout
+
+
+@pytest.mark.covers("14.1:verify")
+def test_another_core_module_importing_core_forecast_breaks_its_contract(repo_root, tmp_path):
+    result = _lint(repo_root, tmp_path, "from recoverable.core import forecast", "core")
+
+    assert result.returncode != 0
+    assert f"{FORECAST} BROKEN" in result.stdout, result.stdout + result.stderr

@@ -102,10 +102,35 @@ def planned_resources(path: Path) -> list[dict[str, Any]]:
     return _taggable(_plan(path))
 
 
-def read_plan_with_resources(path: Path) -> tuple[Snapshot, list[dict[str, Any]]]:
-    """`read_plan` and `planned_resources` of the plan at `path`, from one read; raises as `read_plan` does."""
+def planned_values(path: Path) -> dict[str, dict[str, Any]]:
+    """Each planned managed resource by address: its `type`, `component` and planned `values`.
+
+    `component` is the `recoverable:component` tag, or None for `_platform` and untagged resources.
+    Raises OSError and TerraformPlanError as `read_plan` does.
+    """
+    return _planned_values(_plan(path))
+
+
+def read_plan_with_resources(path: Path) -> tuple[Snapshot, list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """`read_plan`, `planned_resources` and `planned_values` of the plan at `path`, from one read; raises as `read_plan` does."""
     plan = _plan(path)
-    return _plan_snapshot(plan), _taggable(plan)
+    return _plan_snapshot(plan), _taggable(plan), _planned_values(plan)
+
+
+def _planned_values(plan: _Plan) -> dict[str, dict[str, Any]]:
+    if plan.planned_values.root_module.child_modules:
+        raise TerraformPlanError(_CHILD_MODULES)
+    values: dict[str, dict[str, Any]] = {}
+    for r in plan.planned_values.root_module.resources:
+        if r.mode != "managed":
+            continue
+        component = _tags(r.values).get(_COMPONENT_TAG)
+        values[r.address or f"{r.type}.{r.name}"] = {
+            "type": r.type,
+            "component": None if component == _PLATFORM or not isinstance(component, str) else component,
+            "values": r.values,
+        }
+    return values
 
 
 def _plan_snapshot(plan: _Plan) -> Snapshot:

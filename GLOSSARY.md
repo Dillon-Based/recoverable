@@ -150,6 +150,24 @@ _Avoid_: Violation, warning
 The Resilience Check's result for one proposed change: the comment, its Policy Findings, and whether it gates (fails the check because a Policy Finding is gating). Recoverable assesses a change in `core.check.assess`; the command only prints, posts and exits.
 _Avoid_: Check result, verdict
 
+## Change cost forecast
+
+**Change Risk Tier**:
+How likely a proposed infrastructure change is to fail, scored Low, Medium or High by the versioned `change-risk-tier` Policy from the change's planned resource changes and its signals (such as a replace or delete of a stateful Component). Advisory: it never gates.
+_Avoid_: Risk score, risk level, change risk (unqualified)
+
+**Failure Scenario**:
+One of three ways a failed change could play out for a Business Service (contained, likely, bad), each with a duration and a low–high cost range.
+_Avoid_: Outcome, case, incident scenario
+
+**Cost at Risk**:
+The low–high money range a change puts at risk: the expected cost over the Failure Scenarios weighted by the Change Risk Tier, and the worst case. Always shown beside the minutes beyond Impact Tolerance, never in place of them.
+_Avoid_: Cost (unqualified), loss, price of failure
+
+**Change Forecast Record**:
+The Evidence Ledger record, appended when a Terraform pull request merges, that carries its forecast: the Change Risk Tier and its signals, the Failure Scenarios, Cost at Risk and the inputs they came from.
+_Avoid_: Forecast record (lowercase in prose), prediction log
+
 ## Recoverable's own reliability
 
 **Pipeline SLO**:
