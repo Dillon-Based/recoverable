@@ -14,6 +14,7 @@ Every job runs in parallel; the PR is green only when all of them pass.
 | Job | What it proves | Command |
 | --- | --- | --- |
 | `import contract (AD-1)` | `recoverable.core` imports no adapters, cli, boto3/botocore, httpx, ulid or subprocess; layers run cli → adapters → core | `uv run lint-imports` |
+| `ruff and ty` | The Python is formatted, passes the lint rules in `pyproject.toml` (bugs, security, dead code), and `src/`, `scripts/` and `sample-app/` type-check | `uv run ruff format --check --diff .`, `uv run ruff check --output-format=github .`, `uv run ty check` |
 | `pytest (non-live)` | Committed schemas match the models; P0 first, fail fast (including the ledger history guard and ledger envelope validation); then every non-live test in parallel with coverage; then executed count = discovered count | see below |
 | `graph-database equivalence (Neo4j)` | The named Cypher queries in `graphdb/queries/` equal `core.graph` (P2-004, R-012) against a Neo4j Community service container, the same image as `graphdb/compose.yaml`; it fails when the database is unreachable or no `graphdb` test runs, never skips | see below |
 | `secret scan (AD-15)` | No secret anywhere in git history | `gitleaks/gitleaks-action` over full history |

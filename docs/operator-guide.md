@@ -448,4 +448,4 @@ before replacing the corpus. See `tests/README.md` for output details.
 
 ## Local checks
 
-`make ci-local` runs the credential-free checks; gitleaks runs locally when installed. `make test-live` is reserved for operator-run live tests. Terraform formatting and validation can be checked with `terraform fmt -check -recursive` and `terraform validate` in each initialized layer.
+`make ci-local` runs the credential-free checks, ruff and ty among them; gitleaks runs locally when installed. `make test-live` is reserved for operator-run live tests. Terraform formatting and validation can be checked with `terraform fmt -check -recursive` and `terraform validate` in each initialized layer.

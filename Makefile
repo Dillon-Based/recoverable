@@ -1,6 +1,6 @@
 # Test targets. Stage targets (`demo`, `demo-up`, ...) arrive with
 # epic-sample-estate and call `recoverable <stage>`.
-.PHONY: install test test-p0 test-live lint-imports ci-local policy-test
+.PHONY: install test test-p0 test-live lint-imports lint format typecheck ci-local policy-test
 
 # Conftest runs the Policies; CI installs this release (docs/operator-guide.md, "Prerequisites").
 CONFTEST_VERSION := 0.71.1
@@ -25,6 +25,19 @@ test-live:
 
 lint-imports:
 	uv run lint-imports
+
+# ruff: formatting and the lint rules in pyproject.toml. `make format` applies the safe fixes.
+lint:
+	uv run ruff format --check .
+	uv run ruff check .
+
+format:
+	uv run ruff check --fix .
+	uv run ruff format .
+
+# ty over src/, scripts/ and sample-app/ (pyproject.toml); warnings fail too.
+typecheck:
+	uv run ty check
 
 policy-test:
 	conftest verify --policy policies

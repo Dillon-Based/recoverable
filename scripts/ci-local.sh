@@ -17,6 +17,13 @@ uv run recoverable validate
 echo "==> lint-imports (AD-1)"
 uv run lint-imports
 
+echo "==> ruff format and lint"
+uv run ruff format --check .
+uv run ruff check .
+
+echo "==> ty"
+uv run ty check
+
 echo "==> policy tests (Conftest 0.71.1)"
 conftest verify --policy policies
 
