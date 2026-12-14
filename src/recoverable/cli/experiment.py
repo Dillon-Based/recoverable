@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import signal
 import sys
@@ -17,7 +18,7 @@ from recoverable.adapters.estate import AwsTagReader, EstateError, api_origin
 from recoverable.adapters.injectors import injector_for
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.probes.source import CatalogProbeSource
-from recoverable.cli.discover import GRAPH, LEDGER
+from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed
 from recoverable.cli.inputs import load_inputs
 from recoverable.cli.runbooks import runbooks
@@ -57,12 +58,12 @@ def experiment(
     variant: str | None = None,
     *,
     experiments: Path = Path("experiments.yaml"),
-    catalog: Path = Path("services.yaml"),
-    graph: Path = GRAPH,
-    controls: Path = Path("controls"),
-    ledger: Path = LEDGER,
+    catalog: Path = flags.CATALOG,
+    graph: Path = flags.GRAPH,
+    controls: Path = flags.CONTROLS,
+    ledger: Path = flags.LEDGER,
     out: Path = Path("runbooks"),
-    templates: Path = Path("templates/runbook"),
+    templates: Path = flags.RUNBOOK_TEMPLATES,
     clients: Mapping[str, Any] | None = None,
     clock: Clock | None = None,
     probe: Callable[..., tuple[bool, int | None]] | None = None,
@@ -149,3 +150,18 @@ def experiment(
             None,
             f"record kept at {written[0]}, but the Runbooks were not refreshed ({exc}); run `recoverable runbooks`",
         ) from exc
+
+
+def register(commands: flags.Commands) -> None:
+    experiment = commands.add_parser(
+        "experiment", help="run one Experiment against the deployed estate and refresh its Runbooks"
+    )
+    experiment.add_argument("component", help="the Component to disrupt")
+    experiment.add_argument(
+        "--variant", help="an experiments.yaml entry other than COMPONENT whose target is COMPONENT"
+    )
+    experiment.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    experiment(args.component, args.variant)

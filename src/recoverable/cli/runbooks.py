@@ -1,10 +1,12 @@
 """The Runbook wiring: reads the graph, catalog and templates, writes Markdown files."""
 
+import argparse
 from datetime import datetime
 from pathlib import Path
 
 from jinja2 import TemplateError
 
+from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.model.catalog import MissingDependencies
@@ -17,8 +19,8 @@ def runbooks(
     catalog: Path,
     as_of: datetime,
     out: Path,
-    templates: Path = Path("templates/runbook"),
-    ledger: Path = Path("evidence/ledger"),
+    templates: Path = flags.RUNBOOK_TEMPLATES,
+    ledger: Path = flags.LEDGER,
     base_graph: Path | None = None,
     only: frozenset[str] | None = None,
 ) -> None:
@@ -55,3 +57,27 @@ def runbooks(
     except OSError as exc:
         raise CommandFailed(exc.filename or out, exc) from exc
     print(f"overall Coverage: {dependency_statuses(parsed, records, as_of=as_of).overall}")
+
+
+def register(commands: flags.Commands) -> None:
+    runbooks = commands.add_parser("runbooks", help="write one Runbook per Business Service from state/graph.json")
+    flags.add_graph(runbooks)
+    flags.add_catalog(runbooks)
+    flags.add_as_of(runbooks)
+    flags.add_ledger(runbooks)
+    runbooks.add_argument(
+        "--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files"
+    )
+    runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
+    runbooks.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    runbooks(
+        args.graph,
+        args.catalog,
+        flags.now_or(args.as_of),
+        args.out,
+        ledger=args.ledger,
+        base_graph=args.base_graph,
+    )
