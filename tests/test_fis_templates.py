@@ -107,7 +107,10 @@ def _template_blocks(repo_root: Path) -> dict[str, str]:
 def test_template_mechanisms_and_durations(repo_root) -> None:
     blocks = _template_blocks(repo_root)
     pair = r'\s*\{\s*key\s*=\s*"([^"]+)"\s*value\s*=\s*"([^"]+)"'
-    action = lambda name: re.findall(r'action_id\s*=\s*"([^"]+)"', blocks[f"{TEMPLATE}.{name}"])
+
+    def action(name):
+        return re.findall(r'action_id\s*=\s*"([^"]+)"', blocks[f"{TEMPLATE}.{name}"])
+
     for name in ("stop_api", "stop_payments", "stop_ledger"):
         block = blocks[f"{TEMPLATE}.{name}"]
         assert action(name) == ["aws:ecs:stop-task"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -44,10 +45,9 @@ class StubSwitchInjector:
         try:
             self._put(name, "fail")
         except BaseException:
-            try:
+            # Best effort to turn the switch back; the failure to report is the one being raised.
+            with contextlib.suppress(Exception):
                 _retry(lambda: self._put(name, "ok"), self._sleep)
-            except Exception:
-                pass
             raise
         return name
 

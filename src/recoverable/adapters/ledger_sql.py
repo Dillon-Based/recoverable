@@ -87,7 +87,7 @@ def _create_view(connection: duckdb.DuckDBPyConnection, ledger_root: Path) -> No
         # `read_json` rejects an empty file list.
         nulls = ", ".join(f"CAST(NULL AS {type_}) AS {name}" for name, type_ in _COLUMNS.items())
         source = f"(SELECT {nulls} WHERE false)"
-    connection.execute(f"CREATE VIEW ledger AS SELECT * FROM {source}")
+    connection.execute(f"CREATE VIEW ledger AS SELECT * FROM {source}")  # noqa: S608 - every path and name in `source` is quoted by _literal
 
     # Type errors surface only when a column is read, so read every one before the query does.
     rows = connection.execute("SELECT * FROM ledger").fetchall()

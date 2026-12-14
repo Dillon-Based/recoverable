@@ -131,6 +131,7 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
             capture_output=True,
             encoding="utf-8",
             errors="replace",
+            check=False,  # _lines reports a non-zero exit with git's stderr
         )
     except OSError as error:
         raise LedgerGuardError(f"cannot run git: {error}") from error

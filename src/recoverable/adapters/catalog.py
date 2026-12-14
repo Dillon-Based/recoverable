@@ -39,4 +39,4 @@ UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, 
 
 def load_catalog(path: Path) -> object:
     with path.open(encoding="utf-8") as stream:
-        return yaml.load(stream, Loader=UniqueKeyLoader)
+        return yaml.load(stream, Loader=UniqueKeyLoader)  # noqa: S506 - UniqueKeyLoader is a SafeLoader

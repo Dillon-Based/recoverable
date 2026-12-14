@@ -7,16 +7,16 @@ import json
 import os
 import subprocess
 import uuid
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
 
+from tests.builders import payment_request
 from tests.conftest import FIXED_AS_OF
 from tests.support.sample_app import REPO_ROOT, load, running
-from tests.builders import payment_request
 
 common = load("common")
 api = load("api")
@@ -225,7 +225,7 @@ def test_lookup_of_unknown_id_is_404(estate, payment_id):
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "body, key",
+    ("body", "key"),
     [
         ({k: v for k, v in VALID.items() if k != "from_account"}, "k"),
         ({k: v for k, v in VALID.items() if k != "to_account"}, "k"),
@@ -704,18 +704,16 @@ def test_unreachable_card_persists_pending_and_redis_failure_rejects(closed_port
 
 
 def test_slow_card_times_out_and_persists_pending():
-    from threading import Event
     import time
+    from threading import Event
 
     gate = Event()
 
     class SlowCard(common.JsonHandler):
         def do_GET(self):
             gate.wait(1)
-            try:
+            with suppress(BrokenPipeError, ConnectionResetError):
                 self.send_json(200, {"available": True})
-            except (BrokenPipeError, ConnectionResetError):
-                pass
 
     cache, store = FakeCache(), FakeStore()
     with ExitStack() as stack:

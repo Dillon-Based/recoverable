@@ -1,12 +1,12 @@
 """Continuously probe an HTTP endpoint on a one-second cadence."""
 
-from collections.abc import Callable
-from http.client import HTTPException
 import json
 import time
+import uuid
+from collections.abc import Callable
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
-import uuid
 
 # 1 cent between accounts the `synthetic-` prefix marks as Probe traffic.
 SYNTHETIC_PAYMENT = {
@@ -37,7 +37,7 @@ def probe_once(target: str, timeout: float = 1.0) -> tuple[bool, str]:
 def payment_probe_once(target: str, timeout: float = 1.0) -> tuple[bool, str]:
     """POST one synthetic payment under a new Idempotency-Key."""
     try:
-        request = Request(
+        request = Request(  # noqa: S310 - the target is the estate's own endpoint
             target,
             data=json.dumps(SYNTHETIC_PAYMENT).encode(),
             method="POST",
@@ -80,7 +80,7 @@ def _catalog_request_child(connection, target, spec):
         if spec["method"] == "POST":
             data = json.dumps(SYNTHETIC_PAYMENT).encode()
             headers.update({"Content-Type": "application/json", "Idempotency-Key": f"synthetic-{uuid.uuid4()}"})
-        request = Request(target, data=data, method=spec["method"], headers=headers)
+        request = Request(target, data=data, method=spec["method"], headers=headers)  # noqa: S310 - the target is the estate's own endpoint
         try:
             with build_opener(NoRedirect()).open(request, timeout=spec["timeout_s"]) as response:
                 status = response.status
@@ -90,7 +90,7 @@ def _catalog_request_child(connection, target, spec):
         except (URLError, HTTPException, OSError, ValueError):
             status = None
         connection.send(("result", status))
-    except BaseException as exc:
+    except BaseException as exc:  # noqa: BLE001 - the parent must hear of any failure before the pipe closes
         connection.send(("error", f"{type(exc).__name__}: {exc}"))
     finally:
         connection.close()
@@ -191,7 +191,7 @@ def run_catalog_probes(
                     if report is not None:
                         report(service, observation)
                 next_start = max(next_start + 1.0, clock())
-        except BaseException as exc:
+        except BaseException as exc:  # noqa: BLE001 - handed to the main thread, which stops the run
             with lock:
                 failures.append(exc)
             stop.set()

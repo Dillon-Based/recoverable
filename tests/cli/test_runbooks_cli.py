@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
 from tests.builders import component, dependency
+from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -190,9 +190,9 @@ def test_written_runbooks_carry_recovery_steps(tmp_path):
         text = raw.decode()
         blocks = dependency_blocks(critical_section(text))
         assert set(blocks) == graph_critical(graph, name.removesuffix(".md"))
-        for component, block in blocks.items():
-            assert "  - Recovery steps:" in block, component
-            assert re.search(r"^\s+1\. \S", block, re.MULTILINE), component
+        for component_id, block in blocks.items():
+            assert "  - Recovery steps:" in block, component_id
+            assert re.search(r"^\s+1\. \S", block, re.MULTILINE), component_id
         assert "No recovery steps are written" not in text
 
 

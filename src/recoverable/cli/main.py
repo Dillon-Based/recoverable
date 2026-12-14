@@ -1,27 +1,28 @@
 """Command-line entry point."""
 
 import argparse
+import contextlib
 import json
 import re
+import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
-import sys
 
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
+from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_catalog_probes, run_probe
 from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.cli.check import check as run_check
+from recoverable.cli.discover import discover as run_discovery
+from recoverable.cli.discover import valid_catalog
 from recoverable.cli.report import report as run_report
 from recoverable.cli.runbooks import runbooks as run_runbooks
-from recoverable.cli.discover import discover as run_discovery, valid_catalog
 from recoverable.core.model.types import UtcDatetime
 from recoverable.core.schemas import schema_files
-
-from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_probe, run_catalog_probes
 
 _MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 
@@ -448,11 +449,9 @@ def main() -> None:
             return
         if args.duration is not None or args.catalog_path != Path("services.yaml"):
             parser.error("--duration and --catalog-path require --catalog")
-        try:
+        with contextlib.suppress(KeyboardInterrupt):
             run_probe(
                 args.target,
                 probe=stamped(payment_probe_once if args.payment else probe_once),
                 report=lambda line: print(line, flush=True),
             )
-        except KeyboardInterrupt:
-            pass

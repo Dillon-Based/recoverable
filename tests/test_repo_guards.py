@@ -47,7 +47,7 @@ def test_adding_new_ledger_files_is_allowed(commit_file: Callable[..., Path]) ->
 
 @pytest.mark.p0
 @pytest.mark.parametrize(
-    "change, expected_status",
+    ("change", "expected_status"),
     [
         ("modify", "M"),
         ("delete", "D"),
@@ -138,7 +138,7 @@ _FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "content, expected",
+    ("content", "expected"),
     [
         ('{"account": "000000000000"}', []),
         ('{"arn": "arn:aws:iam::123456789012:role/x"}', ["plan.json:1: account-id"]),

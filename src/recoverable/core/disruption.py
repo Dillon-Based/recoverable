@@ -39,7 +39,7 @@ def disruption_duration(timeline: Sequence[Mapping[str, object]], ended_at_s: fl
                 run_start = offset
             run_length += 1
             if run_length >= SUCCESSES_TO_RECOVER:
-                assert run_start is not None
+                assert run_start is not None  # noqa: S101 - narrows the type; a run that recovered has a start
                 longest = max(longest, run_start - outage_start)
                 outage_start = None
                 run_start = None

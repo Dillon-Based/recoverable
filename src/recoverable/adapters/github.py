@@ -3,15 +3,17 @@
 import datetime
 import json
 import re
-from http.client import HTTPException
 from collections.abc import Callable
+from http.client import HTTPException
 from typing import Any
 from urllib.error import URLError
-from urllib.request import Request, urlopen as _urlopen
+from urllib.request import Request
+from urllib.request import urlopen as _urlopen
+
+from pydantic import ValidationError
 
 from recoverable.core.check import MARKER
 from recoverable.core.model.slo import WorkflowRun
-from pydantic import ValidationError
 
 _NEXT = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
 _TIMEOUT_S = 30
@@ -25,7 +27,7 @@ def _call(
     urlopen: Callable[..., Any], method: str, url: str, token: str, payload: dict | None = None
 ) -> tuple[Any, str]:
     """The decoded JSON body and the `Link` header of one request."""
-    request = Request(
+    request = Request(  # noqa: S310 - the API root: GITHUB_API_URL or https://api.github.com
         url,
         data=None if payload is None else json.dumps(payload).encode("utf-8"),
         method=method,

@@ -137,7 +137,7 @@ def _runbooks_show_new_results(site: SiteData, experiments: dict[str, Experiment
         text = Path(f"runbooks/{service_id}.md").read_text()
         critical_section = text.partition("\n## Critical Dependencies\n")[2].partition("\n## ")[0]
         blocks = re.split(r"(?m)^- `([a-z0-9-]+)`\n", critical_section)
-        by_component = dict(zip(blocks[1::2], blocks[2::2]))
+        by_component = dict(zip(blocks[1::2], blocks[2::2], strict=True))
         for dependency in service.dependencies:
             record = experiments.get(dependency.component)
             metadata = dependency.evidence

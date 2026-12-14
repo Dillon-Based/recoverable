@@ -114,7 +114,7 @@ def _recovery_of(text: str, component: str) -> list[str]:
     lines = text.splitlines()
     start = lines.index(f"- `{component}`")
     block = lines[start + 1 :]
-    end = next((i for i, line in enumerate(block) if line.startswith("- ") or line.startswith("#")), len(block))
+    end = next((i for i, line in enumerate(block) if line.startswith(("- ", "#"))), len(block))
     block = block[:end]
     return block[block.index("  - Recovery steps:") + 1 :]
 
@@ -123,8 +123,8 @@ def _recovery_of(text: str, component: str) -> list[str]:
 def test_every_critical_dependency_has_its_own_recovery_steps():
     runbooks = render(_graph(), CATALOG, TEMPLATES, AS_OF)
     for text in runbooks.values():
-        for component in _listed(text):
-            steps = _recovery_of(text, component)
+        for component_id in _listed(text):
+            steps = _recovery_of(text, component_id)
             assert steps and all(line.startswith("    ") for line in steps)
             assert "No recovery steps are written" not in "\n".join(steps)
     assert any("pending_authorization" in line for line in _recovery_of(runbooks["make-a-payment"], "card-network"))

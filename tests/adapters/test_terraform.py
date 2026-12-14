@@ -10,10 +10,10 @@ import pytest
 
 from recoverable.adapters.terraform import TerraformPlanError, TerraformStateError, read_plan, read_state
 from recoverable.core.model.graph import Snapshot
+from tests.builders import peer_row
 from tests.support import plans
 from tests.support.plans import configured, plan, resource
 from tests.support.repo_guards import fixture_leaks
-from tests.builders import peer_row
 
 
 def _read(tmp_path: Path, document: object) -> Snapshot:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import signal
 import sys
 from collections.abc import Callable, Mapping
@@ -25,8 +26,8 @@ from recoverable.core.experiment import (
     Clock,
     ExperimentRefused,
     parse_experiments,
+    run_experiment,
 )
-from recoverable.core.experiment import run_experiment
 from recoverable.core.graph import blast_radius
 
 REGION = "us-east-1"
@@ -111,10 +112,8 @@ def experiment(
 
     written: list[Path] = []
     previous = None
-    try:
+    with contextlib.suppress(ValueError):  # not the main thread
         previous = signal.signal(signal.SIGTERM, _sigterm_as_interrupt)
-    except ValueError:  # not the main thread
-        pass
     try:
         record = run_experiment(
             spec,
@@ -151,7 +150,7 @@ def experiment(
     print(f"{written[0]}: written")
     try:
         runbooks(graph, catalog, clock.now(), out, templates, ledger, only=services)
-    except (SystemExit, KeyboardInterrupt, Exception) as exc:
+    except (SystemExit, KeyboardInterrupt, Exception) as exc:  # noqa: BLE001 - the record is kept; say so before exiting
         detail = (
             exc if isinstance(exc, Exception) else f"exit {exc.code}" if isinstance(exc, SystemExit) else "interrupted"
         )

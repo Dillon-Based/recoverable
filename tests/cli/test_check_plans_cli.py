@@ -256,7 +256,9 @@ def test_promoting_policy_d_changes_one_line_and_fails_the_check_on_the_untagged
     before = (ROOT / "policies/demo_tag.rego").read_text(encoding="utf-8").splitlines()
     after = (copy / "demo_tag.rego").read_text(encoding="utf-8").splitlines()
     assert len(before) == len(after)
-    assert [(a, b) for a, b in zip(before, after) if a != b] == [('severity := "advisory"', 'severity := "gating"')]
+    assert [(a, b) for a, b in zip(before, after, strict=True) if a != b] == [
+        ('severity := "advisory"', 'severity := "gating"')
+    ]
 
     shipped = _from_plans(head)
     promoted = _from_plans(head, policies=copy)

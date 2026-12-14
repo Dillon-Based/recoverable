@@ -37,7 +37,7 @@ provider "aws" {
 }
 %s
 output "bucket" { value = aws_s3_bucket.traces.id }
-""" % (endpoint, bucket_block)
+""" % (endpoint, bucket_block)  # noqa: UP031 - HCL is all braces; `%` keeps them single
     (tmp_path / "main.tf").write_text(config)
     (tmp_path / ".terraform").symlink_to(REPO_ROOT / "infra/estate/.terraform", target_is_directory=True)
     (tmp_path / ".terraform.lock.hcl").write_bytes((REPO_ROOT / "infra/estate/.terraform.lock.hcl").read_bytes())

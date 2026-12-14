@@ -1,10 +1,10 @@
 """Switchable card-network availability stub."""
 
 import os
-import telemetry
 import threading
 import time
 
+import telemetry
 from common import JsonHandler, serve
 
 PARAMETER = "/recoverable/card-network/mode"

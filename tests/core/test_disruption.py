@@ -44,5 +44,5 @@ def test_abort_deadline(tolerances: list[float], deadline: float) -> None:
 
 
 def test_abort_deadline_needs_a_tolerance() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="no Impact Tolerances"):
         abort_deadline_s([])

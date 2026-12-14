@@ -75,8 +75,8 @@ def test_failed_result_is_not_untested():
 def test_preexisting_concentration_risks_are_not_listed():
     text = _comment()
     risks = text.split("## Concentration Risks")[1]
-    for component in ("api", "postgres", "ledger-svc"):
-        assert f"`{component}`:" not in risks
+    for component_id in ("api", "postgres", "ledger-svc"):
+        assert f"`{component_id}`:" not in risks
 
 
 def test_output_is_deterministic():

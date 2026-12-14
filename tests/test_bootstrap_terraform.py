@@ -42,18 +42,40 @@ MUTATIONS = {
 }
 READ_ACTION = re.compile(r"^[a-z0-9-]+:(Describe|Get|List)[A-Za-z]+$")
 # Pinned exactly: ssm:GetParameters or s3:GetObject would expose the DSN or estate state.
-EXPERIMENT_READS = """
-    ec2:DescribeAvailabilityZones ec2:DescribeNetworkInterfaces ec2:DescribeSecurityGroupRules
-    ec2:DescribeSecurityGroups ec2:DescribeSubnets ecs:DescribeClusters ecs:DescribeServices
-    ecs:DescribeTaskDefinition ecs:DescribeTasks ecs:ListServices ecs:ListTagsForResource ecs:ListTasks
-    elasticloadbalancing:DescribeLoadBalancers elasticloadbalancing:DescribeTags
-    elasticloadbalancing:DescribeTargetGroups elasticloadbalancing:DescribeTargetHealth
-    fis:GetAction fis:GetExperiment fis:GetExperimentTemplate fis:ListActions
-    fis:ListExperimentResolvedTargets fis:ListExperimentTemplates fis:ListExperiments
-    fis:ListTagsForResource rds:DescribeDBInstances rds:DescribeEvents rds:ListTagsForResource
-    ssm:DescribeInstanceInformation ssm:GetCommandInvocation ssm:ListCommandInvocations
-    ssm:ListCommands tag:GetResources
-""".split()
+EXPERIMENT_READS = [
+    "ec2:DescribeAvailabilityZones",
+    "ec2:DescribeNetworkInterfaces",
+    "ec2:DescribeSecurityGroupRules",
+    "ec2:DescribeSecurityGroups",
+    "ec2:DescribeSubnets",
+    "ecs:DescribeClusters",
+    "ecs:DescribeServices",
+    "ecs:DescribeTaskDefinition",
+    "ecs:DescribeTasks",
+    "ecs:ListServices",
+    "ecs:ListTagsForResource",
+    "ecs:ListTasks",
+    "elasticloadbalancing:DescribeLoadBalancers",
+    "elasticloadbalancing:DescribeTags",
+    "elasticloadbalancing:DescribeTargetGroups",
+    "elasticloadbalancing:DescribeTargetHealth",
+    "fis:GetAction",
+    "fis:GetExperiment",
+    "fis:GetExperimentTemplate",
+    "fis:ListActions",
+    "fis:ListExperimentResolvedTargets",
+    "fis:ListExperimentTemplates",
+    "fis:ListExperiments",
+    "fis:ListTagsForResource",
+    "rds:DescribeDBInstances",
+    "rds:DescribeEvents",
+    "rds:ListTagsForResource",
+    "ssm:DescribeInstanceInformation",
+    "ssm:GetCommandInvocation",
+    "ssm:ListCommandInvocations",
+    "ssm:ListCommands",
+    "tag:GetResources",
+]
 
 
 def _plan(repo_root: Path, layer: str = "bootstrap") -> dict:
@@ -305,7 +327,7 @@ def test_role_checks_reject_regressions(repo_root: Path, name: str) -> None:
 
 
 def _assert_current_source(plan: dict, bootstrap: Path) -> None:
-    files = sorted(bootstrap.glob("*.tf")) + [bootstrap / "tests/fixture.tftest.hcl", bootstrap / ".terraform.lock.hcl"]
+    files = [*sorted(bootstrap.glob("*.tf")), bootstrap / "tests/fixture.tftest.hcl", bootstrap / ".terraform.lock.hcl"]
     current = {str(p.relative_to(bootstrap)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     assert current == plan["source_sha256"], "regenerate the bootstrap fixture (tests/README.md)"
 

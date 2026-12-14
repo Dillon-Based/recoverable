@@ -23,7 +23,7 @@ SAMPLE = "tests/fixture_sources/live_results/sample_live.py"
 def test_covers_id_becomes_the_trace_criterion_id():
     assert lr.requirement_id("1.5:AC-2") == "recoverable--e1-s5--AC-2"
     assert lr.requirement_id("10.4:verify") == "recoverable--e10-s4--verify"
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="not a covers id"):
         lr.requirement_id("1.5-AC-2")
 
 
@@ -46,7 +46,7 @@ def test_one_record_per_covered_criterion():
     records = lr.observed("t.py::test_x", ["1.5:AC-2", "1.5:AC-3"], "pass", "ok", "2026-12-11T00:00:00Z", "abc1234")
     assert [r["requirement_id"] for r in records] == ["recoverable--e1-s5--AC-2", "recoverable--e1-s5--AC-3"]
     assert {r["source_sha"] for r in records} == {"abc1234"}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown status 'passed'"):
         lr.observed("t.py::test_x", ["1.5:AC-2"], "passed", "", "", "")
 
 

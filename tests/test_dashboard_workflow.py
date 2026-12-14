@@ -78,7 +78,7 @@ def test_dashboard_fixtures_validate_against_the_schema(repo_root: Path) -> None
     except ImportError:
         from recoverable.core.model.site_data import SiteData
 
-        validate = lambda doc: SiteData.model_validate(doc)  # noqa: E731
+        validate = SiteData.model_validate
     else:
         validate = lambda doc: jsonschema.validate(doc, schema)  # noqa: E731
     for path in fixtures:

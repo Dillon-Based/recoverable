@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from recoverable.adapters import live_results
 from recoverable.adapters.control_map import load_control_map
 from recoverable.core.model.control_map import ControlMap
-from recoverable.adapters import live_results
-from tests.support.live_results import source_sha, status_of
 from tests.support.ids import ulid_sequence
+from tests.support.live_results import source_sha, status_of
 from tests.support.sample_app import closed_port
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

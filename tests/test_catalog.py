@@ -24,7 +24,7 @@ def test_committed_catalog(catalog):
 
 
 @pytest.mark.parametrize(
-    "field,value,expected",
+    ("field", "value", "expected"),
     [
         ("probe", None, "probe"),
         ("entry_point", "", "entry_point"),
@@ -60,7 +60,7 @@ def test_noncritical_reason(catalog):
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "opt_out,component",
+    ("opt_out", "component"),
     [
         ({"payments-svc": ""}, "payments-svc"),
         ({"payments-svc": None}, "payments-svc"),

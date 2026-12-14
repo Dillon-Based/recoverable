@@ -72,7 +72,7 @@ def test_a_saved_listing_is_read_and_a_bad_one_is_refused(tmp_path: Path) -> Non
     assert read_listing(good)[0].tags == {}
     with pytest.raises(ResourceExplorerError):
         read_listing(bad)
-    with pytest.raises(OSError):
+    with pytest.raises(FileNotFoundError):
         read_listing(tmp_path / "absent.json")
 
 

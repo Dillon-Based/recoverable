@@ -97,7 +97,7 @@ def test_graph_with_a_bad_field_is_refused(build, graph_json, field, value):
 
 
 def test_graph_that_is_not_json_is_refused(build):
-    with pytest.raises(ValueError, match="graph.json"):
+    with pytest.raises(ValueError, match=r"graph\.json"):
         build(b"components: []")
 
 

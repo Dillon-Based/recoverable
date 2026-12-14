@@ -134,5 +134,5 @@ def test_window_uses_the_utc_day_of_a_non_utc_as_of():
 
 def test_malformed_point_is_reported_with_its_line_number():
     good = points_to_bytes([point(AS_OF.date())]).decode()
-    with pytest.raises(ValueError, match="^line 2: "):
+    with pytest.raises(ValueError, match=r"^line 2: "):
         parse_points((good + "{bad\n").encode())

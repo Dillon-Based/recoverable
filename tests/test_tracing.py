@@ -9,8 +9,8 @@ import uuid
 
 import pytest
 
-from tests.support.sample_app import REPO_ROOT, load, running
 from tests.builders import payment_request
+from tests.support.sample_app import REPO_ROOT, load, running
 
 telemetry = load("telemetry")
 common = load("common")
@@ -211,6 +211,7 @@ def live_trace_run():
     Other live tests send the same traffic to the same bucket; filtering by trace id keeps
     their late uploads from satisfying these checks."""
     import boto3
+
     from tests.test_sample_payments import _deployed_api_url, call
 
     def output(name):

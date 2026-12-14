@@ -72,7 +72,7 @@ def test_fewer_than_ten_consecutive_failures_in_the_window_is_not_proven(failed_
 
 @pytest.mark.p2
 @pytest.mark.parametrize(
-    "control_failures, proven",
+    ("control_failures", "proven"),
     [(6, True), (7, False)],
     ids=["just-above-95-percent", "just-below-95-percent"],
 )
@@ -118,7 +118,7 @@ def test_experiment_whose_action_never_ran_is_not_proven() -> None:
 
 @pytest.mark.p2
 @pytest.mark.parametrize(
-    "failed_seconds, exit_code, expected",
+    ("failed_seconds", "exit_code", "expected"),
     [
         (range(5, 60), 0, ["VERDICT: WORKS", "EXPexample"]),
         (

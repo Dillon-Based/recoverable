@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 
 from recoverable.adapters.github import GithubError, upsert_comment
@@ -78,7 +80,7 @@ def test_unreachable_api_raises_github_error():
 @pytest.mark.parametrize("payload", [b"<html>captive portal</html>", b"{}"], ids=["not JSON", "not a list"])
 def test_unreadable_comment_list_raises_github_error(payload):
     class Response:
-        headers = {}
+        headers: ClassVar[dict[str, str]] = {}
 
         def __enter__(self):
             return self

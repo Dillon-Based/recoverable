@@ -63,7 +63,7 @@ def fake_clients(monkeypatch):
     redis.RedisError = type("RedisError", (Exception,), {})
 
     class Result:
-        description = [("x",)]
+        description = (("x",),)
 
         def fetchone(self):
             return (0,)

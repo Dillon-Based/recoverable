@@ -29,7 +29,7 @@ class Replay:
 
     def answer(self, method: str, target: str, payload: dict | None, token: str | None) -> dict:
         self.requests.append((method, target, payload))
-        self.tokens = getattr(self, "tokens", []) + [token]
+        self.tokens = [*getattr(self, "tokens", []), token]
         names = self.routes.get((method, target))
         if not names:
             return {"status": 404, "headers": {}, "body": {"message": f"unrecorded {method} {target}"}}

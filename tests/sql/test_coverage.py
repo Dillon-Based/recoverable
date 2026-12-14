@@ -11,6 +11,8 @@ import pytest
 
 from recoverable.adapters.ledger_store import load_records
 from tests.builders import FIXTURE_LEDGER_CASES, dependency, result
+from tests.support.ledger_sql import COVERAGE as QUERY
+from tests.support.ledger_sql import COVERAGE_HEADER as HEADER
 from tests.support.ledger_sql import (
     FIXTURES,
     GRAPH,
@@ -21,8 +23,6 @@ from tests.support.ledger_sql import (
     utc,
     write_record,
 )
-from tests.support.ledger_sql import COVERAGE as QUERY
-from tests.support.ledger_sql import COVERAGE_HEADER as HEADER
 
 pytestmark = pytest.mark.covers("12.4:verify")
 

@@ -15,13 +15,13 @@ from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import business_services
 from recoverable.core.graph import (
     EntryPointNotFound,
+    IdleEntryPoint,
+    NoPeerTable,
+    NoSpansInWindow,
     blast_radius,
     build,
     concentration_risks,
     graph_schema,
-    NoPeerTable,
-    IdleEntryPoint,
-    NoSpansInWindow,
     observe,
     observed_schema,
 )
@@ -85,7 +85,7 @@ def test_the_document_has_the_ad_2_shape(as_of: datetime) -> None:
 @pytest.mark.p1
 def test_a_time_without_a_zone_is_refused() -> None:
     with pytest.raises(ValidationError):
-        build(_snapshot([], []), "plan", datetime(2026, 12, 7, 12), [])
+        build(_snapshot([], []), "plan", datetime(2026, 12, 7, 12), [])  # noqa: DTZ001 - naive on purpose: it is refused
 
 
 @pytest.mark.p0

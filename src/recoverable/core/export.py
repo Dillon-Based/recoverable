@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.evidence import control_statuses
+from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.site_data import (
@@ -26,8 +28,6 @@ from recoverable.core.model.site_data import (
     SiteData,
     SloView,
 )
-from recoverable.core.evidence import control_statuses
-from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.slo import evaluate
 from recoverable.core.status import Coverage as StatusCoverage

@@ -85,6 +85,9 @@ skip_empty = true
 # ---------------------------------------------------------------------------
 [tool.ruff]
 line-length = 120
+# First-party code for import sorting: the package, tests and scripts at the root, and the
+# sample app's sibling modules (it runs from its own directory in its container).
+src = [".", "src", "sample-app"]
 # Worktrees hold whole checkouts; .git/info/exclude hides them on one machine only.
 extend-exclude = [".claude"]
 
@@ -120,6 +123,8 @@ ignore = [
   "S603",   # every subprocess call with an argument list; shell=True (S602) stays on
   "S607",   # git, terraform and conftest come from PATH by design
   "PT018",  # composite assertions: 185 sites, a separate change
+  "SIM108", # a ternary is not always clearer than if/else
+  "PERF401", # a nested append loop often reads better than a comprehension
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -130,10 +135,8 @@ ignore = [
   "S107",
   "S108",  # literal /tmp paths in fixtures
   "S310",  # urlopen against the tests' own local servers
+  "PLW1510",  # tests read the returncode themselves
 ]
-
-[tool.ruff.lint.isort]
-known-first-party = ["recoverable", "tests"]
 
 # ---------------------------------------------------------------------------
 # ty — type checker. `make typecheck`; warnings fail too.

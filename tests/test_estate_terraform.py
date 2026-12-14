@@ -32,7 +32,7 @@ def _blocks(text: str) -> dict[str, str]:
         if match.group(1) == "locals":
             entries = list(re.finditer(r"^  (\w+)\s*=", structure[match.end() : end], re.MULTILINE))
             ends = [entry.start() for entry in entries[1:]] + [len(body)]
-            for entry, entry_end in zip(entries, ends):
+            for entry, entry_end in zip(entries, ends, strict=True):
                 blocks[f"local.{entry.group(1)}"] = body[entry.start() : entry_end]
         else:
             labels = re.findall(r'"([^"]+)"', match.group(2))
@@ -186,7 +186,8 @@ def _assert_estate_plan(plan: dict) -> None:
 def _assert_current_source(plan: dict, estate: Path) -> None:
     import hashlib
 
-    files = sorted(estate.glob("*.tf")) + [
+    files = [
+        *sorted(estate.glob("*.tf")),
         estate / "fis-ssm-sidecar.sh",
         estate / "tests/fixture.tftest.hcl",
         estate / ".terraform.lock.hcl",
@@ -264,7 +265,7 @@ def test_endpoints_are_reference_wired(repo_root: Path) -> None:
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "address,field,value",
+    ("address", "field", "value"),
     [
         ("aws_ecs_service.api", "desired_count", 1),
         ("aws_db_instance.postgres", "multi_az", False),
@@ -285,7 +286,7 @@ def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: st
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "old,new",
+    ("old", "new"),
     [
         ("${aws_service_discovery_service.payments_svc.name}", "literal"),
         ("${aws_service_discovery_service.ledger_svc.name}", "literal"),

@@ -82,7 +82,7 @@ def _run(repo_root: Path, tmp_path: Path, **stub_env: str) -> subprocess.Complet
 
 @pytest.mark.p2
 @pytest.mark.parametrize(
-    "instance, message",
+    ("instance", "message"),
     [
         ("", "no Online managed instance"),
         ("mi-0123456789abcdef0", "consecutive successes"),

@@ -110,7 +110,7 @@ def test_demo_matches_graph_and_counts_current_records(session, monkeypatch) -> 
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    ("field", "value"),
     [
         ("Date", "2026-12-06T10:00:00+00:00"),
         ("Message", "The Multi-AZ failover has started."),

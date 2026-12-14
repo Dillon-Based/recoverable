@@ -36,7 +36,7 @@ def test_as_of_is_a_fixed_utc_instant(as_of: datetime) -> None:
 
 @pytest.mark.p3
 @pytest.mark.parametrize(
-    "service_id, expect_status",
+    ("service_id", "expect_status"),
     [("make-a-payment", [200, 202]), ("view-balance", [200])],
 )
 def test_business_service_defaults_follow_the_catalog_decisions(service_id: str, expect_status: list[int]) -> None:

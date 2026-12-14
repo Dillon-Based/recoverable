@@ -36,7 +36,7 @@ esac
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "destroy, check, exit_code",
+    ("destroy", "check", "exit_code"),
     [(0, 0, 0), (0, 1, 1), (0, 2, 2), (1, 0, 1), (1, 1, 1)],
     ids=["clean", "leftovers", "check-failed", "destroy-failed-but-clean", "both-failed"],
 )
@@ -264,7 +264,7 @@ def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_p
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "env, named, later",
+    ("env", "named", "later"),
     [
         ({"STUB_FAIL": "recoverable experiment api"}, "step failed: experiment api", "recoverable report"),
         ({"STUB_FAIL": "recoverable probe"}, "step failed: probe", "recoverable discover"),

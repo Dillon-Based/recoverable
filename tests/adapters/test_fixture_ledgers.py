@@ -45,7 +45,7 @@ def test_every_file_loads_and_is_written_back_unchanged(ledgers, tmp_path, case)
     assert _files(tmp_path) == files
 
 
-@pytest.mark.parametrize("case, days", [("records-30-days-old", 30), ("records-120-days-old", 120)])
+@pytest.mark.parametrize(("case", "days"), [("records-30-days-old", 30), ("records-120-days-old", 120)])
 @pytest.mark.covers("2.9:AC-3")
 def test_aged_records_are_exactly_that_old(ledgers, as_of, case, days):
     records = load_records(ledgers / case)
@@ -63,7 +63,7 @@ def test_one_framework_has_no_records(ledgers):
     assert not [control for control in controls if control.startswith("dora:")]
 
 
-@pytest.mark.parametrize("case, failed", [("one-failed-result", 1), ("two-failed-results", 2)])
+@pytest.mark.parametrize(("case", "failed"), [("one-failed-result", 1), ("two-failed-results", 2)])
 @pytest.mark.covers("2.9:AC-3")
 def test_failed_result_cases(ledgers, case, failed):
     records = load_records(ledgers / case)

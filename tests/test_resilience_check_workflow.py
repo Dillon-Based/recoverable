@@ -38,7 +38,7 @@ def test_runs_only_on_pull_request_never_pull_request_target(lines):
 @pytest.mark.covers("6.3:AC-2")
 def test_asks_for_exactly_three_permissions(lines, job):
     assert _child(lines, "permissions", 0).strip() == "{}"
-    granted = [l.strip() for l in _child(job, "permissions", 4).splitlines() if l.strip()]
+    granted = [line.strip() for line in _child(job, "permissions", 4).splitlines() if line.strip()]
     assert sorted(granted) == ["contents: read", "id-token: write", "pull-requests: write"]
 
 

@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from recoverable.adapters.neo4j_graph import GraphDatabaseError, load as load_graph, run_query
+from recoverable.adapters.neo4j_graph import GraphDatabaseError, run_query
+from recoverable.adapters.neo4j_graph import load as load_graph
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.cli.runbooks import _load_graph
 from recoverable.core.catalog import business_services

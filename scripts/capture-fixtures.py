@@ -77,14 +77,14 @@ def publish(source: Path, destination: Path) -> None:
         replaced = []
         try:
             for relative, target, backup, existed in targets:
-                os.replace(stage / "new" / relative, target)
+                (stage / "new" / relative).replace(target)
                 replaced.append((target, backup, existed))
         except BaseException as publish_error:
             failures = []
             for target, backup, existed in reversed(replaced):
                 try:
                     if existed:
-                        os.replace(backup, target)
+                        backup.replace(target)
                     else:
                         target.unlink(missing_ok=True)
                 except OSError:

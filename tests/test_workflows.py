@@ -77,7 +77,7 @@ def _steps(job: list[str]) -> list[str]:
             starts = [
                 i for i, item in enumerate(body) if item.lstrip().startswith("- ") and _indent(item) == _indent(body[0])
             ]
-            return ["\n".join(body[a:b]) for a, b in zip(starts, [*starts[1:], len(body)])]
+            return ["\n".join(body[a:b]) for a, b in zip(starts, [*starts[1:], len(body)], strict=True)]
     return []
 
 

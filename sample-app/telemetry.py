@@ -28,7 +28,7 @@ def initialize(component):
             )
         )
         trace.set_tracer_provider(provider)
-    except Exception:  # Telemetry must not prevent a service starting.
+    except Exception:  # noqa: BLE001, S110 - telemetry must not prevent a service starting
         pass
 
 

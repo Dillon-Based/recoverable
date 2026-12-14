@@ -28,7 +28,7 @@ def load_control_map(directory: Path) -> ControlMap:
             raise ValueError(f"{path}: not a .yaml file")
         data = path.read_bytes()
         try:
-            parsed = yaml.load(data.decode("utf-8"), Loader=UniqueKeyLoader)
+            parsed = yaml.load(data.decode("utf-8"), Loader=UniqueKeyLoader)  # noqa: S506 - UniqueKeyLoader is a SafeLoader
             framework = Framework.model_validate(parsed)
         except (yaml.YAMLError, ValueError) as error:
             raise ValueError(f"{path}: {error}") from error

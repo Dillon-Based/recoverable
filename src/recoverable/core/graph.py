@@ -11,7 +11,6 @@ from pydantic.json_schema import GenerateJsonSchema
 from recoverable.core.model.graph import (
     Basis,
     BusinessService,
-    Component,
     Dependency,
     Edge,
     Graph,

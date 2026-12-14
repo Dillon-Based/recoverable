@@ -9,7 +9,6 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
-
 from jinja2 import TemplateError
 
 from recoverable.adapters.catalog import load_catalog
@@ -22,9 +21,11 @@ from recoverable.cli.discover import _fail
 from recoverable.cli.runbooks import _load_graph, load_templates
 from recoverable.core.catalog import business_services, lenient_errors
 from recoverable.core.check import build, gating
-from recoverable.core.graph import EntryPointNotFound, build as build_graph
+from recoverable.core.graph import EntryPointNotFound
+from recoverable.core.graph import build as build_graph
 from recoverable.core.model.graph import Graph, Observed
-from recoverable.core.policy_input import build as build_policy_input, to_bytes
+from recoverable.core.policy_input import build as build_policy_input
+from recoverable.core.policy_input import to_bytes
 from recoverable.core.runbook import MissingDependencies
 
 

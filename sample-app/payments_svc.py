@@ -6,14 +6,15 @@ name at startup. That dependency is deliberate and undeclared: nothing in the
 Terraform ties `payments-svc` to `postgres` (the planted hidden coupling).
 """
 
+import contextlib
 import json
 import os
-import telemetry
 import sys
-import time
 import threading
+import time
 from urllib.parse import urlencode
 
+import telemetry
 from common import DownstreamError, HttpClient, JsonHandler, payment_id_from_path, serve
 
 DSN_PARAMETER = "/recoverable/postgres/database-url"
@@ -96,7 +97,7 @@ def make_handler(cache, ledger_url, client, daily_total, card_url=None, card_cli
             marker = self.headers.get("x-recoverable-synthetic")
             accounts = [body[f].startswith("synthetic-") for f in ("from_account", "to_account")]
             synthetic = marker == "true" and all(accounts)
-            if marker is not None and not synthetic or any(accounts) and not synthetic:
+            if (marker is not None and not synthetic) or (any(accounts) and not synthetic):
                 # A cached retry was replayed above; recover historical ledger rows after cache expiry.
                 status, payload = (
                     self._legacy_replay(key, body) if marker is None else (400, {"error": "invalid synthetic payment"})
@@ -104,15 +105,13 @@ def make_handler(cache, ledger_url, client, daily_total, card_url=None, card_cli
             else:
                 status, payload = self._record(key, body, synthetic)
             if status in (201, 202):
-                try:
+                # Recorded; ledger-svc is idempotent on the key, so a retry cannot double-post.
+                with contextlib.suppress(CacheError):
                     cache.store(cache_key, json.dumps(payload))
-                except CacheError:
-                    pass  # recorded; ledger-svc is idempotent on the key, so a retry cannot double-post
             else:
-                try:
+                # The pending claim expires on its own.
+                with contextlib.suppress(CacheError):
                     cache.release(cache_key)
-                except CacheError:
-                    pass  # the pending claim expires on its own
             self.send_json(status, payload)
 
         def _replay(self, stored):
@@ -258,9 +257,11 @@ def postgres_daily_total(dsn):
             from psycopg.conninfo import conninfo_to_dict
 
             peer = conninfo_to_dict(dsn)
-            with telemetry.dependency_span("postgresql", peer.get("host", "localhost"), peer.get("port", 5432)):
-                with psycopg.connect(dsn, connect_timeout=5) as conn:
-                    return int(conn.execute(DAILY_TOTAL, (account,)).fetchone()[0])
+            with (
+                telemetry.dependency_span("postgresql", peer.get("host", "localhost"), peer.get("port", 5432)),
+                psycopg.connect(dsn, connect_timeout=5) as conn,
+            ):
+                return int(conn.execute(DAILY_TOTAL, (account,)).fetchone()[0])
         except psycopg.Error as error:
             raise LimitError(str(error)) from error
 

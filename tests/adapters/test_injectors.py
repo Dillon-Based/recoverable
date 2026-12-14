@@ -126,7 +126,7 @@ def test_injector_for_picks_by_adapter():
     assert clients["ssm"].history == []
     assert [kw["experimentTemplateId"] for kw in clients["fis"].started] == ["T1"]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown adapter 'other'"):
         injector_for(_spec("other"), clients)
 
 

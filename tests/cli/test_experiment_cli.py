@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 from botocore.exceptions import ClientError
 
-from recoverable.cli.experiment import experiment
 from recoverable.adapters.ledger_store import load_records
+from recoverable.cli.experiment import experiment
 from tests.fakes import FakeClock
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -92,7 +92,7 @@ def teardown_observations(progress: Path, status: int, *, paired: bool) -> dict[
             "blocked",
             "Destroy and the teardown check passed; post-destroy access to the bootstrap bucket was not verified.",
         )
-    rows = {criterion: teardown for criterion in TEARDOWN}
+    rows = dict.fromkeys(TEARDOWN, teardown)
     if status:
         rows[TRACE_BUCKET] = teardown
     elif (progress / "trace-bucket-removed").exists():

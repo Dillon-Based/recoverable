@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
-from http.client import BadStatusLine, RemoteDisconnected
 import json
 import re
-from urllib.error import HTTPError, URLError
+from datetime import UTC, datetime, timedelta
+from http.client import BadStatusLine, RemoteDisconnected
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -107,7 +107,7 @@ def test_payment_probe_counts_errors_as_failures(error):
 
 @pytest.mark.p2
 @pytest.mark.parametrize(
-    "flags, used, method",
+    ("flags", "used", "method"),
     [([], "probe_once", "GET"), (["--payment"], "payment_probe_once", "POST")],
     ids=["health-get", "payment-post"],
 )
@@ -144,6 +144,7 @@ def test_catalog_requests_and_timelines():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from pathlib import Path
     from threading import Thread
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
 
@@ -206,6 +207,7 @@ class _FakeSchedule:
 
 def _one_service_catalog(service="view-balance"):
     from pathlib import Path
+
     from recoverable.adapters.catalog import load_catalog
 
     catalog = load_catalog(Path("services.yaml"))
@@ -258,6 +260,7 @@ def test_a_slow_catalog_probe_delays_the_next_start_without_a_burst():
 def test_a_hung_catalog_probe_does_not_stop_the_other_services():
     from pathlib import Path
     from threading import Event
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
 
@@ -285,6 +288,7 @@ def test_a_hung_catalog_probe_does_not_stop_the_other_services():
 @pytest.mark.covers("1.8:AC-2")
 def test_a_catalog_worker_error_stops_the_run():
     from pathlib import Path
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
 
@@ -337,6 +341,7 @@ def test_catalog_http_errors_and_total_header_deadline():
     import time
     from http.server import ThreadingHTTPServer
     from threading import Event, Thread
+
     from recoverable.adapters.probes.http import catalog_probe_once
 
     client_done, hung_up = Event(), Event()
@@ -365,7 +370,8 @@ def test_catalog_http_errors_and_total_header_deadline():
 
 @pytest.mark.covers("1.8:AC-2")
 def test_catalog_connection_error_has_null_status():
-    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
     from recoverable.adapters.probes.http import catalog_probe_once
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)

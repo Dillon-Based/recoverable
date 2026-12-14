@@ -65,16 +65,19 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
                         continue
                     value = attributes
                     actual: tuple[str | int, ...] = (*path, "attributes")
-                    for part in parts:
-                        if isinstance(part, dict) and part.get("type") in ("get_attr", "index"):
-                            part = part.get("value")
-                        if isinstance(value, dict) and isinstance(part, str) and part in value:
-                            value = value[part]
-                        elif isinstance(value, list) and isinstance(part, int) and 0 <= part < len(value):
-                            value = value[part]
+                    for raw in parts:
+                        step = (
+                            raw.get("value")
+                            if isinstance(raw, dict) and raw.get("type") in ("get_attr", "index")
+                            else raw
+                        )
+                        if (isinstance(value, dict) and isinstance(step, str) and step in value) or (
+                            isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value)
+                        ):
+                            value = value[step]
                         else:
                             break
-                        actual = (*actual, part)
+                        actual = (*actual, step)
                     else:
                         found[actual] = (value, "terraform-sensitive")
             for key, value in node.items():

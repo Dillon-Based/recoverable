@@ -104,7 +104,7 @@ def test_corrupt_ledger_file_fails_the_load_by_name(build, ledger_root, data):
     corrupt = ledger_root / "2026" / "corrupt.jsonl"
     corrupt.write_bytes(data)
 
-    with pytest.raises(ValueError, match="corrupt.jsonl"):
+    with pytest.raises(ValueError, match=r"corrupt\.jsonl"):
         load_records(ledger_root)
 
 

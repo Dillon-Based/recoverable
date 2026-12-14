@@ -272,7 +272,7 @@ def test_every_verified_type_has_a_case() -> None:
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("arn, call, exists, gone", CASES.values(), ids=map("-".join, CASES))
+@pytest.mark.parametrize(("arn", "call", "exists", "gone"), CASES.values(), ids=map("-".join, CASES))
 @pytest.mark.covers("1.1:AC-3", "1.2:AC-4", "1.9:AC-4", "1.10:AC-2", "1.10:AC-3")
 def test_tagged_resource_that_still_exists_is_listed_once(
     capsys: pytest.CaptureFixture[str], arn: str, call: str, exists: dict, gone: object
@@ -286,7 +286,7 @@ def test_tagged_resource_that_still_exists_is_listed_once(
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("arn, call, exists, gone", CASES.values(), ids=map("-".join, CASES))
+@pytest.mark.parametrize(("arn", "call", "exists", "gone"), CASES.values(), ids=map("-".join, CASES))
 @pytest.mark.covers("1.2:AC-4", "1.10:AC-3")
 def test_ghost_of_a_deleted_resource_is_clean(
     capsys: pytest.CaptureFixture[str], arn: str, call: str, exists: dict, gone: object
@@ -321,7 +321,7 @@ def test_fis_experiment_that_no_longer_exists_is_clean(capsys: pytest.CaptureFix
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "resource, call, response",
+    ("resource", "call", "response"),
     [
         (
             "task-definition/api:1",
@@ -345,7 +345,7 @@ def test_ecs_ghost_the_service_no_longer_knows_is_clean(
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "call, response",
+    ("call", "response"),
     [
         ("ec2 describe-addresses", {"Addresses": [{"AllocationId": "eipalloc-9"}]}),
         ("ec2 describe-network-interfaces", {"NetworkInterfaces": [{"NetworkInterfaceId": "eni-9"}]}),
@@ -491,7 +491,7 @@ def test_failed_aws_call_is_never_clean(capsys: pytest.CaptureFixture[str], call
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "resource, call, response",
+    ("resource", "call", "response"),
     [
         ("task-definition/api:1", "ecs describe-task-definition", _error("ClientException", "User is not authorized")),
         ("task/demo/abc", "ecs describe-tasks", _tasks(failures=("ACCESS_DENIED",))),
@@ -508,7 +508,7 @@ def test_ecs_problem_that_is_not_not_found_is_never_clean(
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "aws_stub, expected",
+    ("aws_stub", "expected"),
     [
         ('echo "An error occurred (AccessDenied) when calling X: no" >&2; exit 254', "AccessDenied"),
         ("exit 0", "unreadable output"),

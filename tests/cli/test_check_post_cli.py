@@ -100,7 +100,7 @@ def test_untested_dependencies_are_posted_and_exit_zero(tmp_path):
 
 @pytest.mark.covers("6.3:AC-3")
 def test_forbidden_post_exits_one_naming_repo_and_pull_request_without_a_traceback():
-    replay, api, server = _serve({("GET", LIST): ["forbidden"]})
+    _replay, api, server = _serve({("GET", LIST): ["forbidden"]})
     try:
         result = _run(api)
     finally:

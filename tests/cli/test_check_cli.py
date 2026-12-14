@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from tests.builders import component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
