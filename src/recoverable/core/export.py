@@ -10,7 +10,7 @@ from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.evidence import control_statuses
-from recoverable.core.graph import blast_radius, concentration_risks
+from recoverable.core.graph import blast_radius, concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
@@ -63,9 +63,8 @@ def _disruption(states: Iterable[DependencyState]) -> DisruptionView | None:
     )
 
 
-def _risk(graph: Graph, component: str) -> ComponentRisk:
-    services = sorted({d.business_service for d in graph.dependencies if d.component == component and d.critical})
-    return ComponentRisk(component=component, business_services=tuple(services))
+def _risk(critical: dict[str, tuple[str, ...]], component: str) -> ComponentRisk:
+    return ComponentRisk(component=component, business_services=critical.get(component, ()))
 
 
 def build(
@@ -110,14 +109,15 @@ def build(
         )
     framework_of = {c: f.framework_id for f in control_map.frameworks for c in f.allowlist}
     third_party = {c.id for c in graph.components if c.third_party}
+    critical = critical_blast_radius(graph)
     return SiteData(
         schema_version=1,
         as_of=as_of,
         graph=GraphStamp(basis=graph.basis, as_of=graph.as_of),
         coverage=_coverage(report.overall),
         business_services=tuple(services),
-        concentration_risks=tuple(_risk(graph, c) for c in concentration_risks(graph) if c not in third_party),
-        third_party_components=tuple(_risk(graph, c) for c in sorted(third_party)),
+        concentration_risks=tuple(_risk(critical, c) for c in concentration_risks(graph) if c not in third_party),
+        third_party_components=tuple(_risk(critical, c) for c in sorted(third_party)),
         components=tuple(
             ComponentView(
                 id=c.id,

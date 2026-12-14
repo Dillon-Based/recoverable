@@ -21,6 +21,7 @@ from recoverable.core.graph import (
     blast_radius,
     build,
     concentration_risks,
+    critical_blast_radius,
     graph_schema,
     observe,
     observed_schema,
@@ -164,6 +165,14 @@ def test_blast_radius_and_concentration_risks_of_the_estate(
     assert concentration_risks(graph) == ("api", "ledger-svc", "postgres")
     assert [c.id for c in graph.components if c.third_party] == ["card-network"]
     assert "card-network" not in concentration_risks(graph)
+    assert critical_blast_radius(graph) == {
+        "api": ("make-a-payment", "view-balance"),
+        "card-network": ("make-a-payment",),
+        "ledger-svc": ("make-a-payment", "view-balance"),
+        "payments-svc": ("make-a-payment",),
+        "postgres": ("make-a-payment", "view-balance"),
+        "redis": ("make-a-payment",),
+    }
 
 
 @pytest.mark.p0
@@ -193,6 +202,7 @@ def test_a_non_critical_dependency_stays_in_the_blast_radius_but_not_the_risk(
         ("make-a-payment", "ledger-svc", "Fallback available")
     ]
     assert blast_radius(graph, "ledger-svc") == ("make-a-payment", "view-balance")
+    assert critical_blast_radius(graph)["ledger-svc"] == ("view-balance",)
     assert concentration_risks(graph) == ("api", "postgres")
 
 

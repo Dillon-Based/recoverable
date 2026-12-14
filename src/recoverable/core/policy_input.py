@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.graph import concentration_risks
+from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
 from recoverable.core.status import dependency_statuses
@@ -46,10 +46,8 @@ def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[
 
 def _risks(graph: Graph) -> dict[str, list[str]]:
     """Each Concentration Risk from `core.graph` with the Business Services that critically depend on it."""
-    return {
-        component: sorted({d.business_service for d in graph.dependencies if d.critical and d.component == component})
-        for component in concentration_risks(graph)
-    }
+    services = critical_blast_radius(graph)
+    return {component: list(services[component]) for component in concentration_risks(graph)}
 
 
 def build(
