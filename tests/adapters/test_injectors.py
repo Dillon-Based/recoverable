@@ -75,7 +75,9 @@ class Fis:
         return {"experiment": {"id": "EXP1"}}
 
     def get_experiment(self, id):
-        return {"experiment": {"state": {"status": self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}}}
+        return {
+            "experiment": {"state": {"status": self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}}
+        }
 
     def stop_experiment(self, id):
         self.stopped.append(id)

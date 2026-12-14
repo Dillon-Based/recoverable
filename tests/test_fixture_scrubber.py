@@ -13,11 +13,18 @@ from recoverable.core.fixture_scrubber import REDACTED, scrub_terraform_json
 def test_plan_scrubs_nested_masks_passwords_and_copies_without_mutation() -> None:
     secret = "secret-value"
     document = {
-        "planned_values": {"root_module": {"resources": [
-            {"type": "example", "values": {"nested": [{"token": secret, "safe": "ok"}], "count": 67891},
-             "sensitive_values": {"nested": [{"token": True}], "count": True}},
-            {"type": "random_password", "values": {"result": "generated-pass", "length": 24}},
-        ]}},
+        "planned_values": {
+            "root_module": {
+                "resources": [
+                    {
+                        "type": "example",
+                        "values": {"nested": [{"token": secret, "safe": "ok"}], "count": 67891},
+                        "sensitive_values": {"nested": [{"token": True}], "count": True},
+                    },
+                    {"type": "random_password", "values": {"result": "generated-pass", "length": 24}},
+                ]
+            }
+        },
         "resource_changes": [{"type": "random_password", "change": {"after": {"result": "other-pass"}}}],
         "outputs": {"dsn": {"value": "postgres://secret-value@host", "sensitive": True}},
         "copy-secret-value": "secret-value / 67891 / generated-pass / other-pass",
@@ -42,14 +49,24 @@ def test_plan_scrubs_nested_masks_passwords_and_copies_without_mutation() -> Non
 @pytest.mark.p1
 @pytest.mark.covers("1.13:AC-1")
 def test_state_paths_outputs_and_key_collisions() -> None:
-    document = {"resources": [{"type": "example", "instances": [{
-        "attributes": {"nested": [{"password": "hidden"}], "safe": "kept"},
-        "sensitive_attributes": [["nested", 0, "password"]],
-    }]}], "outputs": {"x": {"value": "output-secret", "sensitive": True}},
-        "hidden": 1, REDACTED: 2}
+    document = {
+        "resources": [
+            {
+                "type": "example",
+                "instances": [
+                    {
+                        "attributes": {"nested": [{"password": "hidden"}], "safe": "kept"},
+                        "sensitive_attributes": [["nested", 0, "password"]],
+                    }
+                ],
+            }
+        ],
+        "outputs": {"x": {"value": "output-secret", "sensitive": True}},
+        "hidden": 1,
+        REDACTED: 2,
+    }
     result = scrub_terraform_json(document)
-    assert result["resources"][0]["instances"][0]["attributes"] == {
-        "nested": [{"password": REDACTED}], "safe": "kept"}
+    assert result["resources"][0]["instances"][0]["attributes"] == {"nested": [{"password": REDACTED}], "safe": "kept"}
     assert result[REDACTED] == 1
     assert result[REDACTED + "#2"] == 2
     assert "output-secret" not in json.dumps(result)
@@ -58,8 +75,10 @@ def test_state_paths_outputs_and_key_collisions() -> None:
 @pytest.mark.p1
 @pytest.mark.covers("1.13:AC-1")
 def test_sensitive_object_keys_are_redacted_in_copies() -> None:
-    document = {"outputs": {"x": {"value": {"private-key-name": "value"}, "sensitive": True}},
-                "copy-private-key-name": "contains private-key-name"}
+    document = {
+        "outputs": {"x": {"value": {"private-key-name": "value"}, "sensitive": True}},
+        "copy-private-key-name": "contains private-key-name",
+    }
     result = scrub_terraform_json(document)
     assert "private-key-name" not in json.dumps(result)
     assert result["copy-[REDACTED]"] == "contains [REDACTED]"
@@ -74,20 +93,24 @@ def test_plan_fixture_script_drops_the_caller_and_keeps_words_intact(repo_root, 
     parameter = {"type": "String", "value": "ok", "name": "/mode"}
     raw = {
         "prior_state": {"values": {"arn": "arn:aws:sts::123456789012:assumed-role/Me/session"}},
-        "planned_values": {"root_module": {"resources": [
-            {"type": "aws_ssm_parameter", "values": dict(parameter), "sensitive_values": {"value": True}},
-        ]}},
+        "planned_values": {
+            "root_module": {
+                "resources": [
+                    {"type": "aws_ssm_parameter", "values": dict(parameter), "sensitive_values": {"value": True}},
+                ]
+            }
+        },
         "resource_changes": [
-            {"type": "aws_ssm_parameter",
-             "change": {"after": dict(parameter), "after_sensitive": {"value": True}}},
+            {"type": "aws_ssm_parameter", "change": {"after": dict(parameter), "after_sensitive": {"value": True}}},
         ],
         "configuration": {"revoke_token": "arn:aws:ssm:us-east-1:123456789012:parameter/x"},
     }
     source, fixture = tmp_path / "raw.json", tmp_path / "plan.json"
     source.write_text(json.dumps(raw))
 
-    subprocess.run([sys.executable, str(repo_root / "scripts/scrub-plan-fixture.py"), str(source), str(fixture)],
-                   check=True)
+    subprocess.run(
+        [sys.executable, str(repo_root / "scripts/scrub-plan-fixture.py"), str(source), str(fixture)], check=True
+    )
 
     scrubbed = json.loads(fixture.read_text())
     assert "prior_state" not in scrubbed

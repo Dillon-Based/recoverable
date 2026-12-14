@@ -22,9 +22,7 @@ QUERY_THEN_OUTPUT = re.compile(
 
 
 def _cli(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True)
 
 
 @pytest.mark.covers("10.4:verify")

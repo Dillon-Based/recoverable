@@ -115,8 +115,11 @@ def test_a_failed_run_still_pushes_its_record_and_then_fails_the_job(text: str) 
 @pytest.mark.covers("5.7:AC-2")
 def test_it_passes_the_oidc_and_pinning_checks(text: str) -> None:
     assert workflow_violations(NAME, text) == []
-    assert [r for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
-            if not re.search(r"@[0-9a-f]{40}$", r) and r != "./.github/workflows/pages.yml"] == []
+    assert [
+        r
+        for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
+        if not re.search(r"@[0-9a-f]{40}$", r) and r != "./.github/workflows/pages.yml"
+    ] == []
 
 
 @pytest.mark.p1
@@ -131,10 +134,15 @@ def test_pages_is_called_after_the_push_whatever_the_experiment_exit_code(text: 
     assert "always()" in condition and "needs.experiment.outputs.pushed == 'true'" in condition
     assert _child(pages, "steps", 4) is None
     assert re.findall(r"^\s+([\w-]+):\s*(\w+)\s*$", _child(pages, "permissions", 4), re.MULTILINE) == [
-        ("contents", "read"), ("pages", "write"), ("id-token", "write")]
+        ("contents", "read"),
+        ("pages", "write"),
+        ("id-token", "write"),
+    ]
     push = next(s for s in _steps(jobs["experiment"]) if "git push" in _runs(s))
     assert "id: push" in push and 'echo "pushed=true" >> "$GITHUB_OUTPUT"' in _runs(push)
-    assert re.search(r"pushed:\s*\$\{\{\s*steps\.push\.outputs\.pushed\s*\}\}", _child(jobs["experiment"], "outputs", 4))
+    assert re.search(
+        r"pushed:\s*\$\{\{\s*steps\.push\.outputs\.pushed\s*\}\}", _child(jobs["experiment"], "outputs", 4)
+    )
 
 
 def _swap_steps(text: str, first: str, second: str) -> str:

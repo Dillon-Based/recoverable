@@ -62,9 +62,7 @@ def test_instants_are_converted_to_utc(build, as_of):
     assert record.model_dump(mode="json")["recorded_at"] == "2026-12-07T12:00:00Z"
 
 
-@pytest.mark.parametrize(
-    "field", ["schema_version", "basis", "as_of", "components", "unmanaged_resources"]
-)
+@pytest.mark.parametrize("field", ["schema_version", "basis", "as_of", "components", "unmanaged_resources"])
 def test_graph_missing_a_field_is_refused(build, graph_json, field):
     graph = json.loads(graph_json)
     del graph[field]

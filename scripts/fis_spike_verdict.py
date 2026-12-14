@@ -65,25 +65,20 @@ def evaluate(payment_log: str, control_log: str, experiment: dict) -> list[str]:
 
     run = _longest_failure_run([s for s in payments if start <= s[0] <= end])
     if run < FAILURE_RUN:
-        problems.append(
-            f"{run} consecutive payment failures in the action window; need {FAILURE_RUN}"
-        )
+        problems.append(f"{run} consecutive payment failures in the action window; need {FAILURE_RUN}")
 
     control = [ok for at, ok in parse_probe_log(control_log) if start <= at <= end]
     if not control:
         problems.append("control probe has no samples in the action window")
     elif sum(control) * 100 < CONTROL_MIN_PERCENT * len(control):
         problems.append(
-            f"control probe succeeded {sum(control)}/{len(control)} in the action window; "
-            f"need {CONTROL_MIN_PERCENT}%"
+            f"control probe succeeded {sum(control)}/{len(control)} in the action window; need {CONTROL_MIN_PERCENT}%"
         )
 
     last = payments[-RECOVERY_RUN:]
     recovered = sum(1 for at, ok in last if ok and at > end)
     if recovered < RECOVERY_RUN:
-        problems.append(
-            f"only {recovered} of the last {RECOVERY_RUN} payment probes succeeded after the action"
-        )
+        problems.append(f"only {recovered} of the last {RECOVERY_RUN} payment probes succeeded after the action")
     return problems
 
 

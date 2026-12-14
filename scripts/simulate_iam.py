@@ -28,20 +28,62 @@ SCRUBBED_ACCOUNT_ID = "000000000000"
 
 # (row id, role, action, resource, demo-tag context keys, expected to be allowed)
 ROWS = (
-    ("check-cannot-inject", "recoverable-check", "fis:StartExperiment",
-     "fis:{account}:experiment-template/EXTsimulated", (DEMO_RESOURCE_TAG,), False),
-    ("untagged-template", "recoverable-experiment", "fis:StartExperiment",
-     "fis:{account}:experiment-template/EXTsimulated", (), False),
-    ("tagged-template", "recoverable-experiment", "fis:StartExperiment",
-     "fis:{account}:experiment-template/EXTsimulated", (DEMO_RESOURCE_TAG,), True),
-    ("untagged-experiment", "recoverable-experiment", "fis:StartExperiment",
-     "fis:{account}:experiment/EXPsimulated", (), False),
-    ("tagged-experiment", "recoverable-experiment", "fis:StartExperiment",
-     "fis:{account}:experiment/EXPsimulated", (DEMO_REQUEST_TAG,), True),
-    ("untagged-task", "recoverable-experiment", "ecs:StopTask",
-     "ecs:{account}:task/recoverable-demo/simulated", (), False),
-    ("tagged-task", "recoverable-experiment", "ecs:StopTask",
-     "ecs:{account}:task/recoverable-demo/simulated", (DEMO_RESOURCE_TAG,), True),
+    (
+        "check-cannot-inject",
+        "recoverable-check",
+        "fis:StartExperiment",
+        "fis:{account}:experiment-template/EXTsimulated",
+        (DEMO_RESOURCE_TAG,),
+        False,
+    ),
+    (
+        "untagged-template",
+        "recoverable-experiment",
+        "fis:StartExperiment",
+        "fis:{account}:experiment-template/EXTsimulated",
+        (),
+        False,
+    ),
+    (
+        "tagged-template",
+        "recoverable-experiment",
+        "fis:StartExperiment",
+        "fis:{account}:experiment-template/EXTsimulated",
+        (DEMO_RESOURCE_TAG,),
+        True,
+    ),
+    (
+        "untagged-experiment",
+        "recoverable-experiment",
+        "fis:StartExperiment",
+        "fis:{account}:experiment/EXPsimulated",
+        (),
+        False,
+    ),
+    (
+        "tagged-experiment",
+        "recoverable-experiment",
+        "fis:StartExperiment",
+        "fis:{account}:experiment/EXPsimulated",
+        (DEMO_REQUEST_TAG,),
+        True,
+    ),
+    (
+        "untagged-task",
+        "recoverable-experiment",
+        "ecs:StopTask",
+        "ecs:{account}:task/recoverable-demo/simulated",
+        (),
+        False,
+    ),
+    (
+        "tagged-task",
+        "recoverable-experiment",
+        "ecs:StopTask",
+        "ecs:{account}:task/recoverable-demo/simulated",
+        (DEMO_RESOURCE_TAG,),
+        True,
+    ),
 )
 
 # Runs `aws <args>` and returns the parsed JSON.
@@ -66,8 +108,10 @@ def applied_policies(runner: Runner, role: str) -> list[str]:
     names = runner(["iam", "list-role-policies", *named])["PolicyNames"]
     if not names:
         raise RuntimeError(f"{role} has no inline policy")
-    return [json.dumps(runner(["iam", "get-role-policy", *named, "--policy-name", name])
-                       ["PolicyDocument"]) for name in names]
+    return [
+        json.dumps(runner(["iam", "get-role-policy", *named, "--policy-name", name])["PolicyDocument"])
+        for name in names
+    ]
 
 
 def simulate(runner: Runner) -> list[dict]:
@@ -77,21 +121,34 @@ def simulate(runner: Runner) -> list[dict]:
     for row_id, role, action, resource, tags, expect_allowed in ROWS:
         service, rest = resource.format(account=account).split(":", 1)
         arn = f"arn:aws:{service}:us-east-1:{rest}"
-        args = ["iam", "simulate-custom-policy", "--policy-input-list", json.dumps(policies[role]),
-                "--action-names", action, "--resource-arns", arn]
+        args = [
+            "iam",
+            "simulate-custom-policy",
+            "--policy-input-list",
+            json.dumps(policies[role]),
+            "--action-names",
+            action,
+            "--resource-arns",
+            arn,
+        ]
         if tags:
-            entries = [{"ContextKeyName": key, "ContextKeyValues": ["true"],
-                        "ContextKeyType": "string"} for key in tags]
+            entries = [
+                {"ContextKeyName": key, "ContextKeyValues": ["true"], "ContextKeyType": "string"} for key in tags
+            ]
             args += ["--context-entries", json.dumps(entries)]
         decision = runner(args)["EvaluationResults"][0]["EvalDecision"]
-        results.append({
-            "id": row_id, "role": role, "action": action,
-            "resource": arn.replace(account, SCRUBBED_ACCOUNT_ID),
-            "demo_tag_context": list(tags),
-            "expected": "allowed" if expect_allowed else "denied",
-            "decision": decision,
-            "passed": decision == ("allowed" if expect_allowed else "implicitDeny"),
-        })
+        results.append(
+            {
+                "id": row_id,
+                "role": role,
+                "action": action,
+                "resource": arn.replace(account, SCRUBBED_ACCOUNT_ID),
+                "demo_tag_context": list(tags),
+                "expected": "allowed" if expect_allowed else "denied",
+                "decision": decision,
+                "passed": decision == ("allowed" if expect_allowed else "implicitDeny"),
+            }
+        )
     return results
 
 

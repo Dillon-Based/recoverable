@@ -41,7 +41,9 @@ class Replay:
         payload = json.loads(request.data) if request.data else None
         exchange = self.answer(request.get_method(), target, payload, request.get_header("Authorization"))
         if exchange["status"] >= 400:
-            raise HTTPError(request.full_url, exchange["status"], "error", {}, io.BytesIO(json.dumps(exchange["body"]).encode()))
+            raise HTTPError(
+                request.full_url, exchange["status"], "error", {}, io.BytesIO(json.dumps(exchange["body"]).encode())
+            )
         return _Response(exchange)
 
     def serve(self) -> tuple[ThreadingHTTPServer, str]:

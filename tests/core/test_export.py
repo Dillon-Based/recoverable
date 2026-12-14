@@ -156,9 +156,9 @@ def test_controls_equal_core_evidence_control_statuses(ledger):
     """P1-007: the export adds nothing and drops nothing from core.evidence."""
     records = load_records(ROOT / "tests/fixtures/ledgers" / ledger)
     expected = control_statuses(records, control_map=CONTROL_MAP, as_of=AS_OF)
-    assert [
-        (c["id"], c["status"], tuple(c["record_ids"])) for c in _controls(ledger).values()
-    ] == [(r.control, r.status.value, r.record_ids) for r in expected]
+    assert [(c["id"], c["status"], tuple(c["record_ids"])) for c in _controls(ledger).values()] == [
+        (r.control, r.status.value, r.record_ids) for r in expected
+    ]
 
 
 SLO_AS_OF = datetime(2026, 12, 12, 12, tzinfo=UTC)
@@ -194,7 +194,9 @@ def test_no_points_is_null_attainment_and_full_budget():
 
 
 def test_slos_are_additive_and_schema_version_stays_one():
-    document = json.loads(to_bytes(build(GRAPH, CATALOG, [], SLO_AS_OF, control_map=CONTROL_MAP, slos=SLOS, points=SEEDED)))
+    document = json.loads(
+        to_bytes(build(GRAPH, CATALOG, [], SLO_AS_OF, control_map=CONTROL_MAP, slos=SLOS, points=SEEDED))
+    )
     assert document["schema_version"] == 1
     jsonschema.validate(document, site_data_schema())
     assert [s["id"] for s in document["slos"]] == [s.id for s in SLOS]

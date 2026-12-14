@@ -69,7 +69,12 @@ def _estate(services: tuple[BusinessService, ...], *extra_edges: tuple[str, str]
 
 def _cycle() -> tuple[Graph, tuple[BusinessService, ...]]:
     services = (_service(),)
-    graph = build(_snapshot([_component("api"), _component("redis")], [("api", "redis"), ("redis", "api")]), "plan", AS_OF, services)
+    graph = build(
+        _snapshot([_component("api"), _component("redis")], [("api", "redis"), ("redis", "api")]),
+        "plan",
+        AS_OF,
+        services,
+    )
     return graph, services
 
 
@@ -102,9 +107,7 @@ def _risks() -> list[str]:
 
 
 def _cli(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True)
 
 
 @pytest.mark.parametrize("name", ["committed", "config-svc behind api", "non-critical", "cycle"])
@@ -147,8 +150,14 @@ def test_config_svc_behind_api_is_a_risk_of_both():
 def test_noncritical_stays_in_blast_radius_but_not_the_risks():
     graph = _loaded("non-critical")
     rows = {row["component"]: row for row in _dependency_rows("make-a-payment")}
-    assert rows["ledger-svc"] == {"component": "ledger-svc", "critical": False, "noncritical_reason": "Fallback available"}
-    blast = run_query(DEFAULT_URI, (QUERIES / "blast-radius.cypher").read_text(encoding="utf-8"), {"component": "ledger-svc"})
+    assert rows["ledger-svc"] == {
+        "component": "ledger-svc",
+        "critical": False,
+        "noncritical_reason": "Fallback available",
+    }
+    blast = run_query(
+        DEFAULT_URI, (QUERIES / "blast-radius.cypher").read_text(encoding="utf-8"), {"component": "ledger-svc"}
+    )
     assert [row["id"] for row in blast] == ["make-a-payment", "view-balance"] == list(blast_radius(graph, "ledger-svc"))
     assert _risks() == ["api", "postgres"]
 

@@ -92,8 +92,10 @@ def test_as_of_defaults_to_the_start_of_the_run(tmp_path: Path) -> None:
         ("{", "not JSON"),
         ('{"planned_values": {"root_module": {}}}', "configuration"),
         (json.dumps(plans.plan([plans.resource("aws_ecs_service.api", "API")], [])), "recoverable:component"),
-        (json.dumps({**plans.plan([], []), "configuration": {"root_module": {"module_calls": {"m": {}}}}}),
-         "child modules"),
+        (
+            json.dumps({**plans.plan([], []), "configuration": {"root_module": {"module_calls": {"m": {}}}}}),
+            "child modules",
+        ),
     ],
     ids=["missing-file", "bad-json", "no-configuration", "bad-tag", "child-modules"],
 )
@@ -124,7 +126,13 @@ def test_a_bad_as_of_is_a_usage_error(tmp_path: Path, as_of: str) -> None:
 @pytest.mark.covers("3.1:AC-1")
 def test_the_committed_plan_becomes_the_estate_graph(tmp_path: Path) -> None:
     result = _run(
-        tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF,
+        tmp_path,
+        "--plan",
+        str(plans.COMMITTED_PLAN),
+        "--catalog",
+        str(COMMITTED_CATALOG),
+        "--as-of",
+        AS_OF,
         catalog=None,
     )
 
@@ -175,7 +183,14 @@ def test_an_unusable_catalog_exits_1_and_writes_nothing(tmp_path: Path, catalog:
 
 def _discover_fixtures(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return _run(
-        cwd, "--plan", str(FIXTURES / "plan.json"), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF, *args,
+        cwd,
+        "--plan",
+        str(FIXTURES / "plan.json"),
+        "--catalog",
+        str(COMMITTED_CATALOG),
+        "--as-of",
+        AS_OF,
+        *args,
         catalog=None,
     )
 
@@ -194,8 +209,7 @@ def test_the_traced_estate_equals_the_expected_graph_and_rebuilds_from_observed_
     assert [(e["from"], e["to"]) for e in document["edges"] if e["hidden_coupling"]] == [("payments-svc", "postgres")]
     assert "ssm.us-east-1.amazonaws.com" not in [c["id"] for c in document["components"]]
     assert (
-        "hidden couplings: payments-svc -> postgres; "
-        "unmapped peers: payments-svc -> ssm.us-east-1.amazonaws.com"
+        "hidden couplings: payments-svc -> postgres; unmapped peers: payments-svc -> ssm.us-east-1.amazonaws.com"
     ) in traced.stdout
 
     saved = observed.read_bytes()
@@ -317,8 +331,12 @@ def test_a_bucket_error_names_the_source_and_writes_nothing(
 
     with pytest.raises(SystemExit) as exit_:
         discover.discover(
-            FIXTURES / "plan.json", COMMITTED_CATALOG, datetime(2026, 12, 8, tzinfo=UTC),
-            "s3://bucket/traces", None, 15,
+            FIXTURES / "plan.json",
+            COMMITTED_CATALOG,
+            datetime(2026, 12, 8, tzinfo=UTC),
+            "s3://bucket/traces",
+            None,
+            15,
         )
 
     assert exit_.value.code == 1
@@ -344,7 +362,13 @@ def _offline_resources(cwd: Path, listing: object = ()) -> tuple[str, ...]:
 
 def _discover_live(cwd: Path, *args: str, state: object | None = None) -> subprocess.CompletedProcess[str]:
     return _discover_fixtures(
-        cwd, "--state", _state_file(cwd, state), "--controls", str(CONTROLS), *_offline_resources(cwd), *args,
+        cwd,
+        "--state",
+        _state_file(cwd, state),
+        "--controls",
+        str(CONTROLS),
+        *_offline_resources(cwd),
+        *args,
     )
 
 
@@ -410,7 +434,11 @@ def test_a_missing_state_file_is_named(tmp_path: Path) -> None:
 def test_an_unusable_control_map_exits_1_and_writes_nothing(tmp_path: Path) -> None:
     # `controls/` is not in the run's directory, so the default is missing.
     result = _discover_fixtures(
-        tmp_path, "--state", _state_file(tmp_path), "--traces", str(FIXTURES / "traces"),
+        tmp_path,
+        "--state",
+        _state_file(tmp_path),
+        "--traces",
+        str(FIXTURES / "traces"),
         *_offline_resources(tmp_path),
     )
 
@@ -456,7 +484,13 @@ def test_a_plan_run_writes_no_record(tmp_path: Path) -> None:
 def test_the_committed_plan_agrees_with_the_expected_graph(tmp_path: Path) -> None:
     """A live run is judged against the expected graph, so the real plan must not disagree with it."""
     result = _run(
-        tmp_path, "--plan", str(plans.COMMITTED_PLAN), "--catalog", str(COMMITTED_CATALOG), "--as-of", AS_OF,
+        tmp_path,
+        "--plan",
+        str(plans.COMMITTED_PLAN),
+        "--catalog",
+        str(COMMITTED_CATALOG),
+        "--as-of",
+        AS_OF,
         catalog=None,
     )
 
@@ -491,7 +525,13 @@ def _arn(name: str, kind: str = "sqs", account: str = "123456789012") -> dict[st
 def test_a_hand_made_resource_is_listed_in_the_graph_and_counted_in_the_record(tmp_path: Path) -> None:
     listing = [_arn("recoverable-console-check"), *json.loads((FIXTURES / "live-resources.json").read_bytes())]
     result = _discover_fixtures(
-        tmp_path, "--state", _state_file(tmp_path), "--controls", str(CONTROLS), "--traces", str(FIXTURES / "traces"),
+        tmp_path,
+        "--state",
+        _state_file(tmp_path),
+        "--controls",
+        str(CONTROLS),
+        "--traces",
+        str(FIXTURES / "traces"),
         *_offline_resources(tmp_path, listing),
     )
 
@@ -510,8 +550,14 @@ def test_a_resource_in_state_or_excluded_is_not_listed(tmp_path: Path) -> None:
     state = plans.state_of(json.loads((FIXTURES / "plan.json").read_bytes()))
     state["values"]["root_module"]["resources"][0]["values"]["arn"] = "arn:aws:sqs:us-east-1:123456789012:in-state"
     result = _discover_fixtures(
-        tmp_path, "--state", _state_file(tmp_path, state), "--controls", str(CONTROLS),
-        "--traces", str(FIXTURES / "traces"), *_offline_resources(tmp_path, [_arn("in-state")]),
+        tmp_path,
+        "--state",
+        _state_file(tmp_path, state),
+        "--controls",
+        str(CONTROLS),
+        "--traces",
+        str(FIXTURES / "traces"),
+        *_offline_resources(tmp_path, [_arn("in-state")]),
     )
 
     assert result.returncode == 0, result.stderr
@@ -535,8 +581,14 @@ def test_unusable_resources_exit_1_and_write_nothing(tmp_path: Path) -> None:
         elif exclusions:
             args[3] = str(tmp_path / exclusions)
         result = _discover_fixtures(
-            tmp_path, "--state", _state_file(tmp_path), "--controls", str(CONTROLS),
-            "--traces", str(FIXTURES / "traces"), *args,
+            tmp_path,
+            "--state",
+            _state_file(tmp_path),
+            "--controls",
+            str(CONTROLS),
+            "--traces",
+            str(FIXTURES / "traces"),
+            *args,
         )
 
         assert result.returncode == 1 and source in result.stderr, result.stderr
@@ -565,9 +617,16 @@ def test_a_search_failure_names_resource_explorer_and_writes_nothing(
 
     with pytest.raises(SystemExit) as exit_:
         discover.discover(
-            FIXTURES / "plan.json", COMMITTED_CATALOG, datetime(2026, 12, 8, tzinfo=UTC),
-            str(FIXTURES / "traces"), None, 15, Path(_state_file(tmp_path)), CONTROLS,
-            COMMITTED_CATALOG.parent / "unmanaged-exclusions.yaml", None,
+            FIXTURES / "plan.json",
+            COMMITTED_CATALOG,
+            datetime(2026, 12, 8, tzinfo=UTC),
+            str(FIXTURES / "traces"),
+            None,
+            15,
+            Path(_state_file(tmp_path)),
+            CONTROLS,
+            COMMITTED_CATALOG.parent / "unmanaged-exclusions.yaml",
+            None,
         )
 
     assert exit_.value.code == 1

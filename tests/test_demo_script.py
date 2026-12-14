@@ -100,10 +100,15 @@ def test_card_image_is_published_and_ledger_rolls_out_first(repo_root: Path) -> 
     script = (repo_root / "scripts/demo.sh").read_text()
     assert "SERVICES=(api payments-svc ledger-svc card-network)" in script
     build = script.index('docker push "$repository:latest"')
-    ledger = script.index('-target=aws_ecs_service.ledger_svc')
-    deploy = script.index('aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service recoverable-ledger-svc --force-new-deployment', ledger)
-    stable = script.index('aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc', deploy)
-    full = script.index('terraform -chdir=infra/estate apply -input=false -auto-approve\n', ledger)
+    ledger = script.index("-target=aws_ecs_service.ledger_svc")
+    deploy = script.index(
+        'aws ecs update-service --region us-east-1 --cluster "$CLUSTER" --service recoverable-ledger-svc --force-new-deployment',
+        ledger,
+    )
+    stable = script.index(
+        'aws ecs wait services-stable --region us-east-1 --cluster "$CLUSTER" --services recoverable-ledger-svc', deploy
+    )
+    full = script.index("terraform -chdir=infra/estate apply -input=false -auto-approve\n", ledger)
     assert build < ledger < deploy < stable < full
 
 
@@ -115,7 +120,9 @@ echo "$(basename "$0") ${AWS_ACCESS_KEY_ID:-none}" >>"$STUB_ROOT/keys"
 if [[ -n "${STUB_FAIL:-}" && "$(basename "$0") $*" == *"$STUB_FAIL"* ]]; then exit 3; fi
 """
 # Stubs write what the real commands would: a Discovery Record, Experiment Records, Runbooks, the report.
-DEMO_UV = DEMO_LOG + """\
+DEMO_UV = (
+    DEMO_LOG
+    + """\
 case "$*" in
   *"recoverable discover"*)
     [[ -n "${STUB_NO_DISCOVERY:-}" ]] || { mkdir -p evidence/ledger/2026; echo '{}' >evidence/ledger/2026/20261209T000000Z-discovery-01A.jsonl; }
@@ -128,24 +135,28 @@ case "$*" in
   *"recoverable report"*) { mkdir -p site/report/data; echo '{}' >site/report/data/site-data.json; [[ -n "${STUB_NO_REPORT:-}" ]] || echo x >site/report/index.html; } ;;
 esac
 """
+)
 # The dashboard build of scripts/build-pages.sh: the stub writes site/index.html.
-DEMO_NPM = DEMO_LOG + """\
+DEMO_NPM = (
+    DEMO_LOG
+    + """\
 case "$*" in
   *"run build"*) [[ -n "${STUB_NO_DASHBOARD:-}" ]] || { mkdir -p site; echo x >site/index.html; } ;;
 esac
 """
+)
 DEMO_STUBS = {
     # The recoverable-terraform profile exists only when STUB_TF_PROFILE is set.
     "aws": 'case "$*" in\n'
-           '  "configure export-credentials --format env") echo "export AWS_ACCESS_KEY_ID=fresh" ;;\n'
-           '  "configure get credential_process --profile recoverable-terraform")\n'
-           '    [[ -n "${STUB_TF_PROFILE:-}" ]] || exit 1; echo "aws configure export-credentials --profile default" ;;\n'
-           'esac\n',
+    '  "configure export-credentials --format env") echo "export AWS_ACCESS_KEY_ID=fresh" ;;\n'
+    '  "configure get credential_process --profile recoverable-terraform")\n'
+    '    [[ -n "${STUB_TF_PROFILE:-}" ]] || exit 1; echo "aws configure export-credentials --profile default" ;;\n'
+    "esac\n",
     "docker": "exit 0\n",
     "git": DEMO_LOG,
     "npm": DEMO_NPM,
     "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none} ${AWS_PROFILE:-none}" >>"$STUB_ROOT/keys"\n'
-                 'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
+    'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
     "uv": DEMO_UV,
 }
 # The real scripts run as they would for an operator, except that they find their stubs on PATH.
@@ -232,7 +243,9 @@ def test_terraform_uses_the_refreshing_profile_when_it_exists(repo_root: Path, t
 def test_exported_login_keys_stop_the_run_before_any_step(repo_root: Path, tmp_path: Path) -> None:
     """Keys exported from `aws login` expire 15 minutes later and override it everywhere; a first
     demo-up outlives them and leaves an errored.tfstate. Refuse to start and say how to clear them."""
-    result, calls = _demo(repo_root, tmp_path, AWS_ACCESS_KEY_ID="stale", AWS_CREDENTIAL_EXPIRATION="2026-12-11T16:00:00Z")
+    result, calls = _demo(
+        repo_root, tmp_path, AWS_ACCESS_KEY_ID="stale", AWS_CREDENTIAL_EXPIRATION="2026-12-11T16:00:00Z"
+    )
 
     assert result.returncode == 1
     assert "unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION" in result.stderr
@@ -257,16 +270,39 @@ def test_the_run_runs_no_git_command_but_the_guards_fetch(repo_root: Path, tmp_p
         ({"STUB_FAIL": "recoverable probe"}, "step failed: probe", "recoverable discover"),
         ({"STUB_FAIL": "recoverable discover"}, "step failed: discover", "recoverable runbooks"),
         ({"STUB_NO_DISCOVERY": "1"}, "step failed: check: expected exactly one new Discovery Record", "make demo-down"),
-        ({"STUB_NO_RECORD": "redis"}, "step failed: check: expected exactly one new Experiment Record for redis", "make demo-down"),
-        ({"STUB_TWO_RECORDS": "api"}, "step failed: check: expected exactly one new Experiment Record for api", "make demo-down"),
-        ({"STUB_TWO_DISCOVERIES": "1"}, "step failed: check: expected exactly one new Discovery Record", "make demo-down"),
+        (
+            {"STUB_NO_RECORD": "redis"},
+            "step failed: check: expected exactly one new Experiment Record for redis",
+            "make demo-down",
+        ),
+        (
+            {"STUB_TWO_RECORDS": "api"},
+            "step failed: check: expected exactly one new Experiment Record for api",
+            "make demo-down",
+        ),
+        (
+            {"STUB_TWO_DISCOVERIES": "1"},
+            "step failed: check: expected exactly one new Discovery Record",
+            "make demo-down",
+        ),
         ({"STUB_NO_RUNBOOKS": "1"}, "step failed: check: no Runbook was regenerated", "make demo-down"),
         ({"STUB_NO_REPORT": "1"}, "step failed: check: report site/report/index.html was not built", "make demo-down"),
         ({"STUB_NO_DASHBOARD": "1"}, "step failed: check: dashboard site/index.html was not built", "make demo-down"),
         ({"STUB_FAIL": "recoverable report"}, "step failed: report", "make demo-down"),
     ],
-    ids=["experiment", "probe", "discover", "no-discovery-record", "no-experiment-record", "two-experiment-records",
-         "two-discovery-records", "no-runbooks", "no-report", "no-dashboard", "report-fails"],
+    ids=[
+        "experiment",
+        "probe",
+        "discover",
+        "no-discovery-record",
+        "no-experiment-record",
+        "two-experiment-records",
+        "two-discovery-records",
+        "no-runbooks",
+        "no-report",
+        "no-dashboard",
+        "report-fails",
+    ],
 )
 @pytest.mark.covers("7.4:AC-2", "7.6:verify")
 def test_a_failure_stops_the_run_and_names_the_step(

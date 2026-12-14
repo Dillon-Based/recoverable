@@ -5,6 +5,7 @@ The daily-limit check reads `postgres` directly, by a DSN fetched from SSM by
 name at startup. That dependency is deliberate and undeclared: nothing in the
 Terraform ties `payments-svc` to `postgres` (the planted hidden coupling).
 """
+
 import json
 import os
 import telemetry
@@ -97,7 +98,9 @@ def make_handler(cache, ledger_url, client, daily_total, card_url=None, card_cli
             synthetic = marker == "true" and all(accounts)
             if marker is not None and not synthetic or any(accounts) and not synthetic:
                 # A cached retry was replayed above; recover historical ledger rows after cache expiry.
-                status, payload = self._legacy_replay(key, body) if marker is None else (400, {"error": "invalid synthetic payment"})
+                status, payload = (
+                    self._legacy_replay(key, body) if marker is None else (400, {"error": "invalid synthetic payment"})
+                )
             else:
                 status, payload = self._record(key, body, synthetic)
             if status in (201, 202):
@@ -140,13 +143,17 @@ def make_handler(cache, ledger_url, client, daily_total, card_url=None, card_cli
 
         def _record(self, key, body, synthetic=False):
             try:
-                existing_status, existing = client.request("GET", f"{ledger_url}/payments-by-key?{urlencode({'key': key})}")
+                existing_status, existing = client.request(
+                    "GET", f"{ledger_url}/payments-by-key?{urlencode({'key': key})}"
+                )
             except DownstreamError:
                 return 503, {"error": "ledger-svc unreachable"}
             if existing_status == 200:
                 return (202 if existing.get("status") == "pending_authorization" else 201), existing
             if existing_status != 404:
-                return (503 if existing_status >= 500 and existing_status != 501 else 502), {"error": "ledger-svc unavailable"}
+                return (503 if existing_status >= 500 and existing_status != 501 else 502), {
+                    "error": "ledger-svc unavailable"
+                }
             try:
                 spent = daily_total(body["from_account"])
             except LimitError:
@@ -201,10 +208,12 @@ def retry_pending(ledger_url, card_url, ledger_client, card_client):
 
 def start_worker(ledger_url, card_url, ledger_client, card_client, stop_event=None, interval=0.5):
     stop_event = stop_event or threading.Event()
+
     def run():
         while not stop_event.is_set():
             retry_pending(ledger_url, card_url, ledger_client, card_client)
             stop_event.wait(interval)
+
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
     return stop_event, thread
@@ -218,7 +227,11 @@ class RedisCache:
         import redis
 
         try:
-            with telemetry.dependency_span("redis", self.client.connection_pool.connection_kwargs.get("host", "localhost"), self.client.connection_pool.connection_kwargs.get("port", 6379)):
+            with telemetry.dependency_span(
+                "redis",
+                self.client.connection_pool.connection_kwargs.get("host", "localhost"),
+                self.client.connection_pool.connection_kwargs.get("port", 6379),
+            ):
                 return fn(*args, **kwargs)
         except redis.RedisError as error:
             raise CacheError(str(error)) from error
@@ -243,6 +256,7 @@ def postgres_daily_total(dsn):
 
         try:
             from psycopg.conninfo import conninfo_to_dict
+
             peer = conninfo_to_dict(dsn)
             with telemetry.dependency_span("postgresql", peer.get("host", "localhost"), peer.get("port", 5432)):
                 with psycopg.connect(dsn, connect_timeout=5) as conn:
@@ -271,15 +285,21 @@ def main():
     import redis
 
     client = redis.Redis(
-        host=os.environ["REDIS_HOST"], port=int(os.environ.get("REDIS_PORT", "6379")),
-        socket_timeout=2, socket_connect_timeout=2,
+        host=os.environ["REDIS_HOST"],
+        port=int(os.environ.get("REDIS_PORT", "6379")),
+        socket_timeout=2,
+        socket_connect_timeout=2,
     )
     ledger_client = HttpClient(timeout=5.0)
     card_client = HttpClient(timeout=0.2)
     ledger_url, card_url = os.environ["LEDGER_URL"], os.environ["CARD_NETWORK_URL"]
     handler = make_handler(
-        RedisCache(client), ledger_url, ledger_client,
-        postgres_daily_total(fetch_dsn()), card_url, card_client,
+        RedisCache(client),
+        ledger_url,
+        ledger_client,
+        postgres_daily_total(fetch_dsn()),
+        card_url,
+        card_client,
     )
     start_worker(ledger_url, card_url, ledger_client, card_client)
     serve(handler)

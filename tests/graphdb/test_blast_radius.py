@@ -45,9 +45,7 @@ def _counts() -> dict[str, int]:
 
 
 def _cli(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True)
 
 
 @pytest.mark.covers("10.1:AC-1")

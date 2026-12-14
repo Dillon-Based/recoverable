@@ -46,9 +46,7 @@ def build(graph_json, repo_map, as_of, new_id):
     return _build
 
 
-@pytest.mark.parametrize(
-    ("target", "controls"), [("card-network", THIRD_PARTY), ("redis", OTHER)]
-)
+@pytest.mark.parametrize(("target", "controls"), [("card-network", THIRD_PARTY), ("redis", OTHER)])
 @pytest.mark.covers("2.3:AC-1")
 def test_record_is_stamped_and_loads_back_equal(build, repo_map, tmp_path, target, controls):
     record = build(target_component=target, results=[builders.result("make-a-payment", target)])
@@ -62,9 +60,7 @@ def test_record_is_stamped_and_loads_back_equal(build, repo_map, tmp_path, targe
 
 @pytest.mark.covers("2.1:AC-1")
 def test_discovery_record_gains_no_experiment_controls(graph_json, repo_map, as_of, new_id):
-    record = build_discovery_record(
-        graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=repo_map
-    )
+    record = build_discovery_record(graph_json, record_id=new_id(), run_id=new_id(), as_of=as_of, control_map=repo_map)
 
     assert record.controls == builders.REPO_DISCOVERY_CONTROLS
 
@@ -72,9 +68,7 @@ def test_discovery_record_gains_no_experiment_controls(graph_json, repo_map, as_
 @pytest.mark.parametrize(("target", "control"), [("card-network", "fw:T"), ("redis", "fw:F")])
 def test_condition_selects_links_by_the_target(build, target, control):
     links = tuple(
-        ControlLink(
-            **builders.control_link(name, "experiment", when={"third_party_target": value})
-        )
+        ControlLink(**builders.control_link(name, "experiment", when={"third_party_target": value}))
         for name, value in (("fw:T", True), ("fw:F", False))
     )
     framework = Framework(framework_id="fw", allowlist=("fw:F", "fw:T"), links=links)
@@ -106,9 +100,7 @@ def test_results_are_ordered_by_business_service_then_component(build):
 def test_any_mapping_is_accepted(build):
     record = build(
         results=(MappingProxyType(builders.result("make-a-payment")),),
-        probe_timelines=MappingProxyType(
-            {"make-a-payment": (MappingProxyType(TIMELINE[0]),)}
-        ),
+        probe_timelines=MappingProxyType({"make-a-payment": (MappingProxyType(TIMELINE[0]),)}),
     )
 
     assert record.body.probe_timelines["make-a-payment"][0].status is None

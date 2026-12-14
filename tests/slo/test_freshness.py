@@ -37,5 +37,7 @@ def test_the_points_as_of_is_the_days_end_not_the_run_time():
 
 
 def test_untested_dependencies_are_not_stale():
-    p = freshness_point(dependency_statuses(GRAPH, [], as_of=day_end(datetime.date(2026, 12, 10))), datetime.date(2026, 12, 10))
+    p = freshness_point(
+        dependency_statuses(GRAPH, [], as_of=day_end(datetime.date(2026, 12, 10))), datetime.date(2026, 12, 10)
+    )
     assert p.good is True and p.value == 0

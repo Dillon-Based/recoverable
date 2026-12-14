@@ -1,4 +1,5 @@
 """Catalog schema and semantic validation."""
+
 from copy import deepcopy
 from pathlib import Path
 
@@ -22,16 +23,19 @@ def test_committed_catalog(catalog):
     assert not any("dependencies" in service for service in catalog["services"].values())
 
 
-@pytest.mark.parametrize("field,value,expected", [
-    ("probe", None, "probe"),
-    ("entry_point", "", "entry_point"),
-    ("entry_point", "missing", "entry_point"),
-    ("impact_tolerance", {"seconds": 0, "label": "scaled"}, "impact_tolerance.seconds"),
-    ("impact_tolerance", {"seconds": True, "label": "scaled"}, "impact_tolerance.seconds"),
-    ("dependencies", {"api": {}, "missing": {}}, "dependencies.missing"),
-    ("dependencies", {"api": {"critical": False}}, "noncritical_reason"),
-    ("dependencies", {"api": {"critical": "false"}}, "critical"),
-])
+@pytest.mark.parametrize(
+    "field,value,expected",
+    [
+        ("probe", None, "probe"),
+        ("entry_point", "", "entry_point"),
+        ("entry_point", "missing", "entry_point"),
+        ("impact_tolerance", {"seconds": 0, "label": "scaled"}, "impact_tolerance.seconds"),
+        ("impact_tolerance", {"seconds": True, "label": "scaled"}, "impact_tolerance.seconds"),
+        ("dependencies", {"api": {}, "missing": {}}, "dependencies.missing"),
+        ("dependencies", {"api": {"critical": False}}, "noncritical_reason"),
+        ("dependencies", {"api": {"critical": "false"}}, "critical"),
+    ],
+)
 @pytest.mark.covers("1.4:AC-2")
 def test_invalid_service_fields(catalog, field, value, expected):
     catalog = deepcopy(catalog)
@@ -55,13 +59,17 @@ def test_noncritical_reason(catalog):
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("opt_out,component", [
-    ({"payments-svc": ""}, "payments-svc"),
-    ({"payments-svc": None}, "payments-svc"),
-    ({"missing": "Not used"}, "missing"),
-    ({"api": "Not used"}, "api"),
-    ({"redis": "Not used"}, "redis"),
-], ids=["empty-reason", "no-reason", "unknown", "entry-point", "also-a-dependency"])
+@pytest.mark.parametrize(
+    "opt_out,component",
+    [
+        ({"payments-svc": ""}, "payments-svc"),
+        ({"payments-svc": None}, "payments-svc"),
+        ({"missing": "Not used"}, "missing"),
+        ({"api": "Not used"}, "api"),
+        ({"redis": "Not used"}, "redis"),
+    ],
+    ids=["empty-reason", "no-reason", "unknown", "entry-point", "also-a-dependency"],
+)
 def test_invalid_does_not_call(catalog, opt_out, component):
     service = catalog["services"]["view-balance"]
     service["does_not_call"] = opt_out

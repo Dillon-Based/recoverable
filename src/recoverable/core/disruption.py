@@ -15,9 +15,7 @@ def abort_deadline_s(tolerances: Sequence[float]) -> float:
     return min(2 * min(tolerances), ABORT_CEILING_S)
 
 
-def disruption_duration(
-    timeline: Sequence[Mapping[str, object]], ended_at_s: float
-) -> tuple[float, bool]:
+def disruption_duration(timeline: Sequence[Mapping[str, object]], ended_at_s: float) -> tuple[float, bool]:
     """Seconds of the longest outage: first failed Probe to the first of three consecutive successes.
 
     An outage ends at three consecutive successes; a later failure starts a new one, so a

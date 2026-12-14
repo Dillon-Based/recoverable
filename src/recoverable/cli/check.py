@@ -118,7 +118,12 @@ def check(
     for path, graph in ((base_graph, base), (head_graph, head)):
         missing = sorted(set(data["services"]) - {d.business_service for d in graph.dependencies})
         if missing:
-            _fail(path, MissingDependencies(f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"))
+            _fail(
+                path,
+                MissingDependencies(
+                    f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"
+                ),
+            )
     try:
         findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records, resources)), policies)
     except ConftestError as exc:

@@ -1,5 +1,6 @@
 """`ledger-svc`: the only declared writer of payments. Owns the `payments`
 table in `postgres`, creates it on start, inserts and reads payments."""
+
 import os
 import telemetry
 import sys
@@ -70,6 +71,7 @@ class PostgresStore:
 
     def _peer(self):
         from psycopg.conninfo import conninfo_to_dict
+
         peer = conninfo_to_dict(self.dsn)
         return peer.get("host", "localhost"), peer.get("port", 5432)
 
@@ -98,10 +100,19 @@ class PostgresStore:
 
     def insert(self, payment):
         new_id = uuid.uuid4()
-        values = self._run(INSERT, (
-            new_id, payment["idempotency_key"], payment["from_account"],
-            payment["to_account"], payment["amount_cents"], payment.get("synthetic", False), payment.get("status", "settled"), payment["idempotency_key"],
-        ))
+        values = self._run(
+            INSERT,
+            (
+                new_id,
+                payment["idempotency_key"],
+                payment["from_account"],
+                payment["to_account"],
+                payment["amount_cents"],
+                payment.get("synthetic", False),
+                payment.get("status", "settled"),
+                payment["idempotency_key"],
+            ),
+        )
         if values is None:
             # A concurrent insert of the same key committed after our snapshot.
             values = self._run(SELECT_BY_KEY, (payment["idempotency_key"],))
@@ -115,12 +126,20 @@ class PostgresStore:
         try:
             with telemetry.dependency_span("postgresql", *self._peer()):
                 with psycopg.connect(self.dsn, connect_timeout=5) as conn:
-                    return [_row(row) for row in conn.execute(f"SELECT {COLUMNS} FROM payments WHERE status = 'pending_authorization' ORDER BY created_at LIMIT 100").fetchall()]
+                    return [
+                        _row(row)
+                        for row in conn.execute(
+                            f"SELECT {COLUMNS} FROM payments WHERE status = 'pending_authorization' ORDER BY created_at LIMIT 100"
+                        ).fetchall()
+                    ]
         except psycopg.Error as error:
             raise StoreError(str(error)) from error
 
     def settle(self, payment_id):
-        values = self._run(f"UPDATE payments SET status = 'settled' WHERE payment_id = %s AND status = 'pending_authorization' RETURNING {COLUMNS}", (uuid.UUID(payment_id),))
+        values = self._run(
+            f"UPDATE payments SET status = 'settled' WHERE payment_id = %s AND status = 'pending_authorization' RETURNING {COLUMNS}",
+            (uuid.UUID(payment_id),),
+        )
         return _row(values) if values else self.get(payment_id)
 
     def get_by_key(self, key):
@@ -213,8 +232,10 @@ def make_handler(store):
                 self.send_json(400, {"error": "invalid payment"})
                 return
             synthetic = self.path.endswith("/synthetic-payments")
-            if synthetic and (self.headers.get("x-recoverable-synthetic") != "true" or
-                              not all(body[f].startswith("synthetic-") for f in ("from_account", "to_account"))):
+            if synthetic and (
+                self.headers.get("x-recoverable-synthetic") != "true"
+                or not all(body[f].startswith("synthetic-") for f in ("from_account", "to_account"))
+            ):
                 self.send_json(400, {"error": "invalid synthetic payment"})
                 return
             if not synthetic and any(body[f].startswith("synthetic-") for f in ("from_account", "to_account")):

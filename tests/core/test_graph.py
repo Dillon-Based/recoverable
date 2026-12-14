@@ -237,7 +237,9 @@ def _span(
     )
 
 
-def _traced_estate(*declared: tuple[str, str], peers: tuple[tuple[str, str], ...] = (("db.host", "postgres"),)) -> Snapshot:
+def _traced_estate(
+    *declared: tuple[str, str], peers: tuple[tuple[str, str], ...] = (("db.host", "postgres"),)
+) -> Snapshot:
     components = [_component(c) for c in ("api", "ledger-svc", "postgres")]
     return _snapshot(components, list(declared)).model_copy(
         update={"peers": tuple(PeerComponent(address=a, component=c) for a, c in peers)}
@@ -384,12 +386,16 @@ UNMAPPED_PEERS = (("api", "z"), ("api", "a"), ("api", "z"))
 
 def _observed_document(edges=OBSERVED_EDGES, peers=UNMAPPED_PEERS, as_of: str = "2026-12-07T11:00:00Z") -> Observed:
     """An Observed document in its wire shape, built from (from, to) and (from, peer) pairs."""
-    return Observed.model_validate_json(json.dumps({
-        "schema_version": 1,
-        "as_of": as_of,
-        "edges": [{"from": a, "to": b} for a, b in edges],
-        "unmapped_peers": [{"from": a, "peer": p} for a, p in peers],
-    }))
+    return Observed.model_validate_json(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "as_of": as_of,
+                "edges": [{"from": a, "to": b} for a, b in edges],
+                "unmapped_peers": [{"from": a, "peer": p} for a, p in peers],
+            }
+        )
+    )
 
 
 def _merged_graph(as_of: datetime):

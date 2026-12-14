@@ -81,8 +81,9 @@ class _Bucket:
             raise self.error
         self.listed.append((Bucket, Prefix))
         # One page per object, and the empty page S3 gives for no match.
-        return [{"Contents": [{"Key": key, "LastModified": modified}]}
-                for key, (modified, _) in self.objects.items()] + [{}]
+        return [
+            {"Contents": [{"Key": key, "LastModified": modified}]} for key, (modified, _) in self.objects.items()
+        ] + [{}]
 
     def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
         self.fetched.append(Key)
@@ -92,12 +93,14 @@ class _Bucket:
 @pytest.mark.p1
 def test_only_objects_modified_since_the_window_start_are_fetched(as_of: datetime) -> None:
     export = otlp.export("api", otlp.span(as_of, server__address="db"))
-    bucket = _Bucket({
-        "traces/old": (as_of - timedelta(seconds=1), export),
-        "traces/folder/": (as_of, None),
-        "traces/at-start": (as_of, export),
-        "traces/later": (as_of + timedelta(minutes=1), export),
-    })
+    bucket = _Bucket(
+        {
+            "traces/old": (as_of - timedelta(seconds=1), export),
+            "traces/folder/": (as_of, None),
+            "traces/at-start": (as_of, export),
+            "traces/later": (as_of + timedelta(minutes=1), export),
+        }
+    )
 
     spans = read_traces("s3://bucket/traces/", as_of + timedelta(microseconds=5), client=bucket)
 

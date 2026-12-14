@@ -34,36 +34,42 @@ def _flags(snapshot: Snapshot) -> dict[str, tuple[bool, bool]]:
 def test_components_come_from_tags_and_platform_is_excluded(tmp_path: Path) -> None:
     default_only = resource("aws_vpc.demo")
     default_only["values"] = {"tags": None, "tags_all": {"recoverable:component": "_platform"}}
-    snapshot = _read(tmp_path, plan(
-        [
-            resource("aws_ecs_service.api", "api", entry_point="true"),
-            resource("aws_ecs_task_definition.api", "api"),
-            resource("aws_ecr_repository.card_network", "card-network", third_party="true"),
-            resource("aws_ecs_cluster.demo", "_platform"),
-            resource("aws_iam_role.execution"),
-            default_only,
-        ],
-        [],
-    ))
+    snapshot = _read(
+        tmp_path,
+        plan(
+            [
+                resource("aws_ecs_service.api", "api", entry_point="true"),
+                resource("aws_ecs_task_definition.api", "api"),
+                resource("aws_ecr_repository.card_network", "card-network", third_party="true"),
+                resource("aws_ecs_cluster.demo", "_platform"),
+                resource("aws_iam_role.execution"),
+                default_only,
+            ],
+            [],
+        ),
+    )
 
     assert _flags(snapshot) == {"api": (False, True), "card-network": (True, False)}
 
 
 @pytest.mark.p1
 def test_only_ecs_expressions_declare_a_dependency(tmp_path: Path) -> None:
-    snapshot = _read(tmp_path, plan(
-        [
-            resource("aws_ecs_task_definition.api", "api"),
-            resource("aws_security_group.redis", "redis"),
-            resource("aws_security_group.api", "api"),
-            resource("aws_ssm_parameter.database_url", "postgres"),
-        ],
-        [
-            configured("aws_ecs_task_definition.api", depends_on=["aws_ssm_parameter.database_url"]),
-            # Points from callee to caller.
-            configured("aws_security_group.redis", "aws_security_group.api.id"),
-        ],
-    ))
+    snapshot = _read(
+        tmp_path,
+        plan(
+            [
+                resource("aws_ecs_task_definition.api", "api"),
+                resource("aws_security_group.redis", "redis"),
+                resource("aws_security_group.api", "api"),
+                resource("aws_ssm_parameter.database_url", "postgres"),
+            ],
+            [
+                configured("aws_ecs_task_definition.api", depends_on=["aws_ssm_parameter.database_url"]),
+                # Points from callee to caller.
+                configured("aws_security_group.redis", "aws_security_group.api.id"),
+            ],
+        ),
+    )
 
     assert _edges(snapshot) == set()
 
@@ -72,22 +78,25 @@ def test_only_ecs_expressions_declare_a_dependency(tmp_path: Path) -> None:
 def test_indexed_references_and_nested_blocks_are_followed(tmp_path: Path) -> None:
     service = configured("aws_ecs_service.api", "local.url", "data.aws_x.y.arn", "var.z")
     service["expressions"]["network_configuration"] = [
-        {"security_groups": {"references": ['aws_elasticache_cluster.redis.cache_nodes[0].address']}}
+        {"security_groups": {"references": ["aws_elasticache_cluster.redis.cache_nodes[0].address"]}}
     ]
     service["expressions"]["service_registries"] = [
         {"deeper": [{"registry_arn": {"references": ['aws_service_discovery_service.ledger_svc["a.b"].arn']}}]}
     ]
     service["expressions"]["name"] = {"constant_value": {"references": ["aws_db_instance.postgres"]}}
 
-    snapshot = _read(tmp_path, plan(
-        [
-            resource("aws_ecs_service.api[0]", "api"),
-            resource("aws_elasticache_cluster.redis", "redis"),
-            resource('aws_service_discovery_service.ledger_svc["a.b"]', "ledger-svc"),
-            resource("aws_db_instance.postgres", "postgres"),
-        ],
-        [service],
-    ))
+    snapshot = _read(
+        tmp_path,
+        plan(
+            [
+                resource("aws_ecs_service.api[0]", "api"),
+                resource("aws_elasticache_cluster.redis", "redis"),
+                resource('aws_service_discovery_service.ledger_svc["a.b"]', "ledger-svc"),
+                resource("aws_db_instance.postgres", "postgres"),
+            ],
+            [service],
+        ),
+    )
 
     assert _edges(snapshot) == {("api", "redis"), ("api", "ledger-svc")}
 
@@ -201,7 +210,9 @@ def test_an_absent_or_unknown_peer_table_is_none(tmp_path: Path) -> None:
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("value", [{}, "db.host", [{"address": "db.host"}], [peer_row(address=None, component="redis")]])
+@pytest.mark.parametrize(
+    "value", [{}, "db.host", [{"address": "db.host"}], [peer_row(address=None, component="redis")]]
+)
 def test_a_peer_table_of_another_shape_is_refused(tmp_path: Path, value: object) -> None:
     with pytest.raises(TerraformPlanError, match="data_peer_components"):
         _read(tmp_path, _with_peers({"value": value}))
@@ -263,16 +274,26 @@ def test_state_lists_the_arns_of_managed_resources_and_the_ids_aws_made_for_them
     resources[1]["values"]["id"] = "arn:aws:ecs:us-east-1:1:service/c/api"
     resources[2]["values"]["id"] = "srv-not-an-arn"
     resources.append({**plans.resource("aws_fis_experiment_template.x"), "values": {"id": "EXTabc"}})
-    resources.append({**plans.resource("aws_vpc.demo"), "values": {"default_security_group_id": "sg-0abc", "main_route_table_id": "rtb-0abc"}})
+    resources.append(
+        {
+            **plans.resource("aws_vpc.demo"),
+            "values": {"default_security_group_id": "sg-0abc", "main_route_table_id": "rtb-0abc"},
+        }
+    )
     resources.append({**plans.resource("aws_route_table_association.x"), "values": {"id": "rtbassoc-0abc"}})
-    resources.append({**plans.resource("aws_service_discovery_private_dns_namespace.x"), "values": {"hosted_zone": "Z0abc"}})
+    resources.append(
+        {**plans.resource("aws_service_discovery_private_dns_namespace.x"), "values": {"hosted_zone": "Z0abc"}}
+    )
     state, plan_path = tmp_path / "state.json", tmp_path / "plan.json"
     state.write_text(json.dumps(document), encoding="utf-8")
     plan_path.write_text(json.dumps(plans.two_service_plan()), encoding="utf-8")
 
     snapshot = read_state(state, plan_path)
 
-    assert snapshot.managed_arns == {"arn:aws:ecs:us-east-1:1:task-definition/api:1", "arn:aws:ecs:us-east-1:1:service/c/api"}
+    assert snapshot.managed_arns == {
+        "arn:aws:ecs:us-east-1:1:task-definition/api:1",
+        "arn:aws:ecs:us-east-1:1:service/c/api",
+    }
     assert snapshot.managed_ids == {"sg-0abc", "rtb-0abc", "EXTabc", "rtbassoc-0abc", "Z0abc"}
 
 

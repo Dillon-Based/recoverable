@@ -139,9 +139,7 @@ def build(
 def _edge(pair: tuple[str, str], declared: bool, observed: bool) -> Edge:
     """A hidden coupling is an edge the traces show and Terraform does not."""
     kind = "both" if declared and observed else "declared" if declared else "observed"
-    return Edge.model_validate(
-        {"from": pair[0], "to": pair[1], "kind": kind, "hidden_coupling": kind == "observed"}
-    )
+    return Edge.model_validate({"from": pair[0], "to": pair[1], "kind": kind, "hidden_coupling": kind == "observed"})
 
 
 def _dependencies(

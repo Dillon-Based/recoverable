@@ -29,9 +29,7 @@ def experiment(repo_map, new_id):
 
     def build(age: timedelta, pairs=PAIRS, *, passed=True, aborted=False, duration=12.5, **record):
         results = [
-            builders.result(
-                s, c, passed=passed and not aborted, aborted=aborted, disruption_duration_s=duration
-            )
+            builders.result(s, c, passed=passed and not aborted, aborted=aborted, disruption_duration_s=duration)
             for s, c in pairs
         ]
         services = {s for s, _ in pairs}

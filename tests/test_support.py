@@ -39,9 +39,7 @@ def test_as_of_is_a_fixed_utc_instant(as_of: datetime) -> None:
     "service_id, expect_status",
     [("make-a-payment", [200, 202]), ("view-balance", [200])],
 )
-def test_business_service_defaults_follow_the_catalog_decisions(
-    service_id: str, expect_status: list[int]
-) -> None:
+def test_business_service_defaults_follow_the_catalog_decisions(service_id: str, expect_status: list[int]) -> None:
     service = builders.business_service(service_id)
 
     assert service["probe"]["expect_status"] == expect_status

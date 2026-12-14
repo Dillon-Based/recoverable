@@ -18,7 +18,9 @@ def load(graph: Path, catalog: Path, uri: str) -> None:
         load_graph(uri, parsed, services)
     except GraphDatabaseError as exc:
         _fail("graphdb", exc)
-    print(f"{uri}: loaded {len(parsed.components)} Components, {len(parsed.edges)} edges, {len(services)} Business Services")
+    print(
+        f"{uri}: loaded {len(parsed.components)} Components, {len(parsed.edges)} edges, {len(services)} Business Services"
+    )
 
 
 def blast_radius(component: str, queries: Path, uri: str) -> None:

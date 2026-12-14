@@ -23,8 +23,13 @@ TEMPLATE = "aws_fis_experiment_template"
 PLANNED_TEMPLATES = {
     f"{TEMPLATE}.{name}"
     for name in (
-        "postgres", "redis", "redis_blackhole_spike", "redis_forced_abort",
-        "stop_api", "stop_ledger", "stop_payments",
+        "postgres",
+        "redis",
+        "redis_blackhole_spike",
+        "redis_forced_abort",
+        "stop_api",
+        "stop_ledger",
+        "stop_payments",
     )
 }
 
@@ -57,9 +62,7 @@ def test_every_component_with_a_critical_dependency_has_an_entry(specs, graph) -
 
 @pytest.mark.covers("5.3:AC-2")
 def test_every_fis_entry_has_a_planned_demo_tagged_template(specs, planned_templates) -> None:
-    by_experiment = {
-        (t.get("tags") or {}).get("recoverable:experiment"): t for t in planned_templates.values()
-    }
+    by_experiment = {(t.get("tags") or {}).get("recoverable:experiment"): t for t in planned_templates.values()}
     fis = [name for name, spec in specs.items() if spec.adapter == "fis"]
     assert fis
     for name in fis:
@@ -76,8 +79,7 @@ def test_no_template_carries_a_component_tag(planned_templates) -> None:
 
 
 def test_fault_durations(specs) -> None:
-    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 90,
-                "redis": 60, "redis-forced-abort": 480}
+    expected = {"api": 60, "payments-svc": 60, "ledger-svc": 60, "postgres": 90, "redis": 60, "redis-forced-abort": 480}
     assert {n: specs[n].fault_duration_s for n in expected} == expected
 
 
@@ -88,7 +90,11 @@ def test_redis_timing_against_the_strictest_impact_tolerance(repo_root, specs, g
     assert t < specs["redis"].fault_duration_s < 2 * t
     variant = specs["redis-forced-abort"]
     assert variant.target_component == "redis"
-    assert abort_deadline_s([tolerances[s] for s in blast_radius(graph, "redis")]) < variant.fault_duration_s <= ABORT_CEILING_S
+    assert (
+        abort_deadline_s([tolerances[s] for s in blast_radius(graph, "redis")])
+        < variant.fault_duration_s
+        <= ABORT_CEILING_S
+    )
 
 
 def _template_blocks(repo_root: Path) -> dict[str, str]:
@@ -112,16 +118,24 @@ def test_template_mechanisms_and_durations(repo_root) -> None:
     for name, duration in (("redis", "PT1M"), ("redis_forced_abort", "PT8M")):
         params = dict(re.findall("parameter" + pair, blocks[f"{TEMPLATE}.{name}"]))
         assert action(name) == ["aws:ecs:task-network-blackhole-port"]
-        assert params == {"duration": duration, "port": "6379", "trafficType": "egress",
-                          "useEcsFaultInjectionEndpoints": "true"}
+        assert params == {
+            "duration": duration,
+            "port": "6379",
+            "trafficType": "egress",
+            "useEcsFaultInjectionEndpoints": "true",
+        }
 
 
 def test_template_targets_select_demo_tagged_tasks_of_the_right_component(repo_root) -> None:
     blocks = _template_blocks(repo_root)
     pair = r'resource_tag\s*\{\s*key\s*=\s*"([^"]+)"\s*value\s*=\s*"([^"]+)"'
-    for name, component in (("stop_api", "api"), ("stop_payments", "payments-svc"),
-                            ("stop_ledger", "ledger-svc"), ("redis", "payments-svc"),
-                            ("redis_forced_abort", "payments-svc")):
+    for name, component in (
+        ("stop_api", "api"),
+        ("stop_payments", "payments-svc"),
+        ("stop_ledger", "ledger-svc"),
+        ("redis", "payments-svc"),
+        ("redis_forced_abort", "payments-svc"),
+    ):
         tags = dict(re.findall(pair, blocks[f"{TEMPLATE}.{name}"]))
         assert tags == {"recoverable:demo": "true", "recoverable:component": component}, name
     assert "aws_db_instance.postgres.arn" in blocks[f"{TEMPLATE}.postgres"]
@@ -130,8 +144,7 @@ def test_template_targets_select_demo_tagged_tasks_of_the_right_component(repo_r
 def test_experiment_role_policy_is_scoped_to_the_demo_estate(repo_root) -> None:
     from tests.test_estate_terraform import _blocks
 
-    policy = _blocks((repo_root / "infra/estate/fis_experiments.tf").read_text())[
-        "aws_iam_role_policy.fis_experiments"]
+    policy = _blocks((repo_root / "infra/estate/fis_experiments.tf").read_text())["aws_iam_role_policy.fis_experiments"]
     assert "local.demo_task_arns" in policy
     assert "aws_db_instance.postgres.arn" in policy
     assert re.findall(r'Resource\s*=\s*"\*"', policy) == ['Resource = "*"']  # tag:GetResources only

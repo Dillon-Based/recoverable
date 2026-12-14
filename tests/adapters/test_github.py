@@ -33,10 +33,14 @@ def test_first_run_posts_the_body_once():
 
 @pytest.mark.covers("6.3:AC-1")
 def test_rerun_patches_the_comment_found_on_a_later_page_and_posts_nothing():
-    replay = Replay(API, {
-        ("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-page-two"],
-        ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
-    })
+    replay = Replay(
+        API,
+        {
+            ("GET", LIST): ["list-page-one"],
+            ("GET", PAGE_TWO): ["list-page-two"],
+            ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
+        },
+    )
 
     _post(replay)
 
@@ -45,7 +49,9 @@ def test_rerun_patches_the_comment_found_on_a_later_page_and_posts_nothing():
 
 
 def test_marker_inside_another_comment_is_not_matched():
-    replay = Replay(API, {("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-empty"], ("POST", COMMENTS): ["create"]})
+    replay = Replay(
+        API, {("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-empty"], ("POST", COMMENTS): ["create"]}
+    )
 
     _post(replay)
 

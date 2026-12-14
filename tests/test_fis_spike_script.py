@@ -90,9 +90,7 @@ def _run(repo_root: Path, tmp_path: Path, **stub_env: str) -> subprocess.Complet
     ids=["sidecar-never-online", "no-clean-baseline"],
 )
 @pytest.mark.covers("1.3:AC-1")
-def test_unready_estate_starts_no_experiment(
-    repo_root: Path, tmp_path: Path, instance: str, message: str
-) -> None:
+def test_unready_estate_starts_no_experiment(repo_root: Path, tmp_path: Path, instance: str, message: str) -> None:
     result = _run(
         repo_root,
         tmp_path,
@@ -111,9 +109,7 @@ def test_unready_estate_starts_no_experiment(
 
 @pytest.mark.p2
 @pytest.mark.covers("1.3:AC-1")
-def test_ready_estate_runs_the_experiment_through_to_the_verdict(
-    repo_root: Path, tmp_path: Path
-) -> None:
+def test_ready_estate_runs_the_experiment_through_to_the_verdict(repo_root: Path, tmp_path: Path) -> None:
     result = _run(repo_root, tmp_path, STUB_INSTANCE="mi-0123456789abcdef0", STUB_PROBE="SUCCESS")
 
     calls = (tmp_path / "aws.calls").read_text().splitlines()
@@ -125,8 +121,14 @@ def test_ready_estate_runs_the_experiment_through_to_the_verdict(
 
 @pytest.mark.p2
 def test_second_sidecar_offline_starts_no_experiment(repo_root: Path, tmp_path: Path) -> None:
-    result = _run(repo_root, tmp_path, STUB_INSTANCE="mi-0123456789abcdef0",
-                  STUB_SECOND_INSTANCE="", STUB_PROBE="SUCCESS", FIS_SPIKE_READY_TIMEOUT="0")
+    result = _run(
+        repo_root,
+        tmp_path,
+        STUB_INSTANCE="mi-0123456789abcdef0",
+        STUB_SECOND_INSTANCE="",
+        STUB_PROBE="SUCCESS",
+        FIS_SPIKE_READY_TIMEOUT="0",
+    )
     assert result.returncode != 0
     assert "no Online managed instance" in result.stderr
     assert "fis start-experiment" not in (tmp_path / "aws.calls").read_text()

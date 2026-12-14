@@ -13,7 +13,11 @@ from recoverable.core.experiment import ProbeSample
 
 pytestmark = pytest.mark.p1
 
-CATALOG = {"services": {"make-a-payment": {"probe": {"method": "POST", "path": "/payments", "timeout_s": 1.0, "expect_status": [201]}}}}
+CATALOG = {
+    "services": {
+        "make-a-payment": {"probe": {"method": "POST", "path": "/payments", "timeout_s": 1.0, "expect_status": [201]}}
+    }
+}
 
 
 def test_probes_the_service_path_on_the_origin():

@@ -44,8 +44,12 @@ def test_task_definition_runs_the_sidecar_with_fault_injection_enabled(blocks, t
 def test_sidecar_container_passes_the_managed_instance_role_to_the_script(blocks) -> None:
     sidecar = blocks["local.fis_sidecar"]
 
-    assert re.search(r'command\s*=\s*\["/bin/bash",\s*"-c",\s*file\("\$\{path\.module\}/fis-ssm-sidecar\.sh"\)\]', sidecar)
-    assert re.search(r'name\s*=\s*"MANAGED_INSTANCE_ROLE_NAME",\s*value\s*=\s*aws_iam_role\.fis_managed_instance\.name', sidecar)
+    assert re.search(
+        r'command\s*=\s*\["/bin/bash",\s*"-c",\s*file\("\$\{path\.module\}/fis-ssm-sidecar\.sh"\)\]', sidecar
+    )
+    assert re.search(
+        r'name\s*=\s*"MANAGED_INSTANCE_ROLE_NAME",\s*value\s*=\s*aws_iam_role\.fis_managed_instance\.name', sidecar
+    )
     assert re.search(r"essential\s*=\s*false", sidecar)  # the sidecar never takes the service down with it
 
 
@@ -65,7 +69,9 @@ def test_task_role_may_create_the_tagged_activation(blocks, target: str) -> None
     assert "aws_iam_policy.fis_sidecar.arn" in attachment
     for action in ("ssm:CreateActivation", "ssm:AddTagsToResource", "ssm:DeregisterManagedInstance"):
         assert f'"{action}"' in policy
-    assert re.search(r'"iam:PassRole"\s*Resource\s*=\s*aws_iam_role\.fis_managed_instance\.arn', " ".join(policy.split()))
+    assert re.search(
+        r'"iam:PassRole"\s*Resource\s*=\s*aws_iam_role\.fis_managed_instance\.arn', " ".join(policy.split())
+    )
 
 
 def test_script_reads_the_task_arn_from_the_task_metadata(script: str) -> None:

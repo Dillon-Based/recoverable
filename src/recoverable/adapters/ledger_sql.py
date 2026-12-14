@@ -82,9 +82,7 @@ def _create_view(connection: duckdb.DuckDBPyConnection, ledger_root: Path) -> No
         files = ", ".join(_literal(glob.escape(str(path.resolve()))) for path in paths)
         columns = ", ".join(f"{_literal(name)}: {_literal(type_)}" for name, type_ in _COLUMNS.items())
         # One record spans many lines despite the `.jsonl` name, hence `unstructured`.
-        source = (
-            f"read_json([{files}], format = 'unstructured', hive_partitioning = false, columns = {{{columns}}})"
-        )
+        source = f"read_json([{files}], format = 'unstructured', hive_partitioning = false, columns = {{{columns}}})"
     else:
         # `read_json` rejects an empty file list.
         nulls = ", ".join(f"CAST(NULL AS {type_}) AS {name}" for name, type_ in _COLUMNS.items())

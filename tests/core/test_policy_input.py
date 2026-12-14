@@ -30,7 +30,15 @@ def test_same_inputs_give_identical_bytes():
 @pytest.mark.covers("11.1:verify")
 def test_keys_and_canonical_form():
     document = build(GRAPH, GRAPH, CATALOG, AS_OF)
-    assert sorted(document) == ["as_of", "base", "catalog", "concentration_risks", "coverage", "planned_resources", "proposed"]
+    assert sorted(document) == [
+        "as_of",
+        "base",
+        "catalog",
+        "concentration_risks",
+        "coverage",
+        "planned_resources",
+        "proposed",
+    ]
     assert document["as_of"] == "2026-12-07T12:00:00Z"
     raw = to_bytes(document)
     assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()

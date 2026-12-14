@@ -31,11 +31,13 @@ def _experiment(status="completed", action_times=True) -> dict:
         # The CLI prints offsets, not `Z`, and not necessarily UTC.
         action["startTime"] = "2026-12-08T05:00:00.000000-05:00"
         action["endTime"] = "2026-12-08T05:02:00.000000-05:00"
-    return {"experiment": {
-        "id": "EXPexample",
-        "state": {"status": status, "reason": "experiment reason"},
-        "actions": {"blackhole-redis": action},
-    }}
+    return {
+        "experiment": {
+            "id": "EXPexample",
+            "state": {"status": status, "reason": "experiment reason"},
+            "actions": {"blackhole-redis": action},
+        }
+    }
 
 
 @pytest.mark.p2
@@ -119,8 +121,11 @@ def test_experiment_whose_action_never_ran_is_not_proven() -> None:
     "failed_seconds, exit_code, expected",
     [
         (range(5, 60), 0, ["VERDICT: WORKS", "EXPexample"]),
-        ((), 1, ["VERDICT: NOT PROVEN", "EXPexample", "completed", "experiment reason",
-                 "action reason", "ssm says no"]),
+        (
+            (),
+            1,
+            ["VERDICT: NOT PROVEN", "EXPexample", "completed", "experiment reason", "action reason", "ssm says no"],
+        ),
     ],
     ids=["works", "not-proven"],
 )

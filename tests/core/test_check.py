@@ -103,7 +103,9 @@ def test_policy_findings_follow_concentration_risks_one_line_each():
 @pytest.mark.covers("11.1:verify")
 def test_no_findings_leave_the_comment_unchanged():
     assert "Policy Findings" not in build(BASE, HEAD, CATALOG, TEMPLATES, AS_OF, RECORDS)
-    assert build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS, ()).count("##") == build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS).count("##")
+    assert build(BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS, ()).count("##") == build(
+        BASE, BASE, CATALOG, TEMPLATES, AS_OF, RECORDS
+    ).count("##")
 
 
 SLOS = load_slos(ROOT / "slo/slos.yaml").slos
@@ -113,9 +115,14 @@ def _latency(bad: int, *, seeded: bool = False, total: int = 20) -> tuple[SliPoi
     day = date(2026, 12, 6)
     return tuple(
         SliPoint(
-            schema_version=1, sli="check-latency", day=day - timedelta(days=n % 10), run_id=n + 1,
-            value=200.0 if n < bad else 60.0, good=n >= bad,
-            as_of=datetime(2026, 12, 6, 12, tzinfo=UTC), seeded=seeded,
+            schema_version=1,
+            sli="check-latency",
+            day=day - timedelta(days=n % 10),
+            run_id=n + 1,
+            value=200.0 if n < bad else 60.0,
+            good=n >= bad,
+            as_of=datetime(2026, 12, 6, 12, tzinfo=UTC),
+            seeded=seeded,
         )
         for n in range(total)
     )
@@ -144,7 +151,9 @@ def test_seeded_exhausting_history_is_labelled_seeded():
 
 
 @pytest.mark.covers("13.1:verify")
-@pytest.mark.parametrize("points", [(), _latency(0), _latency(1, total=40)], ids=["no-points", "all-good", "budget-left"])
+@pytest.mark.parametrize(
+    "points", [(), _latency(0), _latency(1, total=40)], ids=["no-points", "all-good", "budget-left"]
+)
 def test_healthy_history_has_no_error_budget_section(points):
     assert _budget(points) == f"{MARKER}\n{NO_CHANGE}\n"
 
@@ -153,8 +162,16 @@ def test_healthy_history_has_no_error_budget_section(points):
 def test_any_slo_can_trigger_the_section():
     day = date(2026, 12, 6)
     stale = tuple(
-        SliPoint(schema_version=1, sli="evidence-freshness", day=day - timedelta(days=n), run_id=None, value=1.0,
-                 good=False, as_of=datetime(2026, 12, 6, 23, tzinfo=UTC), seeded=False)
+        SliPoint(
+            schema_version=1,
+            sli="evidence-freshness",
+            day=day - timedelta(days=n),
+            run_id=None,
+            value=1.0,
+            good=False,
+            as_of=datetime(2026, 12, 6, 23, tzinfo=UTC),
+            seeded=False,
+        )
         for n in range(3)
     )
     text = _budget(stale)

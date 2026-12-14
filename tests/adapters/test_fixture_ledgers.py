@@ -13,6 +13,7 @@ from tests import builders
 
 pytestmark = pytest.mark.p1
 
+
 @pytest.fixture
 def ledgers(repo_root: Path) -> Path:
     return repo_root / "tests/fixtures/ledgers"

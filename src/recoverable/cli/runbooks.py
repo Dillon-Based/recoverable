@@ -27,7 +27,10 @@ def load_templates(templates: Path) -> dict[str, str]:
     try:
         sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(templates.glob("*.j2"))}
         sources.update(
-            {f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8") for path in sorted((templates / RECOVERY_DIR).glob("*.j2"))}
+            {
+                f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8")
+                for path in sorted((templates / RECOVERY_DIR).glob("*.j2"))
+            }
         )
     except (OSError, UnicodeError) as exc:
         _fail(templates, exc)

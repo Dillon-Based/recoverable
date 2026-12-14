@@ -42,7 +42,10 @@ def test_the_token_has_only_contents_read_pages_write_and_id_token_write(text: s
     permissions = _child(_lines(text), "permissions", 0)
 
     assert re.findall(r"^\s+([\w-]+):\s*(\w+)\s*$", permissions, re.MULTILINE) == [
-        ("contents", "read"), ("pages", "write"), ("id-token", "write")]
+        ("contents", "read"),
+        ("pages", "write"),
+        ("id-token", "write"),
+    ]
     assert all(_child(job, "permissions", 4) is None for job in _jobs(_lines(text)).values())
 
 
@@ -105,16 +108,24 @@ def test_the_site_is_built_with_the_head_commit_time_as_as_of(repo_root: Path) -
 @pytest.mark.covers("7.3:verify", "8.1:AC-1", "8.4:AC-2", "8.7:verify")
 def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: Path, tmp_path: Path) -> None:
     def build(out: Path) -> dict[str, bytes]:
-        done = subprocess.run([str(repo_root / "scripts/build-pages.sh"), "--out", str(out)],
-                              cwd=repo_root, capture_output=True, text=True)
+        done = subprocess.run(
+            [str(repo_root / "scripts/build-pages.sh"), "--out", str(out)],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+        )
         assert done.returncode == 0, done.stderr
         return {str(path.relative_to(out)): path.read_bytes() for path in sorted(out.rglob("*")) if path.is_file()}
 
     first, second = build(tmp_path / "a"), build(tmp_path / "b")
     commit_time = subprocess.run(
         ["git", "show", "-s", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "HEAD"],
-        cwd=repo_root, env={"TZ": "UTC", "PATH": "/usr/bin:/bin:/usr/local/bin"},
-        capture_output=True, text=True, check=True).stdout.strip()
+        cwd=repo_root,
+        env={"TZ": "UTC", "PATH": "/usr/bin:/bin:/usr/local/bin"},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
 
     assert first == second
     assert {"index.html", "report/index.html", "data/site-data.json", "report/data/site-data.json"} <= first.keys()
@@ -126,8 +137,9 @@ def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: P
 @pytest.mark.p1
 @pytest.mark.parametrize("target", [".", ".."], ids=["checkout", "parent"])
 def test_the_build_refuses_to_empty_the_checkout_or_a_directory_above_it(repo_root: Path, target: str) -> None:
-    done = subprocess.run([str(repo_root / "scripts/build-pages.sh"), "--out", target],
-                          cwd=repo_root, capture_output=True, text=True)
+    done = subprocess.run(
+        [str(repo_root / "scripts/build-pages.sh"), "--out", target], cwd=repo_root, capture_output=True, text=True
+    )
 
     assert done.returncode == 1
     assert "refusing to empty" in done.stderr

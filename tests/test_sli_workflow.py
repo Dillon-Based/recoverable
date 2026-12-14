@@ -74,11 +74,18 @@ def test_writers_share_one_concurrency_group_and_never_cancel(text: str) -> None
 
 @pytest.mark.p1
 def test_there_is_no_aws_step_secret_or_credentials_action(text: str) -> None:
-    assert "aws-actions" not in text and "secrets." not in text and "id-token: write" not in _child(_job(text), "permissions", 4)
+    assert (
+        "aws-actions" not in text
+        and "secrets." not in text
+        and "id-token: write" not in _child(_job(text), "permissions", 4)
+    )
     assert "pull_request_target" not in text
     assert workflow_violations(NAME, text) == []
-    assert [r for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
-            if not re.search(r"@[0-9a-f]{40}$", r) and r != "./.github/workflows/pages.yml"] == []
+    assert [
+        r
+        for r in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
+        if not re.search(r"@[0-9a-f]{40}$", r) and r != "./.github/workflows/pages.yml"
+    ] == []
 
 
 @pytest.mark.p1
@@ -134,7 +141,10 @@ def test_pages_is_called_only_after_a_push_with_the_experiment_permissions(text:
     assert "needs.harvest.outputs.pushed == 'true'" in _child(pages, "if", 4)
     assert _child(pages, "steps", 4) is None
     assert re.findall(r"^\s+([\w-]+):\s*(\w+)\s*$", _child(pages, "permissions", 4), re.MULTILINE) == [
-        ("contents", "read"), ("pages", "write"), ("id-token", "write")]
+        ("contents", "read"),
+        ("pages", "write"),
+        ("id-token", "write"),
+    ]
     push = next(s for s in _steps(jobs["harvest"]) if "git push" in _runs(s))
     assert "id: push" in push and 'echo "pushed=true" >> "$GITHUB_OUTPUT"' in _runs(push)
     assert re.search(r"pushed:\s*\$\{\{\s*steps\.push\.outputs\.pushed\s*\}\}", _child(jobs["harvest"], "outputs", 4))
@@ -180,7 +190,9 @@ class Scratch:
         self.root, self.text = root, (repo_root / ".github/workflows" / NAME).read_text()
         (root / "empty-gitconfig").write_text("")
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "GIT_"))}
-        self.env.update(GIT_CONFIG_GLOBAL=str(root / "empty-gitconfig"), GIT_CONFIG_SYSTEM=str(root / "empty-gitconfig"))
+        self.env.update(
+            GIT_CONFIG_GLOBAL=str(root / "empty-gitconfig"), GIT_CONFIG_SYSTEM=str(root / "empty-gitconfig")
+        )
         self.origin, self.work = root / "origin.git", root / "work"
         _git(root, "init", "--bare", "-b", "main", str(self.origin), env=self.env)
         seed = root / "seed"
@@ -204,7 +216,7 @@ class Scratch:
             'if [[ "$1" == run && "$2" == recoverable ]]; then\n'
             "  shift 2\n"
             '  if [[ "$1" == ledger-guard ]]; then\n'
-            f'    n=$(( $(cat {self.calls} 2>/dev/null || echo 0) + 1 )); echo $n > {self.calls}\n'
+            f"    n=$(( $(cat {self.calls} 2>/dev/null || echo 0) + 1 )); echo $n > {self.calls}\n"
             f'    if [[ "$n" == "${{RACE_AT:-0}}" || ( -n "$RACE_ALL" && "$n" -ge 2 ) ]]; then n=$n bash {self.race}; fi\n'
             "  fi\n"
             f'  exec {sys.executable} -c "from recoverable.cli.main import main; main()" "$@"\n'
@@ -214,15 +226,21 @@ class Scratch:
         uv.chmod(0o755)
         self.shim = shim
         self.env.update(
-            PATH=f"{shim}{os.pathsep}{os.environ['PATH']}", GITHUB_API_URL=api, GITHUB_REPOSITORY="octo/demo",
-            GITHUB_TOKEN="tok", GITHUB_RUN_ID="42", DAY=DAY, GITHUB_OUTPUT=str(root / "output"),
+            PATH=f"{shim}{os.pathsep}{os.environ['PATH']}",
+            GITHUB_API_URL=api,
+            GITHUB_REPOSITORY="octo/demo",
+            GITHUB_TOKEN="tok",
+            GITHUB_RUN_ID="42",
+            DAY=DAY,
+            GITHUB_OUTPUT=str(root / "output"),
         )
 
     def step(self, name: str, **extra: str) -> subprocess.CompletedProcess:
         script = self.root / "step.sh"
         script.write_text(_script(self.text, name))
-        return subprocess.run(["bash", "-e", str(script)], cwd=self.work, capture_output=True, text=True,
-                              env={**self.env, **extra})
+        return subprocess.run(
+            ["bash", "-e", str(script)], cwd=self.work, capture_output=True, text=True, env={**self.env, **extra}
+        )
 
     def outputs(self) -> str:
         out = self.root / "output"
@@ -384,17 +402,29 @@ def _resolve(text: str, tmp_path: Path, day: str) -> tuple[subprocess.CompletedP
     output.write_text("")
     script = tmp_path / "day.sh"
     script.write_text(_script(text, "Resolve the day"))
-    done = subprocess.run(["bash", "-e", str(script)], capture_output=True, text=True,
-                          env={"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "INPUT_DAY": day,
-                               "GITHUB_OUTPUT": str(output), "FAKE_TODAY": FAKE_TODAY})
+    done = subprocess.run(
+        ["bash", "-e", str(script)],
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "INPUT_DAY": day,
+            "GITHUB_OUTPUT": str(output),
+            "FAKE_TODAY": FAKE_TODAY,
+        },
+    )
     assert "date shim: unsupported form" not in done.stderr, done.stderr
     return done, output.read_text()
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("day", ["tomorrow", "2026-13-01", "2026-02-30", "26-12-01", "2026-12-01 ", "2999-01-01", "2026-12-01; id",
-                                 FAKE_TODAY])
-def test_a_malformed_future_or_unfinished_day_fails_with_a_message_and_no_output(text: str, tmp_path: Path, day: str) -> None:
+@pytest.mark.parametrize(
+    "day",
+    ["tomorrow", "2026-13-01", "2026-02-30", "26-12-01", "2026-12-01 ", "2999-01-01", "2026-12-01; id", FAKE_TODAY],
+)
+def test_a_malformed_future_or_unfinished_day_fails_with_a_message_and_no_output(
+    text: str, tmp_path: Path, day: str
+) -> None:
     done, output = _resolve(text, tmp_path, day)
 
     assert done.returncode == 1 and done.stderr.strip() and output == ""

@@ -30,7 +30,10 @@ def test_live_discovery_lists_no_managed_or_excluded_resource(tmp_path: Path) ->
     snapshot = read_state(state, plans.COMMITTED_PLAN)
 
     found = find_unmanaged(
-        list_live(), snapshot.managed_arns, snapshot.managed_ids, load_exclusions(REPO_ROOT / "unmanaged-exclusions.yaml"),
+        list_live(),
+        snapshot.managed_arns,
+        snapshot.managed_ids,
+        load_exclusions(REPO_ROOT / "unmanaged-exclusions.yaml"),
         resource_exists,
     )
 

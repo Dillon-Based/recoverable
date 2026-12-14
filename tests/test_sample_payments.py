@@ -75,8 +75,11 @@ class FakeStore:
         for row in self.rows.values():
             if row["idempotency_key"] == payment["idempotency_key"]:
                 return row
-        row = {**payment, "payment_id": f"00000000-0000-4000-8000-{self.next_id:012d}",
-               "created_at": FIXED_AS_OF.isoformat()}
+        row = {
+            **payment,
+            "payment_id": f"00000000-0000-4000-8000-{self.next_id:012d}",
+            "created_at": FIXED_AS_OF.isoformat(),
+        }
         self.next_id += 1
         self.rows[row["payment_id"]] = row
         return row
@@ -102,8 +105,12 @@ class FakeStore:
 
     def balance(self, account):
         self._check()
-        return sum((int(r["to_account"] == account) - int(r["from_account"] == account)) * r["amount_cents"]
-                   for r in self.rows.values() if r.get("status", "settled") == "settled" and (account.startswith("synthetic-") or not r.get("synthetic", False)))
+        return sum(
+            (int(r["to_account"] == account) - int(r["from_account"] == account)) * r["amount_cents"]
+            for r in self.rows.values()
+            if r.get("status", "settled") == "settled"
+            and (account.startswith("synthetic-") or not r.get("synthetic", False))
+        )
 
     def daily_total(self, account: str) -> int:
         """The hidden direct read payments-svc makes against the same table."""
@@ -119,9 +126,15 @@ class Estate:
     store: FakeStore = field(default_factory=FakeStore)
 
 
-def call(url: str, method: str = "GET", body: object = None, key: str | None = None,
-         raw: bytes | None = None, synthetic: str | None = None,
-         headers: dict[str, str] | None = None) -> tuple[int, dict]:
+def call(
+    url: str,
+    method: str = "GET",
+    body: object = None,
+    key: str | None = None,
+    raw: bytes | None = None,
+    synthetic: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict]:
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     request = Request(url, data=data, method=method)
     if data is not None:
@@ -149,8 +162,9 @@ def estate():
     cache, store = FakeCache(), FakeStore()
     with ExitStack() as stack:
         ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
-        payments_url = stack.enter_context(running(payments_svc.make_handler(
-            cache, ledger_url, common.HttpClient(timeout=5), store.daily_total)))
+        payments_url = stack.enter_context(
+            running(payments_svc.make_handler(cache, ledger_url, common.HttpClient(timeout=5), store.daily_total))
+        )
         api_url = stack.enter_context(running(api.make_handler(payments_url, common.HttpClient(timeout=5), ledger_url)))
         yield Estate(api_url, cache, store)
 
@@ -226,8 +240,20 @@ def test_lookup_of_unknown_id_is_404(estate, payment_id):
         (VALID, None),
         (VALID, ""),
     ],
-    ids=["no-from", "no-to", "no-amount", "zero", "negative", "float", "string",
-         "bool", "empty-from", "array", "no-key", "empty-key"],
+    ids=[
+        "no-from",
+        "no-to",
+        "no-amount",
+        "zero",
+        "negative",
+        "float",
+        "string",
+        "bool",
+        "empty-from",
+        "array",
+        "no-key",
+        "empty-key",
+    ],
 )
 def test_invalid_request_is_400_and_records_nothing(estate, body, key):
     status, _ = pay(estate, body, key)
@@ -284,8 +310,10 @@ def test_postgres_down_on_lookup_is_503(estate):
 def test_ledger_unreachable_is_503_with_no_silent_success(method, closed_port_url):
     cache, store = FakeCache(), FakeStore()
     payments = payments_svc.make_handler(cache, closed_port_url(), common.HttpClient(timeout=2), store.daily_total)
-    with running(payments) as payments_url, \
-            running(api.make_handler(payments_url, common.HttpClient(timeout=5))) as api_url:
+    with (
+        running(payments) as payments_url,
+        running(api.make_handler(payments_url, common.HttpClient(timeout=5))) as api_url,
+    ):
         if method == "POST":
             status, _ = pay(Estate(api_url))
         else:
@@ -341,7 +369,9 @@ def _deployed_api_url() -> str:
         return url.rstrip("/")
     return subprocess.run(
         ["terraform", f"-chdir={REPO_ROOT / 'infra' / 'estate'}", "output", "-raw", "api_url"],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
@@ -364,6 +394,7 @@ def test_live_payment_through_alb_is_read_back_from_postgres():
     assert row["idempotency_key"] == key
     assert row["amount_cents"] == 1
 
+
 @pytest.mark.p1
 @pytest.mark.parametrize("failure", ["transport", "incomplete"])
 @pytest.mark.covers("1.14:AC-2", "1.14:AC-3")
@@ -375,10 +406,13 @@ def test_http_client_retries_once_with_same_request(monkeypatch, failure):
 
     class Response:
         status = 201
+
         def __enter__(self):
             return self
+
         def __exit__(self, *args):
             return None
+
         def read(self):
             if failure == "incomplete" and len(attempts) == 1:
                 raise IncompleteRead(b'{"ok"', 5)
@@ -391,8 +425,10 @@ def test_http_client_retries_once_with_same_request(monkeypatch, failure):
         return Response()
 
     monkeypatch.setattr(common, "urlopen", open_request)
-    assert common.HttpClient().request("POST", "http://peer/payments", VALID,
-                                       {"Idempotency-Key": "same"}) == (201, {"ok": True})
+    assert common.HttpClient().request("POST", "http://peer/payments", VALID, {"Idempotency-Key": "same"}) == (
+        201,
+        {"ok": True},
+    )
     assert len(attempts) == 2
     assert attempts[0] == attempts[1]
 
@@ -403,12 +439,15 @@ def test_http_client_retries_once_with_same_request(monkeypatch, failure):
 def test_http_client_bounds_transport_failures(monkeypatch, failure):
     from http.client import IncompleteRead
     from urllib.error import URLError
+
     calls = []
+
     def fail(*args, **kwargs):
         calls.append(1)
         if failure == "incomplete":
             raise IncompleteRead(b"part", 5)
         raise URLError("down")
+
     monkeypatch.setattr(common, "urlopen", fail)
     with pytest.raises(common.DownstreamError):
         common.HttpClient().request("GET", "http://peer")
@@ -420,10 +459,13 @@ def test_http_client_bounds_transport_failures(monkeypatch, failure):
 def test_http_client_returns_http_status_without_retry(monkeypatch):
     from io import BytesIO
     from urllib.error import HTTPError
+
     calls = []
+
     def respond(*args, **kwargs):
         calls.append(1)
         raise HTTPError("http://peer", 503, "unavailable", {}, BytesIO(b'{"error":"down"}'))
+
     monkeypatch.setattr(common, "urlopen", respond)
     assert common.HttpClient().request("GET", "http://peer") == (503, {"error": "down"})
     assert len(calls) == 1
@@ -434,12 +476,15 @@ def test_http_client_returns_http_status_without_retry(monkeypatch):
 def test_ambiguous_payment_retry_while_first_request_is_in_flight():
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
+
     cache, store = FakeCache(), FakeStore()
     started, finish = Event(), Event()
+
     def slow_total(account):
         started.set()
         assert finish.wait(5)
         return store.daily_total(account)
+
     with running(ledger_svc.make_handler(store)) as ledger_url:
         handler = payments_svc.make_handler(cache, ledger_url, common.HttpClient(), slow_total)
         with running(handler) as url, ThreadPoolExecutor(max_workers=1) as executor:
@@ -523,8 +568,12 @@ def test_old_ledger_does_not_accept_synthetic_payment():
                 self.send_json(201, {})
             else:
                 self.not_found()
+
     cache, store = FakeCache(), FakeStore()
-    with running(OldLedger) as url, running(payments_svc.make_handler(cache, url, common.HttpClient(), store.daily_total)) as payments_url:
+    with (
+        running(OldLedger) as url,
+        running(payments_svc.make_handler(cache, url, common.HttpClient(), store.daily_total)) as payments_url,
+    ):
         body = payment_request("synthetic-a", "synthetic-b", 1)
         assert call(payments_url + "/payments", "POST", body, "key", synthetic="true")[0] == 502
 
@@ -547,12 +596,20 @@ def test_live_balance_and_synthetic_isolation():
 @pytest.mark.covers("1.6:AC-2")
 def test_balance_sql_excludes_synthetic_rows_involving_ordinary_accounts():
     import sqlite3
+
     db = sqlite3.connect(":memory:")
-    db.execute("CREATE TABLE payments (from_account TEXT, to_account TEXT, amount_cents INTEGER, synthetic BOOLEAN, status TEXT DEFAULT 'settled')")
-    db.executemany("INSERT INTO payments (from_account, to_account, amount_cents, synthetic) VALUES (?, ?, ?, ?)", [
-        ("ordinary", "other", 12, False), ("other", "ordinary", 5, False),
-        ("synthetic-a", "ordinary", 100, True), ("ordinary", "synthetic-b", 200, True),
-    ])
+    db.execute(
+        "CREATE TABLE payments (from_account TEXT, to_account TEXT, amount_cents INTEGER, synthetic BOOLEAN, status TEXT DEFAULT 'settled')"
+    )
+    db.executemany(
+        "INSERT INTO payments (from_account, to_account, amount_cents, synthetic) VALUES (?, ?, ?, ?)",
+        [
+            ("ordinary", "other", 12, False),
+            ("other", "ordinary", 5, False),
+            ("synthetic-a", "ordinary", 100, True),
+            ("ordinary", "synthetic-b", 200, True),
+        ],
+    )
     sql = ledger_svc.BALANCE.replace("%s", "?")
     assert db.execute(sql, ("ordinary", "ordinary", False)).fetchone()[0] == -7
     assert db.execute(sql, ("synthetic-a", "synthetic-a", True)).fetchone()[0] == -100
@@ -579,7 +636,9 @@ def test_pending_recovers_in_background_without_client_traffic():
         card_url = stack.enter_context(running(card.make_handler(poller)))
         ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
         client = common.HttpClient(timeout=0.2)
-        payments_url = stack.enter_context(running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client)))
+        payments_url = stack.enter_context(
+            running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client))
+        )
         _, worker = payments_svc.start_worker(ledger_url, card_url, client, client, stop, interval=0.02)
         try:
             status, pending = call(payments_url + "/payments", "POST", VALID, "pending")
@@ -649,6 +708,7 @@ def test_slow_card_times_out_and_persists_pending():
     import time
 
     gate = Event()
+
     class SlowCard(common.JsonHandler):
         def do_GET(self):
             gate.wait(1)
@@ -661,8 +721,9 @@ def test_slow_card_times_out_and_persists_pending():
     with ExitStack() as stack:
         card_url = stack.enter_context(running(SlowCard))
         ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
-        handler = payments_svc.make_handler(cache, ledger_url, common.HttpClient(), store.daily_total,
-                                            card_url, common.HttpClient(timeout=0.05))
+        handler = payments_svc.make_handler(
+            cache, ledger_url, common.HttpClient(), store.daily_total, card_url, common.HttpClient(timeout=0.05)
+        )
         url = stack.enter_context(running(handler))
         started = time.monotonic()
         try:
@@ -689,7 +750,9 @@ def test_synthetic_pending_survives_worker_restart_and_concurrent_recovery():
         card_url = stack.enter_context(running(card.make_handler(poller)))
         ledger_url = stack.enter_context(running(ledger_svc.make_handler(store)))
         client = common.HttpClient(timeout=0.2)
-        url = stack.enter_context(running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client)))
+        url = stack.enter_context(
+            running(payments_svc.make_handler(cache, ledger_url, client, store.daily_total, card_url, client))
+        )
         try:
             stop, worker = payments_svc.start_worker(ledger_url, card_url, client, client, interval=0.02)
             stops.append((stop, worker))

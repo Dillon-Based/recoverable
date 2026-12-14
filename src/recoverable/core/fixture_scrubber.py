@@ -26,8 +26,12 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
 
     def walk(node: Any, path: tuple[str | int, ...]) -> None:
         if isinstance(node, dict):
-            for value_key, mask_key in (("values", "sensitive_values"), ("value", "sensitive"),
-                                        ("before", "before_sensitive"), ("after", "after_sensitive")):
+            for value_key, mask_key in (
+                ("values", "sensitive_values"),
+                ("value", "sensitive"),
+                ("before", "before_sensitive"),
+                ("after", "after_sensitive"),
+            ):
                 if value_key in node and mask_key in node:
                     mark(node[value_key], node[mask_key], (*path, value_key), "terraform-sensitive")
             if node.get("type") == "random_password":
@@ -41,7 +45,12 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
                         if isinstance(instance, dict) and isinstance(instance.get("attributes"), dict):
                             attrs = instance["attributes"]
                             if "result" in attrs:
-                                mark(attrs["result"], True, (*path, "instances", index, "attributes", "result"), "password-result")
+                                mark(
+                                    attrs["result"],
+                                    True,
+                                    (*path, "instances", index, "attributes", "result"),
+                                    "password-result",
+                                )
                 change = node.get("change")
                 if isinstance(change, dict):
                     for side in ("before", "after"):

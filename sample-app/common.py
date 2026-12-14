@@ -3,6 +3,7 @@
 Each service builds a handler class from injected dependencies so tests can
 run it in-process with fakes; real clients are created only in `main()`.
 """
+
 import json
 import os
 from http.client import IncompleteRead
@@ -52,7 +53,6 @@ class HttpClient:
                     raise DownstreamError(f"{method} {url}: {error}") from error
 
 
-
 def _decode(raw):
     if not raw:
         return {}
@@ -72,9 +72,11 @@ class JsonHandler(BaseHTTPRequestHandler):
         for method in ("GET", "POST"):
             handler = cls.__dict__.get(f"do_{method}")
             if handler is not None:
+
                 def wrapped(self, _handler=handler, _method=method):
                     with telemetry.server_span(_method, self.headers):
                         return _handler(self)
+
                 setattr(cls, f"do_{method}", wrapped)
 
     def send_json(self, status, payload):
@@ -120,7 +122,7 @@ def payment_id_from_path(path):
     prefix = "/payments/"
     if not path.startswith(prefix):
         return None
-    payment_id = path[len(prefix):]
+    payment_id = path[len(prefix) :]
     return payment_id if payment_id and "/" not in payment_id else None
 
 

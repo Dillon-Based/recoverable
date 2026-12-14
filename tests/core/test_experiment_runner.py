@@ -54,9 +54,7 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
     ):
         clock = FakeClock()
         injector = FakeFaultInjector(clock)
-        probes = ScriptedProbeSource(
-            scripts or {SERVICE: script}, raise_at=raise_at, clock=clock, latency_s=latency_s
-        )
+        probes = ScriptedProbeSource(scripts or {SERVICE: script}, raise_at=raise_at, clock=clock, latency_s=latency_s)
         tolerances = tolerances or impact_tolerances(load_catalog(repo_root / "tests/fixtures/services-180.yaml"))
         written = []
         run_id = new_id()
@@ -68,9 +66,18 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
 
         try:
             record = run_experiment(
-                target or spec, discovery_graph, tolerances, injector, probes,
-                tags or FakeTagReader(DEMO), clock, repo_map,
-                run_id=run_id, record_id=new_id(), sink=sink, requested_components=requested,
+                target or spec,
+                discovery_graph,
+                tolerances,
+                injector,
+                probes,
+                tags or FakeTagReader(DEMO),
+                clock,
+                repo_map,
+                run_id=run_id,
+                record_id=new_id(),
+                sink=sink,
+                requested_components=requested,
             )
         except BaseException:
             _run.injector, _run.written = injector, written
@@ -83,7 +90,9 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
 
 def test_card_network_entry(spec) -> None:
     assert (spec.fault_type, spec.mechanism, spec.adapter) == (
-        "third-party-outage", "stub-switch", "stub_switch",
+        "third-party-outage",
+        "stub-switch",
+        "stub_switch",
     )
     assert spec.fault_duration_s == 60
     assert spec.resources == ("/recoverable/card-network/mode",)
@@ -101,7 +110,10 @@ def test_happy_path_writes_one_record(run, tmp_path) -> None:
     assert timeline[0].offset_s == 0 and timeline[-1].offset_s == 60 and len(timeline) == 61
     # The stored timeline reproduces the Result.
     samples = [o.model_dump() for o in timeline]
-    assert disruption_duration(samples, record.body.ended_at.timestamp() - record.body.started_at.timestamp())[0] == result.disruption_duration_s
+    assert (
+        disruption_duration(samples, record.body.ended_at.timestamp() - record.body.started_at.timestamp())[0]
+        == result.disruption_duration_s
+    )
 
 
 @pytest.mark.parametrize(

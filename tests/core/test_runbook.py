@@ -73,7 +73,9 @@ def test_renders_are_equal():
 
 
 def test_catalog_service_without_dependencies_raises():
-    rows = [d.model_dump(mode="json", by_alias=True) for d in _graph().dependencies if d.business_service != "view-balance"]
+    rows = [
+        d.model_dump(mode="json", by_alias=True) for d in _graph().dependencies if d.business_service != "view-balance"
+    ]
     with pytest.raises(MissingDependencies, match="view-balance"):
         render(_graph(dependencies=rows), CATALOG, TEMPLATES, AS_OF)
 

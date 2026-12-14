@@ -36,7 +36,10 @@ def _run(repo_root: Path, tmp_path: Path, *, fail: str = "", env: dict[str, str]
             "STUB_FAIL": fail,
             **({"COMPONENT": "card-network"} if env is None else env),
         },
-        capture_output=True, text=True, timeout=30, check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
     calls = tmp_path / "calls"
     return result, calls.read_text().splitlines() if calls.exists() else []
@@ -109,13 +112,21 @@ def test_a_failing_second_guard_fails_the_run(repo_root: Path, tmp_path: Path) -
         stub.chmod(0o755)
     # `uv` fails on the second ledger-guard call only; the first one passes.
     (tmp_path / "bin" / "uv").write_text(
-        _STUB + 'if [[ "$*" == *ledger-guard* && "$(grep -c ledger-guard "$STUB_ROOT/calls")" -ge 2 ]]; then exit 4; fi\n'
+        _STUB
+        + 'if [[ "$*" == *ledger-guard* && "$(grep -c ledger-guard "$STUB_ROOT/calls")" -ge 2 ]]; then exit 4; fi\n'
     )
     result = subprocess.run(
         ["bash", str(script)],
-        env={"PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "STUB_ROOT": str(tmp_path),
-             "STUB_FAIL": "", "COMPONENT": "card-network"},
-        capture_output=True, text=True, timeout=30, check=False,
+        env={
+            "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "STUB_ROOT": str(tmp_path),
+            "STUB_FAIL": "",
+            "COMPONENT": "card-network",
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
 
     assert result.returncode == 4

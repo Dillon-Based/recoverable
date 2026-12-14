@@ -1,4 +1,5 @@
 """Offline contracts and operator-run trace export verification."""
+
 import json
 import re
 import secrets
@@ -18,7 +19,8 @@ common = load("common")
 @pytest.mark.covers("1.9:AC-2", "1.9:AC-3")
 def test_peer_omits_url_secrets():
     assert telemetry.peer("http://user:password@db.example:5432/path?account=secret") == {
-        "server.address": "db.example", "server.port": 5432,
+        "server.address": "db.example",
+        "server.port": 5432,
     }
 
 
@@ -58,10 +60,13 @@ def test_unavailable_collector_does_not_change_request(monkeypatch, closed_port_
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
     provider = TracerProvider()
-    provider.add_span_processor(BatchSpanProcessor(
-        OTLPSpanExporter(endpoint=closed_port_url() + "/v1/traces", timeout=0.2),
-        schedule_delay_millis=100, export_timeout_millis=500,
-    ))
+    provider.add_span_processor(
+        BatchSpanProcessor(
+            OTLPSpanExporter(endpoint=closed_port_url() + "/v1/traces", timeout=0.2),
+            schedule_delay_millis=100,
+            export_timeout_millis=500,
+        )
+    )
     monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
 
     class Handler(common.JsonHandler):
@@ -96,29 +101,51 @@ def test_live_input_shapes():
 @pytest.mark.covers("1.9:AC-1", "1.9:AC-4")
 def test_terraform_trace_configuration():
     tracing = (REPO_ROOT / "infra/estate/tracing.tf").read_text()
-    assert 'force_destroy = true' in tracing
-    assert '"s3:PutObject"' in tracing and '${aws_s3_bucket.traces.arn}/*' in tracing
+    assert "force_destroy = true" in tracing
+    assert '"s3:PutObject"' in tracing and "${aws_s3_bucket.traces.arn}/*" in tracing
     assert '"127.0.0.1:4318"' in tracing and '"otlp_json"' in tracing
     assert 's3_partition_timezone = "UTC"' in tracing
     assert 's3_partition_format = "year=%Y/month=%m/day=%d/hour=%H/minute=%M"' in tracing
-    assert all(f'aws_iam_role.{role}_task.name' in tracing for role in ('api', 'payments_svc', 'ledger_svc', 'card_network'))
-    assert sum((REPO_ROOT / f'infra/estate/{name}').read_text().count('merge(local.collector,') for name in ('main.tf', 'payments.tf')) == 4
+    assert all(
+        f"aws_iam_role.{role}_task.name" in tracing for role in ("api", "payments_svc", "ledger_svc", "card_network")
+    )
+    assert (
+        sum(
+            (REPO_ROOT / f"infra/estate/{name}").read_text().count("merge(local.collector,")
+            for name in ("main.tf", "payments.tf")
+        )
+        == 4
+    )
 
 
 def _missing_evidence(by_service, peers):
     """The services, data store addresses and calls the exported spans do not show yet."""
     missing = [s for s in ("api", "payments-svc", "ledger-svc", "card-network") if s not in by_service]
     for service, component in (("payments-svc", "postgres"), ("payments-svc", "redis"), ("ledger-svc", "postgres")):
-        addresses = [a.get("value", {}).get("stringValue") for span in by_service.get(service, [])
-                     for a in span.get("attributes", []) if a["key"] == "server.address"]
+        addresses = [
+            a.get("value", {}).get("stringValue")
+            for span in by_service.get(service, [])
+            for a in span.get("attributes", [])
+            if a["key"] == "server.address"
+        ]
         if peers[component] not in addresses:
             missing.append((service, component))
-    for source, destination in (("api", "payments-svc"), ("api", "ledger-svc"),
-                                ("payments-svc", "ledger-svc"), ("payments-svc", "card-network")):
-        clients = {(span.get("traceId"), span.get("spanId")) for span in by_service.get(source, [])
-                   if span.get("kind") in (3, "SPAN_KIND_CLIENT")}
-        if not any((span.get("traceId"), span.get("parentSpanId")) in clients
-                   for span in by_service.get(destination, []) if span.get("kind") in (2, "SPAN_KIND_SERVER")):
+    for source, destination in (
+        ("api", "payments-svc"),
+        ("api", "ledger-svc"),
+        ("payments-svc", "ledger-svc"),
+        ("payments-svc", "card-network"),
+    ):
+        clients = {
+            (span.get("traceId"), span.get("spanId"))
+            for span in by_service.get(source, [])
+            if span.get("kind") in (3, "SPAN_KIND_CLIENT")
+        }
+        if not any(
+            (span.get("traceId"), span.get("parentSpanId")) in clients
+            for span in by_service.get(destination, [])
+            if span.get("kind") in (2, "SPAN_KIND_SERVER")
+        ):
             missing.append((source, destination))
     return missing
 
@@ -144,8 +171,12 @@ def _spans_by_service(payload, trace_ids):
     found = {}
     for resource in payload.get("resourceSpans", []):
         attrs = {a["key"]: a["value"].get("stringValue") for a in resource["resource"].get("attributes", [])}
-        spans = [span for scope in resource.get("scopeSpans", []) for span in scope.get("spans", [])
-                 if span.get("traceId", "").lower() in trace_ids]
+        spans = [
+            span
+            for scope in resource.get("scopeSpans", [])
+            for span in scope.get("spans", [])
+            if span.get("traceId", "").lower() in trace_ids
+        ]
         if spans:
             found.setdefault(attrs.get("service.name"), []).extend(spans)
     return found
@@ -155,8 +186,10 @@ def test_spans_of_other_traces_are_ignored():
     ours, theirs = "a" * 32, "b" * 32
 
     def resource(service, *trace_ids):
-        return {"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": service}}]},
-                "scopeSpans": [{"spans": [{"traceId": t, "spanId": f"{n:016x}"} for n, t in enumerate(trace_ids)]}]}
+        return {
+            "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": service}}]},
+            "scopeSpans": [{"spans": [{"traceId": t, "spanId": f"{n:016x}"} for n, t in enumerate(trace_ids)]}],
+        }
 
     payload = {"resourceSpans": [resource("api", ours, theirs), resource("ledger-svc", theirs)]}
 
@@ -181,7 +214,12 @@ def live_trace_run():
     from tests.test_sample_payments import _deployed_api_url, call
 
     def output(name):
-        return subprocess.run(["terraform", f"-chdir={REPO_ROOT / 'infra/estate'}", "output", "-json", name], check=True, capture_output=True, text=True).stdout
+        return subprocess.run(
+            ["terraform", f"-chdir={REPO_ROOT / 'infra/estate'}", "output", "-json", name],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
 
     bucket = json.loads(output("trace_bucket_name"))
     peers = _peer_addresses(output("data_peer_components"))
@@ -195,10 +233,25 @@ def live_trace_run():
         balance_trace, balance_parent = _traceparent()
         trace_ids |= {payment_trace, balance_trace}
         body = payment_request("synthetic-trace-a", "synthetic-trace-b", 1)
-        responses.append(("POST /payments", call(url + "/payments", "POST", body, str(uuid.uuid4()), synthetic="true",
-                                                  headers={"traceparent": payment_parent})[0]))
-        responses.append(("GET /balance", call(url + "/balance?account=synthetic-trace-a",
-                                               headers={"traceparent": balance_parent})[0]))
+        responses.append(
+            (
+                "POST /payments",
+                call(
+                    url + "/payments",
+                    "POST",
+                    body,
+                    str(uuid.uuid4()),
+                    synthetic="true",
+                    headers={"traceparent": payment_parent},
+                )[0],
+            )
+        )
+        responses.append(
+            (
+                "GET /balance",
+                call(url + "/balance?account=synthetic-trace-a", headers={"traceparent": balance_parent})[0],
+            )
+        )
         for key, payload in _new_trace_objects(s3, bucket, start, seen):
             keys.append(key)
             for service, spans in _spans_by_service(payload, trace_ids).items():
@@ -229,5 +282,6 @@ def test_live_trace_objects_use_the_partitioned_key_format(live_trace_run):
 @pytest.mark.timeout(120)
 def test_live_traced_requests_succeed(live_trace_run):
     assert live_trace_run["responses"]
-    assert [(r, s) for r, s in live_trace_run["responses"]
-            if s not in ((201, 202) if r.startswith("POST") else (200,))] == []
+    assert [
+        (r, s) for r, s in live_trace_run["responses"] if s not in ((201, 202) if r.startswith("POST") else (200,))
+    ] == []

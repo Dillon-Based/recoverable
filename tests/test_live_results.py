@@ -51,7 +51,11 @@ def test_one_record_per_covered_criterion():
 
 
 def test_merge_replaces_the_same_test_and_criterion_and_keeps_the_rest():
-    old = lr.merge([], lr.observed("t.py::a", ["1.5:AC-2"], "fail", "x", "t0", "old") + lr.observed("t.py::b", ["1.2:AC-1"], "pass", "y", "t0", "old"))
+    old = lr.merge(
+        [],
+        lr.observed("t.py::a", ["1.5:AC-2"], "fail", "x", "t0", "old")
+        + lr.observed("t.py::b", ["1.2:AC-1"], "pass", "y", "t0", "old"),
+    )
     new = lr.observed("t.py::a", ["1.5:AC-2"], "pass", "z", "t1", "new")
     merged = lr.merge(old, new)
     by_title = {r["title"]: r for r in merged}
@@ -66,7 +70,9 @@ def test_load_ignores_a_missing_unreadable_or_foreign_file(tmp_path):
     assert lr.load(tmp_path / "absent.json") == []
     (tmp_path / "bad.json").write_text("{")
     assert lr.load(tmp_path / "bad.json") == []
-    (tmp_path / "v1.json").write_text(json.dumps({"schema_version": "1.0.0", "results": [{"requirement_id": "r", "title": "t"}]}))
+    (tmp_path / "v1.json").write_text(
+        json.dumps({"schema_version": "1.0.0", "results": [{"requirement_id": "r", "title": "t"}]})
+    )
     assert lr.load(tmp_path / "v1.json") == []
 
 
@@ -90,8 +96,17 @@ def test_make_test_live_collects_when_results_file_already_exists(tmp_path):
 def _run_sample(out: Path, *args: str, live: bool = True) -> subprocess.CompletedProcess:
     env = {**os.environ, "RECOVERABLE_LIVE": "1" if live else "0"}
     command = [
-        sys.executable, "-m", "pytest", SAMPLE, "-m", "live",
-        "-p", "no:cacheprovider", "-p", "no:xdist", "-q",
+        sys.executable,
+        "-m",
+        "pytest",
+        SAMPLE,
+        "-m",
+        "live",
+        "-p",
+        "no:cacheprovider",
+        "-p",
+        "no:xdist",
+        "-q",
     ]
     command.append(f"--live-results={out}")
     return subprocess.run(command + list(args), cwd=ROOT, env=env, capture_output=True, text=True, check=False)

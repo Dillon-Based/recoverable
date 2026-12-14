@@ -103,11 +103,7 @@ def parse_experiments(data: object) -> dict[str, ExperimentSpec]:
         if not isinstance(component, str) or not component.strip():
             raise ValueError(f"{path}.component: must be a non-empty string")
         duration = entry.get("fault_duration_s")
-        if (
-            isinstance(duration, bool)
-            or not isinstance(duration, int | float)
-            or not 0 < duration < float("inf")
-        ):
+        if isinstance(duration, bool) or not isinstance(duration, int | float) or not 0 < duration < float("inf"):
             raise ValueError(f"{path}.fault_duration_s: must be a finite positive number")
         if duration > ABORT_CEILING_S:
             raise ValueError(f"{path}.fault_duration_s: must not exceed {ABORT_CEILING_S}")
@@ -165,11 +161,11 @@ def run_experiment(
     if not decision.allowed:
         logger.error(
             "experiment refused run_id=%s target=%s reasons=%s",
-            run_id, target, "; ".join(decision.reasons),
+            run_id,
+            target,
+            "; ".join(decision.reasons),
         )
-        raise ExperimentRefused(
-            f"run {run_id}: refused {target!r}: {'; '.join(decision.reasons)}"
-        )
+        raise ExperimentRefused(f"run {run_id}: refused {target!r}: {'; '.join(decision.reasons)}")
 
     deadline_s = abort_deadline_s([tolerances[s] for s in services])
     _await_baseline(services, probes, clock)
@@ -186,9 +182,7 @@ def run_experiment(
             injector.stop(handle)
 
     try:
-        aborted = _probe_until_recovered(
-            spec, services, probes, clock, started_at, timelines, stop_fault, deadline_s
-        )
+        aborted = _probe_until_recovered(spec, services, probes, clock, started_at, timelines, stop_fault, deadline_s)
     finally:
         stop_fault()
     ended_at = clock.now()
@@ -237,8 +231,7 @@ def _await_baseline(services: tuple[str, ...], probes: ProbeSource, clock: Clock
         if all(streak >= BASELINE_SUCCESSES for streak in streaks.values()):
             return
     raise BaselineNotReached(
-        f"Probes did not reach {BASELINE_SUCCESSES} consecutive successes "
-        f"within {BASELINE_LIMIT_S} s: {streaks}"
+        f"Probes did not reach {BASELINE_SUCCESSES} consecutive successes within {BASELINE_LIMIT_S} s: {streaks}"
     )
 
 
@@ -265,9 +258,7 @@ def _probe_until_recovered(
             timelines[service].append({"offset_s": offset, "ok": sample.ok, "status": sample.status})
         if offset >= spec.fault_duration_s:
             stop_fault()
-        if offset >= spec.fault_duration_s and all(
-            disruption_duration(timelines[s], offset)[1] for s in services
-        ):
+        if offset >= spec.fault_duration_s and all(disruption_duration(timelines[s], offset)[1] for s in services):
             return False
         if offset >= deadline_s:
             stop_fault()

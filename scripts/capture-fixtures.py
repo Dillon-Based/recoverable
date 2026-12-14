@@ -1,4 +1,5 @@
 """Validate, scrub and publish a captured fixture corpus; no AWS access here."""
+
 from __future__ import annotations
 
 import json
@@ -14,8 +15,12 @@ from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.fixture_scrubber import REDACTED, scrub_terraform_json
 from tests.support.repo_guards import fixture_leaks
 
-OUTPUTS = {"estate": "estate/plan.json", "untagged": "estate/untagged-plan.json",
-           "state": "estate/state.json", "trace": "estate/trace.json"}
+OUTPUTS = {
+    "estate": "estate/plan.json",
+    "untagged": "estate/untagged-plan.json",
+    "state": "estate/state.json",
+    "trace": "estate/trace.json",
+}
 
 
 def publish(source: Path, destination: Path) -> None:
@@ -23,12 +28,17 @@ def publish(source: Path, destination: Path) -> None:
     plan = documents["estate"]
     plan.pop("prior_state", None)
     documents["untagged"].pop("prior_state", None)
+
     # The card-network mode is a public switch, not a credential. Terraform
     # marks all SSM values sensitive; redact this specific setting in place so
     # the ubiquitous word "ok" does not corrupt unrelated keys and strings.
     def redact_public_mode(node):
         if isinstance(node, dict):
-            if node.get("name") == "/recoverable/card-network/mode" and node.get("type") == "String" and node.get("value") in ("ok", "fail"):
+            if (
+                node.get("name") == "/recoverable/card-network/mode"
+                and node.get("type") == "String"
+                and node.get("value") in ("ok", "fail")
+            ):
                 node["value"] = REDACTED
             for child in node.values():
                 redact_public_mode(child)
@@ -81,13 +91,14 @@ def publish(source: Path, destination: Path) -> None:
                     failures.append(str(target))
             if failures:
                 keep_stage = True
-                raise OSError(f"publication failed; manual recovery required from {stage}; "
-                              f"could not restore: {', '.join(failures)}") from publish_error
+                raise OSError(
+                    f"publication failed; manual recovery required from {stage}; "
+                    f"could not restore: {', '.join(failures)}"
+                ) from publish_error
             raise
     finally:
         if not keep_stage:
             shutil.rmtree(stage)
-
 
 
 def main() -> None:

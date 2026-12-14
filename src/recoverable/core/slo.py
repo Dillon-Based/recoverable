@@ -89,9 +89,7 @@ def parse_points(data: bytes) -> tuple[SliPoint, ...]:
 _NOT_COUNTED = frozenset({"cancelled", "skipped"})
 
 
-def harvest_points(
-    runs: Iterable[WorkflowRun], day: datetime.date, threshold_seconds: float
-) -> tuple[SliPoint, ...]:
+def harvest_points(runs: Iterable[WorkflowRun], day: datetime.date, threshold_seconds: float) -> tuple[SliPoint, ...]:
     """A latency and a success point per run; none for a cancelled or skipped run.
 
     Latency is good strictly under the threshold. Every conclusion but `success` is a bad success point.
@@ -108,8 +106,14 @@ def harvest_points(
         ):
             points.append(
                 SliPoint(
-                    schema_version=1, sli=sli, day=day, run_id=run.id, value=value,
-                    good=good, as_of=run.updated_at, seeded=False,
+                    schema_version=1,
+                    sli=sli,
+                    day=day,
+                    run_id=run.id,
+                    value=value,
+                    good=good,
+                    as_of=run.updated_at,
+                    seeded=False,
                 )
             )
     return tuple(points)
@@ -124,6 +128,12 @@ def freshness_point(report: StatusReport, day: datetime.date) -> SliPoint:
     """The day's evidence-freshness point: good when `report`, computed at `day_end(day)`, has no Stale dependency."""
     stale = sum(1 for d in report.dependencies if d.status is DependencyStatus.STALE)
     return SliPoint(
-        schema_version=1, sli="evidence-freshness", day=day, run_id=None, value=float(stale),
-        good=stale == 0, as_of=day_end(day), seeded=False,
+        schema_version=1,
+        sli="evidence-freshness",
+        day=day,
+        run_id=None,
+        value=float(stale),
+        good=stale == 0,
+        as_of=day_end(day),
+        seeded=False,
     )

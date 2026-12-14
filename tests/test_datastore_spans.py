@@ -112,11 +112,17 @@ def _client_spans(exporter, service: str) -> list[Span]:
         if kind != "client":
             continue
         attributes = dict(finished.attributes)
-        spans.append(Span(
-            trace_id=f"{finished.context.trace_id:032x}", span_id=f"{finished.context.span_id:016x}",
-            parent_span_id=None, kind="client", service=service,
-            peer=attributes.get("server.address"), start=FIXED_AS_OF,
-        ))
+        spans.append(
+            Span(
+                trace_id=f"{finished.context.trace_id:032x}",
+                span_id=f"{finished.context.span_id:016x}",
+                parent_span_id=None,
+                kind="client",
+                service=service,
+                peer=attributes.get("server.address"),
+                start=FIXED_AS_OF,
+            )
+        )
     return spans
 
 
@@ -134,7 +140,9 @@ def test_redis_client_span_peer_resolves_to_redis(peers, exporter, fake_clients)
     [span] = exporter.get_finished_spans()
     assert span.kind.name == "CLIENT"
     assert dict(span.attributes) == {
-        "db.system.name": "redis", "server.address": addresses["redis"], "server.port": 6379,
+        "db.system.name": "redis",
+        "server.address": addresses["redis"],
+        "server.port": 6379,
     }
     edges, unmapped = _edges(snapshot, _client_spans(exporter, "payments-svc"))
     assert edges == {("payments-svc", "redis")} and unmapped == []

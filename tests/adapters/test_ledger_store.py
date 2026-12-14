@@ -44,9 +44,7 @@ def build(graph_json, repo_map, as_of, new_id):
 
 
 @pytest.mark.covers("2.1:AC-1")
-def test_record_lands_as_one_canonical_file_and_loads_back(
-    build, ledger_root, tmp_path, graph_json, repo_map
-):
+def test_record_lands_as_one_canonical_file_and_loads_back(build, ledger_root, tmp_path, graph_json, repo_map):
     record = build()
 
     path = write_record(ledger_root, record)
@@ -129,9 +127,7 @@ def test_experiment_record_round_trips_to_the_same_path_and_bytes(experiment_led
     assert path.read_bytes() == (experiment_ledger / EXPERIMENT_FILE).read_bytes()
 
 
-def test_both_record_kinds_load_as_their_own_type_in_path_order(
-    build, experiment_ledger, ledger_root, as_of
-):
+def test_both_record_kinds_load_as_their_own_type_in_path_order(build, experiment_ledger, ledger_root, as_of):
     [experiment] = load_records(experiment_ledger)
     later = build(as_of=as_of.replace(year=2027))
     earlier = build(as_of=as_of.replace(year=2025))
@@ -164,9 +160,7 @@ def _drop_a_timeline(body: dict) -> None:
     ],
 )
 @pytest.mark.covers("2.2:AC-2")
-def test_invalid_experiment_record_fails_the_load_by_file_and_field(
-    experiment_ledger, ledger_root, break_body, named
-):
+def test_invalid_experiment_record_fails_the_load_by_file_and_field(experiment_ledger, ledger_root, break_body, named):
     document = json.loads((experiment_ledger / EXPERIMENT_FILE).read_bytes())
     break_body(document["body"])
     path = ledger_root / EXPERIMENT_FILE

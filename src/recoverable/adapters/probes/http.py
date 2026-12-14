@@ -1,4 +1,5 @@
 """Continuously probe an HTTP endpoint on a one-second cadence."""
+
 from collections.abc import Callable
 from http.client import HTTPException
 import json

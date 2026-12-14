@@ -18,13 +18,17 @@ def _construct_mapping(loader, node, deep=False):
             duplicate = key in result
         except TypeError as exc:
             raise yaml.constructor.ConstructorError(
-                "while constructing a mapping", node.start_mark,
-                "mapping key must be scalar and hashable", key_node.start_mark,
+                "while constructing a mapping",
+                node.start_mark,
+                "mapping key must be scalar and hashable",
+                key_node.start_mark,
             ) from exc
         if duplicate:
             raise yaml.constructor.ConstructorError(
-                "while constructing a mapping", node.start_mark,
-                f"duplicate field or id {key!r}", key_node.start_mark,
+                "while constructing a mapping",
+                node.start_mark,
+                f"duplicate field or id {key!r}",
+                key_node.start_mark,
             )
         result[key] = loader.construct_object(value_node, deep=deep)
     return result

@@ -90,13 +90,19 @@ def discover(
         window = timedelta(minutes=window_minutes)
         try:
             observed = observe(
-                read_traces(traces, as_of - window), snapshot, as_of, window,
+                read_traces(traces, as_of - window),
+                snapshot,
+                as_of,
+                window,
                 entry_points={service.entry_point for service in services},
             )
         except NoPeerTable:
             _fail(source, f"output {PEER_OUTPUT} is absent or unknown, and --traces needs it")
         except NoSpansInWindow:
-            _fail(traces, f"no calls (CLIENT spans) start in the {window_minutes} minutes before {as_of:%Y-%m-%dT%H:%M:%SZ}")
+            _fail(
+                traces,
+                f"no calls (CLIENT spans) start in the {window_minutes} minutes before {as_of:%Y-%m-%dT%H:%M:%SZ}",
+            )
         except IdleEntryPoint as exc:
             _fail(
                 traces,

@@ -57,12 +57,15 @@ def test_unusable_policies_folder_raises(tmp_path):
 
 
 @pytest.mark.covers("11.1:verify")
-@pytest.mark.parametrize("stdout", [
-    "not json",
-    '{"a": 1}',
-    '[{"failures": [{"msg": "m", "metadata": {"policy_id": "p", "version": "1"}}]}]',
-    '[{"failures": [{"msg": "m"}]}]',
-])
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        "not json",
+        '{"a": 1}',
+        '[{"failures": [{"msg": "m", "metadata": {"policy_id": "p", "version": "1"}}]}]',
+        '[{"failures": [{"msg": "m"}]}]',
+    ],
+)
 def test_malformed_output_is_rejected(stdout):
     with pytest.raises(ConftestError):
         adapter._parse(stdout)

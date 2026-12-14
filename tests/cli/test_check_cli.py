@@ -24,14 +24,39 @@ pytestmark = pytest.mark.p1
 NO_SLI = ROOT / "tests/fixtures/no-such-sli-dir"
 
 
-def _run(*, base: Path = GRAPH, head: Path = GRAPH, ledger: Path = LEDGER, catalog: Path = CATALOG,
-         slos: Path | None = None, sli: Path = NO_SLI) -> subprocess.CompletedProcess[str]:
+def _run(
+    *,
+    base: Path = GRAPH,
+    head: Path = GRAPH,
+    ledger: Path = LEDGER,
+    catalog: Path = CATALOG,
+    slos: Path | None = None,
+    sli: Path = NO_SLI,
+) -> subprocess.CompletedProcess[str]:
     extra = ["--slos", str(slos)] if slos is not None else []
     return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
-         "--base-graph", str(base), "--head-graph", str(head), "--ledger", str(ledger),
-         "--catalog", str(catalog), "--as-of", AS_OF, "--sli", str(sli), *extra],
-        cwd=ROOT, capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "check",
+            "--base-graph",
+            str(base),
+            "--head-graph",
+            str(head),
+            "--ledger",
+            str(ledger),
+            "--catalog",
+            str(catalog),
+            "--as-of",
+            AS_OF,
+            "--sli",
+            str(sli),
+            *extra,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -54,10 +79,16 @@ def test_added_dependency_is_named_in_each_section(tmp_path):
     result = _run(head=_head(tmp_path))
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(f"{MARKER}\n")
-    assert result.stdout.splitlines().count("- `config-svc`") == 2 and "- `config-svc`: `make-a-payment`, `view-balance`" in result.stdout
+    assert (
+        result.stdout.splitlines().count("- `config-svc`") == 2
+        and "- `config-svc`: `make-a-payment`, `view-balance`" in result.stdout
+    )
     assert result.stdout.count("```diff") == 2
     assert "## Policy Findings" in result.stdout
-    assert "- `concentration-risk-new-or-widened` (advisory): new Concentration Risk config-svc: make-a-payment, view-balance" in result.stdout
+    assert (
+        "- `concentration-risk-new-or-widened` (advisory): new Concentration Risk config-svc: make-a-payment, view-balance"
+        in result.stdout
+    )
 
 
 def test_rerunning_check_gives_the_same_comment(tmp_path):
@@ -126,7 +157,9 @@ def test_added_third_party_is_one_advisory_finding_and_exit_0(tmp_path):
     before = _status()
     result = _run(head=head)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.endswith("## Policy Findings\n\n- `third-party-added` (advisory): added Third-Party Component ledger-api\n")
+    assert result.stdout.endswith(
+        "## Policy Findings\n\n- `third-party-added` (advisory): added Third-Party Component ledger-api\n"
+    )
     assert _status() == before
 
 
@@ -138,12 +171,26 @@ def test_no_added_third_party_has_no_policy_section(tmp_path):
 @pytest.mark.covers("11.1:verify")
 def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_path):
     missing = tmp_path / "nope"
-    args = [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
-            "--base-graph", str(GRAPH), "--head-graph", str(GRAPH), "--ledger", str(LEDGER),
-            "--catalog", str(CATALOG), "--as-of", AS_OF]
+    args = [
+        sys.executable,
+        "-c",
+        "from recoverable.cli.main import main; main()",
+        "check",
+        "--base-graph",
+        str(GRAPH),
+        "--head-graph",
+        str(GRAPH),
+        "--ledger",
+        str(LEDGER),
+        "--catalog",
+        str(CATALOG),
+        "--as-of",
+        AS_OF,
+    ]
     result = subprocess.run([*args, "--policies", str(missing)], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 1 and result.stdout == "" and str(missing) in result.stderr
     import os
+
     env = {**os.environ, "PATH": ""}
     result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env)
     assert result.returncode == 1 and result.stdout == "" and "conftest" in result.stderr
@@ -174,18 +221,20 @@ def _catalog_without(tmp_path: Path, field: str) -> Path:
     return path
 
 
-@pytest.mark.parametrize(
-    ("field", "missing"), [("probe", "Probe"), ("impact_tolerance", "Impact Tolerance")]
-)
+@pytest.mark.parametrize(("field", "missing"), [("probe", "Probe"), ("impact_tolerance", "Impact Tolerance")])
 @pytest.mark.covers("11.4:verify")
-def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_strict_validate_refuses(tmp_path, field, missing):
+def test_catalog_entry_missing_a_field_is_an_advisory_finding_and_exit_0_while_strict_validate_refuses(
+    tmp_path, field, missing
+):
     catalog = _catalog_without(tmp_path, field)
     result = _run(catalog=catalog)
     assert result.returncode == 0, result.stderr
     assert f"- `catalog-entry-incomplete` (advisory): Business Service view-balance has no {missing}\n" in result.stdout
     strict = subprocess.run(
         [sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", str(catalog)],
-        cwd=ROOT, capture_output=True, text=True,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
     assert strict.returncode != 0 and "view-balance" in strict.stderr + strict.stdout
 
@@ -200,8 +249,18 @@ def _exhausting_sli(tmp_path: Path) -> Path:
     root = tmp_path / "sli"
     root.mkdir()
     lines = [
-        json.dumps({"schema_version": 1, "sli": "check-latency", "day": "2026-12-06", "run_id": n + 1,
-                    "value": 200.0 if n < 2 else 60.0, "good": n >= 2, "as_of": "2026-12-06T12:00:00Z", "seeded": False})
+        json.dumps(
+            {
+                "schema_version": 1,
+                "sli": "check-latency",
+                "day": "2026-12-06",
+                "run_id": n + 1,
+                "value": 200.0 if n < 2 else 60.0,
+                "good": n >= 2,
+                "as_of": "2026-12-06T12:00:00Z",
+                "seeded": False,
+            }
+        )
         for n in range(20)
     ]
     (root / "2026-12-06.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -214,7 +273,10 @@ def test_exhausted_check_latency_adds_the_error_budget_section_and_exits_0(tmp_p
     result = _run(sli=_exhausting_sli(tmp_path))
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(f"{MARKER}\nNo change")
-    assert "## Error budget\n\n- `check-latency`: attainment 90.0% against a target of 95.0%; budget exhausted\n" in result.stdout
+    assert (
+        "## Error budget\n\n- `check-latency`: attainment 90.0% against a target of 95.0%; budget exhausted\n"
+        in result.stdout
+    )
     assert "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md" in result.stdout
     assert _status() == before
 

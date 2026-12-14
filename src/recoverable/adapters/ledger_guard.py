@@ -64,9 +64,7 @@ def violations_since(repo: Path, base: str) -> list[str]:
     commit = resolved.stdout.strip()
     ancestor = _run(root, "merge-base", "--is-ancestor", commit, "HEAD")
     if ancestor.returncode == 1:
-        raise LedgerGuardError(
-            f"base {base!r} is not an ancestor of HEAD; fetch and rebase onto it first"
-        )
+        raise LedgerGuardError(f"base {base!r} is not an ancestor of HEAD; fetch and rebase onto it first")
     if ancestor.returncode != 0:
         raise LedgerGuardError(f"git merge-base failed: {ancestor.stderr.strip()}")
 
@@ -75,8 +73,14 @@ def violations_since(repo: Path, base: str) -> list[str]:
     for label, against_index in (("staged", ["--cached"]), ("uncommitted", [])):
         # U: an unresolved merge conflict cannot be shown to be unchanged.
         changed = _lines(
-            root, "diff", *against_index, *_DIFF_OPTIONS, "--diff-filter=DMRTU",
-            "HEAD", "--", *APPEND_ONLY_PATHS,
+            root,
+            "diff",
+            *against_index,
+            *_DIFF_OPTIONS,
+            "--diff-filter=DMRTU",
+            "HEAD",
+            "--",
+            *APPEND_ONLY_PATHS,
         )
         if changed:
             violations += [label, *changed]
@@ -107,9 +111,7 @@ def _full_clone_root(repo: Path) -> Path:
     """The top of the working tree, so the paths mean the same from any directory."""
     top = Path(_lines(repo, "rev-parse", "--show-toplevel")[0])
     if _lines(top, "rev-parse", "--is-shallow-repository") == ["true"]:
-        raise ShallowHistoryError(
-            f"{top} is a shallow clone; fetch full history (actions/checkout fetch-depth: 0)"
-        )
+        raise ShallowHistoryError(f"{top} is a shallow clone; fetch full history (actions/checkout fetch-depth: 0)")
     return top
 
 

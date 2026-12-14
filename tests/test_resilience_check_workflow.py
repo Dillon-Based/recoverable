@@ -58,7 +58,8 @@ def test_every_action_is_pinned_and_passes_the_oidc_checks(text):
 @pytest.mark.covers("6.3:AC-2")
 def test_skips_forks_and_takes_the_role_from_the_variable(job, text):
     assert _child(job, "if", 4).strip() == (
-        "github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'")
+        "github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'"
+    )
     assert re.search(r"role-to-assume:\s*\$\{\{\s*vars\.AWS_CHECK_ROLE_ARN\s*\}\}", text)
 
 
@@ -77,7 +78,7 @@ def test_plans_both_sides_in_parallel_with_no_backend_no_refresh_under_runner_te
     assert "-lock=false" in plan and "-input=false" in plan
     assert re.search(r"^\s*plan base &", plan, re.MULTILINE) and re.search(r"^\s*plan head &", plan, re.MULTILINE)
     assert plan.count("wait ") == 2
-    assert "-out=\"$RUNNER_TEMP/" in plan and "-out=base" not in plan and "-out=head" not in plan
+    assert '-out="$RUNNER_TEMP/' in plan and "-out=base" not in plan and "-out=head" not in plan
 
 
 def test_provider_downloads_are_cached(job, text):
