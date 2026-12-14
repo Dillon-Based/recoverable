@@ -211,6 +211,12 @@ protected_modules = ["recoverable.adapters.terraform", "recoverable.adapters.ote
 allowed_importers = ["recoverable.cli.discover", "recoverable.cli.check"]
 
 [[tool.importlinter.contracts]]
+name = "only core.check imports core.forecast (AD-11)"
+type = "protected"
+protected_modules = ["recoverable.core.forecast"]
+allowed_importers = ["recoverable.core.check"]
+
+[[tool.importlinter.contracts]]
 name = "only adapters.ledger_store writes records (AD-6)"
 type = "protected"
 protected_modules = ["recoverable.core.model.ledger_format"]

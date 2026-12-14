@@ -14,7 +14,12 @@ import yaml
 
 from tests.support import plans
 from tests.support.github_replay import COMMENTS, Replay
-from tests.support.policies import promoted_policies
+from tests.support.policies import (
+    policies_before_the_tier,
+    policies_with_two_tier_policies,
+    policies_without_the_tier_policy,
+    promoted_policies,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 ESTATE = ROOT / "tests/fixtures/estate"
@@ -81,7 +86,10 @@ def test_plans_give_the_comment_that_their_graphs_give(tmp_path):
     )
 
     assert from_plans.returncode == 0, from_plans.stderr
-    assert from_plans.stdout == from_graphs.stdout
+    # Plans add the Change Cost Forecast of the planned change after everything the graphs give.
+    assert from_plans.stdout.startswith(from_graphs.stdout)
+    assert from_plans.stdout.removeprefix(from_graphs.stdout).startswith("\n## Change Cost Forecast\n")
+    assert "## Change Cost Forecast" not in from_graphs.stdout
     assert from_plans.stdout.startswith(f"{MARKER}\n")
     assert "- `config-svc`: `make-a-payment`, `view-balance`" in from_plans.stdout
     assert from_plans.stdout.count("```diff") == 2
@@ -281,3 +289,57 @@ def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upser
     finally:
         server.shutdown()
     assert failed.returncode == 1 and "403" in failed.stderr and "GATING" in failed.stdout
+
+
+# The Change Cost Forecast section (story 14.1).
+
+
+def _write(tmp_path: Path, name: str, document: dict) -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+@pytest.mark.covers("14.1:AC-1")
+def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comment_of_today(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    shipped = _from_plans(head, policies=ROOT / "policies")
+    old = _from_plans(head, policies=policies_before_the_tier(tmp_path))
+
+    assert shipped.returncode == 0, shipped.stderr
+    assert old.returncode == 0, old.stderr
+    assert "Change Cost Forecast" not in old.stdout
+    assert shipped.stdout.startswith(old.stdout)
+    section = shipped.stdout.removeprefix(old.stdout)
+    assert section.startswith("\n## Change Cost Forecast\n\n")
+    assert "Change Risk Tier: **High**" in section
+    assert section.endswith(
+        "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n"
+    )
+
+
+@pytest.mark.covers("14.1:verify")
+@pytest.mark.parametrize("broken", [policies_without_the_tier_policy, policies_with_two_tier_policies])
+def test_policies_that_give_other_than_one_tier_result_exit_1_naming_the_policies_and_print_nothing(tmp_path, broken):
+    policies = broken(tmp_path)
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    result = _from_plans(head, policies=policies)
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert f"{policies}: " in result.stderr and "change-risk-tier" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("14.1:verify")
+def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
+    policies = tmp_path / "policies"
+    shutil.copytree(ROOT / "policies", policies)
+    data = policies / "change-risk-tier.yaml"
+    data.write_text("version: 1\nstateful_types: aws_db_instance\n", encoding="utf-8")
+
+    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), policies=policies)
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert str(data) in result.stderr and "Traceback" not in result.stderr

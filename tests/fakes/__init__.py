@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 from recoverable.core.experiment import ExperimentSpec, ProbeSample
-from recoverable.core.policy_input import PolicyFinding
+from recoverable.core.policy_input import PolicyFinding, PolicyResults, TierResult
 
 
 class FakeClock:
@@ -101,15 +101,25 @@ class FakeTagReader:
 
 
 class FakePolicyEvaluator:
-    """Gives the same `findings` for every policy input, records each input, or raises `error` when given one."""
+    """Gives the same `findings` and `tiers` for every policy input, records each input, or raises `error` when given one.
 
-    def __init__(self, *findings: PolicyFinding, error: Exception | None = None) -> None:
+    `tiers` None gives one tier result, `low` with no signals, when the input has tier data and none otherwise,
+    as the shipped Policies do.
+    """
+
+    def __init__(
+        self, *findings: PolicyFinding, tiers: tuple[TierResult, ...] | None = None, error: Exception | None = None
+    ) -> None:
         self._findings = findings
+        self._tiers = tiers
         self._error = error
         self.inputs: list[dict] = []
 
-    def __call__(self, policy_input: dict, /) -> tuple[PolicyFinding, ...]:
+    def __call__(self, policy_input: dict, /) -> PolicyResults:
         self.inputs.append(policy_input)
         if self._error is not None:
             raise self._error
-        return self._findings
+        if self._tiers is not None:
+            return PolicyResults(self._findings, self._tiers)
+        default = () if policy_input["change_risk_tier"] is None else (TierResult("1.0.0", "low", ()),)
+        return PolicyResults(self._findings, default)

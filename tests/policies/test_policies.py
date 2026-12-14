@@ -10,19 +10,28 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import jsonschema
 import pytest
 import yaml
 
 from recoverable.adapters.conftest import ConftestEvaluator
 from recoverable.adapters.ledger_store import load_records
-from recoverable.adapters.terraform import planned_resources
+from recoverable.adapters.terraform import planned_resources, planned_values
+from recoverable.cli.inputs import load_inputs
+from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import CatalogInvalid, parse_catalog
-from recoverable.core.check import Assessment, assess
+from recoverable.core.check import MARKER, NO_CHANGE, SCORES_THE_PLAN, Assessment, TierResultCount, assess
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
 from tests.builders import component, dependency
 from tests.support import plans
-from tests.support.policies import POLICIES, promoted_policies
+from tests.support.policies import (
+    POLICIES,
+    policies_before_the_tier,
+    policies_with_two_tier_policies,
+    policies_without_the_tier_policy,
+    promoted_policies,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
@@ -152,13 +161,18 @@ def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_
 @pytest.mark.covers("11.6:verify")
 def test_every_shipped_policy_declares_advisory():
     policies = sorted(
-        rego for rego in POLICIES.glob("*.rego") if not rego.name.endswith("_test.rego") and rego.name != "lib.rego"
+        rego
+        for rego in POLICIES.glob("*.rego")
+        if not rego.name.endswith("_test.rego") and rego.name not in ("lib.rego", "change_risk_tier.rego")
     )
     # A new Policy joins this list, so the check below can never pass by finding nothing.
     assert [rego.stem for rego in policies] == ["catalog", "concentration", "coverage", "demo_tag", "third_party_added"]
     for rego in policies:
         text = rego.read_text(encoding="utf-8")
         assert 'severity := "advisory"' in text and "gating" not in text, rego.name
+    # The tier Policy gives no Policy Finding, so it declares no severity and can never gate.
+    tier = (POLICIES / "change_risk_tier.rego").read_text(encoding="utf-8")
+    assert "severity" not in tier and "gating" not in tier
 
 
 @pytest.mark.covers("11.6:verify")
@@ -181,3 +195,112 @@ def test_promoting_policy_d_changes_one_line_and_makes_the_untagged_change_gate(
         in promoted.comment
     )
     assert "The check failed because of the gating Policy Findings" in promoted.comment
+
+
+# The Change Cost Forecast: the shipped change-risk-tier Policy over planned values of real plans (story 14.1).
+
+
+def _tier_data(policies: Path = POLICIES) -> dict | None:
+    return load_inputs(tier_data=policies / "change-risk-tier.yaml").tier_data
+
+
+def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES) -> Assessment:
+    path = tmp_path / "head-plan.json"
+    path.write_text(json.dumps(head), encoding="utf-8")
+    return assess(
+        BASE,
+        BASE,
+        CATALOG,
+        ConftestEvaluator(policies),
+        as_of=AS_OF,
+        templates=TEMPLATES,
+        records=RECORDS,
+        planned_resources=planned_resources(path),
+        base_planned=planned_values(plans.COMMITTED_PLAN),
+        head_planned=planned_values(path),
+        tier_data=_tier_data(policies),
+    )
+
+
+FORECAST = "\n## Change Cost Forecast\n\n"
+
+
+@pytest.mark.covers("14.1:AC-1")
+def test_a_postgres_replace_scores_high_with_a_signal_naming_the_resource_and_component(tmp_path):
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()))
+
+    assert assessment.forecast is not None and assessment.forecast.tier == "high"
+    assert not assessment.gates
+    assert assessment.comment == (
+        f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n"
+        "Change Risk Tier: **High** (`change-risk-tier` 1.0.0)\n\n"
+        "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n"
+    )
+
+
+@pytest.mark.covers("14.1:verify")
+def test_a_postgres_update_scores_low_with_no_signals(tmp_path):
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_identifier(plans.committed()))
+
+    assert assessment.forecast is not None
+    assert assessment.forecast.tier == "low" and assessment.forecast.signals == ()
+    assert assessment.comment.endswith(
+        f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Low** (`change-risk-tier` 1.0.0)\n"
+    )
+
+
+@pytest.mark.covers("14.1:verify")
+@pytest.mark.parametrize("head", ["platform-only", "no-change"])
+def test_a_platform_only_change_or_no_change_has_no_section(tmp_path, head):
+    document = plans.with_platform_change(plans.committed()) if head == "platform-only" else plans.committed()
+
+    assessment = _forecast_assess(tmp_path, document)
+
+    assert assessment.forecast is None
+    assert assessment.comment == f"{MARKER}\n{NO_CHANGE}\n"
+
+
+@pytest.mark.covers("14.1:AC-1", "14.1:verify")
+def test_a_base_from_before_the_tier_gives_the_comment_of_today_byte_for_byte(tmp_path):
+    old = policies_before_the_tier(tmp_path)
+    assert _tier_data(old) is None
+    head = plans.with_postgres_replaced(plans.committed())
+
+    before = _forecast_assess(tmp_path, head, old)
+    after = _forecast_assess(tmp_path, head)
+
+    assert before.forecast is None and before.comment == f"{MARKER}\n{NO_CHANGE}\n"
+    assert after.comment.startswith(before.comment) and after.comment != before.comment
+
+
+@pytest.mark.covers("14.1:verify")
+@pytest.mark.parametrize(
+    ("broken", "count"), [(policies_without_the_tier_policy, 0), (policies_with_two_tier_policies, 2)]
+)
+def test_policies_that_give_other_than_one_tier_result_with_tier_data_are_an_internal_error(tmp_path, broken, count):
+    with pytest.raises(TierResultCount, match=f"^{count} change-risk-tier results"):
+        _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()), broken(tmp_path))
+
+
+@pytest.mark.covers("14.1:AC-2")
+def test_the_forecast_from_the_shipped_policies_dumps_to_identical_canonical_json_that_fits_its_schema(tmp_path):
+    head = plans.with_postgres_replaced(plans.committed())
+
+    first = _forecast_assess(tmp_path, head).forecast
+    second = _forecast_assess(tmp_path, head).forecast
+
+    assert first is not None and second is not None
+    raw = canonical_json_bytes(first.model_dump(mode="json"))
+    assert raw == canonical_json_bytes(second.model_dump(mode="json"))
+    schema = json.loads((ROOT / "schemas/forecast.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(json.loads(raw), schema)
+    assert json.loads(raw) == {
+        "change_risk_tier_version": "1.0.0",
+        "tier": "high",
+        "signals": [
+            {
+                "id": "stateful-replace",
+                "message": "replace of stateful aws_db_instance.postgres on Component postgres",
+            }
+        ],
+    }

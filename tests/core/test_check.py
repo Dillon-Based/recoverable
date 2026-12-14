@@ -6,16 +6,29 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import jsonschema
 import pytest
 import yaml
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_slos
+from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import parse_catalog
-from recoverable.core.check import MARKER, NO_CHANGE, POLICY_URL, Assessment, InvalidGraph, assess
+from recoverable.core.check import (
+    MARKER,
+    NO_CHANGE,
+    POLICY_URL,
+    SCORES_THE_PLAN,
+    Assessment,
+    InvalidGraph,
+    TierResultCount,
+    assess,
+    score,
+)
+from recoverable.core.model.forecast import Forecast, Signal
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
-from recoverable.core.policy_input import PolicyFinding
+from recoverable.core.policy_input import PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
 from tests.builders import component, dependency
 from tests.fakes import FakePolicyEvaluator
@@ -254,3 +267,130 @@ def test_the_policy_file_exists_at_the_path_in_the_url():
     policy = (ROOT / POLICY_URL.removeprefix(prefix)).read_text(encoding="utf-8")
     assert "`policies/`" in policy and "`slo/slos.yaml`" in policy and "above 0" in policy
     assert "Reliability work on the Resilience Check comes first" in policy
+
+
+# The Change Cost Forecast section (story 14.1), with the tier result faked.
+
+TIER_DATA = {"version": 1, "stateful_types": ["aws_db_instance"], "force_replace": {"aws_db_instance": ["db_name"]}}
+PG_BASE = {"aws_db_instance.postgres": {"type": "aws_db_instance", "component": "postgres", "values": {"db_name": "a"}}}
+PG_HEAD = {"aws_db_instance.postgres": {"type": "aws_db_instance", "component": "postgres", "values": {"db_name": "b"}}}
+HIGH = TierResult(
+    "1.0.0",
+    "high",
+    ({"id": "stateful-replace", "message": "replace of stateful aws_db_instance.postgres on Component postgres"},),
+)
+FORECAST = "\n## Change Cost Forecast\n\n"
+HIGH_TEXT = (
+    "Change Risk Tier: **High** (`change-risk-tier` 1.0.0)\n\n"
+    "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n"
+)
+
+
+def _forecast(
+    head: Graph = BASE, tiers=(HIGH,), tier_data=TIER_DATA, planned=(PG_BASE, PG_HEAD), **kwargs
+) -> Assessment:
+    evaluate = FakePolicyEvaluator(*kwargs.pop("findings", ()), tiers=tiers)
+    return assess(
+        BASE,
+        head,
+        CATALOG,
+        evaluate,
+        as_of=AS_OF,
+        templates=TEMPLATES,
+        records=kwargs.pop("records", RECORDS),
+        base_planned=planned[0],
+        head_planned=planned[1],
+        tier_data=tier_data,
+        **kwargs,
+    )
+
+
+@pytest.mark.covers("14.1:verify")
+def test_a_forecast_with_no_other_section_keeps_the_no_change_line_then_says_what_the_tier_scores():
+    assessment = _forecast()
+    assert assessment.forecast == Forecast.model_validate(
+        {"change_risk_tier_version": "1.0.0", "tier": "high", "signals": (Signal.model_validate(HIGH.signals[0]),)}
+    )
+    assert assessment.comment == f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n{HIGH_TEXT}"
+
+
+@pytest.mark.covers("14.1:verify")
+def test_a_low_tier_shows_no_signal_list():
+    assessment = _forecast(tiers=(TierResult("1.0.0", "low", ()),))
+    assert assessment.comment.endswith(
+        f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Low** (`change-risk-tier` 1.0.0)\n"
+    )
+
+
+@pytest.mark.covers("14.1:AC-1", "14.1:verify")
+@pytest.mark.parametrize(
+    ("head", "findings", "budget"),
+    [(BASE, (), False), (BASE, (), True), (HEAD, (ADVISORY, GATING), False), (HEAD, (ADVISORY,), True)],
+    ids=["no-change", "budget-only", "graph-change-and-findings", "everything"],
+)
+def test_the_comment_without_a_forecast_is_an_exact_prefix_of_the_comment_with_it(head, findings, budget):
+    extra = {"slos": SLOS, "points": _latency(2)} if budget else {}
+    without = _forecast(head, tiers=(), tier_data=None, findings=findings, **extra)
+    with_forecast = _forecast(head, findings=findings, **extra)
+
+    assert without.forecast is None and with_forecast.forecast is not None
+    assert with_forecast.comment.startswith(without.comment)
+    tail = with_forecast.comment.removeprefix(without.comment)
+    assert tail.startswith(FORECAST) and tail.endswith(HIGH_TEXT)
+    # Only a comment that says nothing about Business Service resilience explains what the tier scores.
+    assert (SCORES_THE_PLAN in tail) == (head is BASE)
+    assert with_forecast.gates == without.gates == any(f.severity == "gating" for f in findings)
+
+
+@pytest.mark.covers("14.1:verify")
+def test_a_high_tier_never_gates():
+    assert not _forecast().gates
+
+
+@pytest.mark.covers("14.1:verify")
+@pytest.mark.parametrize(
+    "planned",
+    [({}, {}), (PG_BASE, PG_BASE), ({}, {"aws_iam_role.x": {"type": "aws_iam_role", "component": None, "values": {}}})],
+    ids=["no-plans", "no-change", "untagged-only"],
+)
+def test_no_planned_change_to_a_component_has_no_forecast(planned):
+    tiers = (TierResult("1.0.0", "low", ()),)
+    assessment = _forecast(tiers=tiers, planned=planned)
+    assert assessment.forecast is None
+    assert assessment.comment == f"{MARKER}\n{NO_CHANGE}\n"
+
+
+@pytest.mark.covers("14.1:verify")
+@pytest.mark.parametrize(
+    ("tier_data", "tiers", "match"),
+    [
+        (TIER_DATA, (), "0 change-risk-tier results with tier data"),
+        (TIER_DATA, (HIGH, HIGH), "2 change-risk-tier results with tier data"),
+        (None, (HIGH,), "1 change-risk-tier result"),
+    ],
+    ids=["none-with-data", "two-with-data", "one-without-data"],
+)
+def test_a_tier_result_count_the_tier_data_rules_out_is_an_internal_error(tier_data, tiers, match):
+    with pytest.raises(TierResultCount, match=match):
+        _forecast(tiers=tiers, tier_data=tier_data)
+
+
+@pytest.mark.covers("14.1:verify")
+def test_score_returns_the_one_result_or_none_without_tier_data():
+    assert score({"change_risk_tier": TIER_DATA}, (HIGH,)) is HIGH
+    assert score({"change_risk_tier": None}, ()) is None
+
+
+@pytest.mark.covers("14.1:AC-2")
+def test_the_forecast_dumps_to_identical_canonical_json_that_fits_its_schema():
+    first, second = _forecast().forecast, _forecast(records=list(reversed(RECORDS))).forecast
+    assert first is not None and second is not None
+    raw = canonical_json_bytes(first.model_dump(mode="json"))
+    assert raw == canonical_json_bytes(second.model_dump(mode="json"))
+    schema = json.loads((ROOT / "schemas/forecast.schema.json").read_text(encoding="utf-8"))
+    jsonschema.validate(json.loads(raw), schema)
+    assert json.loads(raw) == {
+        "change_risk_tier_version": "1.0.0",
+        "tier": "high",
+        "signals": [{"id": "stateful-replace", "message": HIGH.signals[0]["message"]}],
+    }

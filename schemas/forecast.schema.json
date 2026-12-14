@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "Signal": {
+      "additionalProperties": false,
+      "description": "One reason the `change-risk-tier` Policy gave for the tier, such as a replace of a stateful resource.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "message"
+      ],
+      "title": "Signal",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.",
+  "properties": {
+    "change_risk_tier_version": {
+      "minLength": 1,
+      "title": "Change Risk Tier Version",
+      "type": "string"
+    },
+    "signals": {
+      "items": {
+        "$ref": "#/$defs/Signal"
+      },
+      "title": "Signals",
+      "type": "array"
+    },
+    "tier": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Tier",
+      "type": "string"
+    }
+  },
+  "required": [
+    "change_risk_tier_version",
+    "tier",
+    "signals"
+  ],
+  "title": "Forecast",
+  "type": "object"
+}

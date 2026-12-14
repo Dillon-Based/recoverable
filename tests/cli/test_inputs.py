@@ -27,6 +27,7 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
         slos=ROOT / "slo/slos.yaml",
         sli=ROOT / "slo/sli",
         runbook_templates=ROOT / "templates/runbook",
+        tier_data=ROOT / "policies/change-risk-tier.yaml",
     )
 
     assert set(inputs.catalog.services)
@@ -34,6 +35,7 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
     assert inputs.graph_bytes == GRAPH.read_bytes()
     assert inputs.records and inputs.control_map.frameworks and inputs.slos and inputs.sli_points
     assert {"runbook.md.j2", "recovery/generic.md.j2"} <= set(inputs.runbook_templates)
+    assert inputs.tier_data is not None and "aws_db_instance" in inputs.tier_data["stateful_types"]
 
 
 def test_an_input_that_was_not_named_is_a_programming_error() -> None:
@@ -47,6 +49,10 @@ def test_a_missing_ledger_or_sli_directory_is_empty(tmp_path: Path) -> None:
     inputs = load_inputs(ledger=tmp_path / "no-ledger", sli=tmp_path / "no-sli")
 
     assert (inputs.records, inputs.sli_points) == ([], ())
+
+
+def test_missing_tier_data_is_none_a_base_from_before_the_forecast(tmp_path: Path) -> None:
+    assert load_inputs(tier_data=tmp_path / "change-risk-tier.yaml").tier_data is None
 
 
 def test_only_the_incomplete_catalog_accepts_a_business_service_without_probe_or_impact_tolerance(
@@ -154,6 +160,27 @@ def _sli_bad_file(tmp: Path):
     return {"sli": tmp / "sli"}, path, ""
 
 
+def _tier_data_bad_yaml(tmp: Path):
+    path = _file(tmp / "change-risk-tier.yaml", "stateful_types: [\n")
+    return {"tier_data": path}, path, "while parsing"
+
+
+def _tier_data_bad_field(tmp: Path):
+    path = _file(tmp / "change-risk-tier.yaml", "version: true\nstateful_types: []\nforce_replace: {}\n")
+    return {"tier_data": path}, path, "not valid tier data: "
+
+
+def _tier_data_force_replace_not_stateful(tmp: Path):
+    text = "version: 1\nstateful_types: [aws_db_instance]\nforce_replace:\n  aws_db_instances: [db_name]\n"
+    path = _file(tmp / "change-risk-tier.yaml", text)
+    return {"tier_data": path}, path, "aws_db_instances not in stateful_types"
+
+
+def _tier_data_not_utf8(tmp: Path):
+    path = _file(tmp / "change-risk-tier.yaml", b"\xff")
+    return {"tier_data": path}, path, "codec can't decode"
+
+
 def _templates_without_runbook(tmp: Path):
     path = tmp / "templates"
     path.mkdir()
@@ -184,6 +211,10 @@ def _templates_without_generic_recovery(tmp: Path):
         _sli_bad_file,
         _templates_without_runbook,
         _templates_without_generic_recovery,
+        _tier_data_bad_yaml,
+        _tier_data_bad_field,
+        _tier_data_force_replace_not_stateful,
+        _tier_data_not_utf8,
     ],
 )
 def test_an_unusable_input_is_reported_once_at_its_exact_path(tmp_path: Path, fault: Fault) -> None:

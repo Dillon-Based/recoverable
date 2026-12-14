@@ -5,7 +5,7 @@ A command asks for what it needs in one call, so either every input is usable or
     inputs = load_inputs(catalog=catalog, graph=graph, ledger=ledger)
     render(inputs.graph, inputs.catalog, inputs.records, ...)
 
-The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates;
+The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates, tier data;
 the first unusable one is reported (the catalog reports every one of its own errors).
 Reading an input that was not asked for raises NotRequested, a programming error.
 """
@@ -29,6 +29,7 @@ from recoverable.cli.errors import UnusableInput
 from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.model.catalog import Catalog, CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
+from recoverable.core.model.forecast import TierData
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
@@ -99,6 +100,11 @@ class Inputs:
         """Every `*.j2` under the directory and its `recovery/`, keyed by relative name."""
         return self._get("runbook_templates")
 
+    @property
+    def tier_data(self) -> dict[str, Any] | None:
+        """The `change-risk-tier` Policy's data as JSON values; None when the file does not exist (a base from before it)."""
+        return self._get("tier_data")
+
 
 def load_inputs(
     *,
@@ -111,6 +117,7 @@ def load_inputs(
     slos: Path | None = None,
     sli: Path | None = None,
     runbook_templates: Path | None = None,
+    tier_data: Path | None = None,
 ) -> Inputs:
     """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
 
@@ -138,7 +145,26 @@ def load_inputs(
         values["sli_points"] = _adapter(sli, load_sli_points)
     if runbook_templates is not None:
         values["runbook_templates"] = _runbook_templates(runbook_templates)
+    if tier_data is not None:
+        values["tier_data"] = _tier_data(tier_data)
     return Inputs(values)
+
+
+def _tier_data(path: Path) -> dict[str, Any] | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeError) as exc:
+        raise UnusableInput(path, exc) from exc
+    try:
+        return TierData.model_validate(yaml.safe_load(text)).model_dump(mode="json")
+    except yaml.YAMLError as exc:
+        raise UnusableInput(path, exc) from exc
+    except ValidationError as exc:
+        raise UnusableInput(
+            path, f"not valid tier data: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}"
+        ) from exc
 
 
 def _catalog(path: Path, *, complete: bool) -> Catalog:

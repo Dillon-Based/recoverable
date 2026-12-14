@@ -328,12 +328,34 @@ def test_the_committed_plan_has_no_untagged_taggable_resource() -> None:
 
 
 def test_one_read_gives_the_snapshot_and_the_resources_of_the_two_separate_reads(tmp_path: Path) -> None:
-    from recoverable.adapters.terraform import planned_resources, read_plan_with_resources
+    from recoverable.adapters.terraform import planned_resources, planned_values, read_plan_with_resources
 
-    snapshot, resources = read_plan_with_resources(plans.COMMITTED_PLAN)
+    snapshot, resources, values = read_plan_with_resources(plans.COMMITTED_PLAN)
     assert snapshot == read_plan(plans.COMMITTED_PLAN)
     assert resources == planned_resources(plans.COMMITTED_PLAN)
+    assert values == planned_values(plans.COMMITTED_PLAN)
     nested = tmp_path / "nested.json"
     nested.write_text(json.dumps({**plan([], []), "planned_values": {"root_module": {"child_modules": [{}]}}}))
     with pytest.raises(TerraformPlanError, match="child modules"):
         read_plan_with_resources(nested)
+
+
+def test_planned_values_key_each_managed_resource_by_address_with_its_component() -> None:
+    from recoverable.adapters.terraform import planned_values
+
+    values = planned_values(plans.COMMITTED_PLAN)
+    postgres = values["aws_db_instance.postgres"]
+    assert postgres["type"] == "aws_db_instance" and postgres["component"] == "postgres"
+    assert postgres["values"]["identifier"] == "recoverable-postgres"
+    assert values["aws_ecs_cluster.demo"]["component"] is None  # _platform
+    assert values["aws_iam_role_policy.fis_experiment"]["component"] is None  # untagged
+    assert all(address.count(".") >= 1 for address in values)
+
+
+def test_planned_values_refuse_child_modules(tmp_path: Path) -> None:
+    from recoverable.adapters.terraform import planned_values
+
+    nested = tmp_path / "nested.json"
+    nested.write_text(json.dumps({**plan([], []), "planned_values": {"root_module": {"child_modules": [{}]}}}))
+    with pytest.raises(TerraformPlanError, match="child modules"):
+        planned_values(nested)

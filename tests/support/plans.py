@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 from typing import Any
 
@@ -96,3 +97,33 @@ def with_planned_resource(document: dict[str, Any], address: str, tags_all: dict
         {"address": address, "mode": "managed", "type": resource_type, "name": name, "values": values}
     )
     return head
+
+
+def _with_values(document: dict[str, Any], address: str, **values: Any) -> dict[str, Any]:
+    head = copy.deepcopy(document)
+    for entry in head["planned_values"]["root_module"]["resources"]:
+        if entry["address"] == address:
+            entry["values"].update(values)
+            return head
+    raise ValueError(f"the plan has no {address}")
+
+
+def with_postgres_identifier(document: dict[str, Any], identifier: str = "recoverable-ledger-db") -> dict[str, Any]:
+    """A copy of `document` that renames `aws_db_instance.postgres`: an in-place update in hashicorp/aws 5.x."""
+    return _with_values(document, "aws_db_instance.postgres", identifier=identifier)
+
+
+def with_postgres_replaced(document: dict[str, Any]) -> dict[str, Any]:
+    """A copy of `document` that turns on `storage_encrypted` for `aws_db_instance.postgres`, which forces a replace."""
+    return _with_values(document, "aws_db_instance.postgres", storage_encrypted=True)
+
+
+def with_platform_change(document: dict[str, Any]) -> dict[str, Any]:
+    """A copy of `document` that changes only `_platform` and untagged resources."""
+    head = _with_values(document, "aws_cloudwatch_log_group.api", retention_in_days=30)
+    return with_planned_resource(head, "aws_iam_role.extra", None)
+
+
+def committed() -> dict[str, Any]:
+    """The committed plan, freshly parsed."""
+    return json.loads(COMMITTED_PLAN.read_text(encoding="utf-8"))

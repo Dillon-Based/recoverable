@@ -178,6 +178,15 @@ def blast_radius(graph: Graph, component: str) -> tuple[str, ...]:
     return tuple(sorted({d.business_service for d in graph.dependencies if d.component == component}))
 
 
+def critical_blast_radius(graph: Graph) -> dict[str, tuple[str, ...]]:
+    """Each Component that any Business Service critically depends on, with those Business Services, sorted."""
+    radius: dict[str, set[str]] = {}
+    for d in graph.dependencies:
+        if d.critical:
+            radius.setdefault(d.component, set()).add(d.business_service)
+    return {component: tuple(sorted(radius[component])) for component in sorted(radius)}
+
+
 def concentration_risks(graph: Graph) -> tuple[str, ...]:
     """The Components that two or more Business Services critically depend on."""
     critical = Counter(d.component for d in graph.dependencies if d.critical)
