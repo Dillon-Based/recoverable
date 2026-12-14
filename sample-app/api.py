@@ -1,9 +1,10 @@
 """`api`: the estate's public edge. Serves /health for the ALB and Probes and
 forwards the payment path to `payments-svc`."""
+
 import os
-import telemetry
 from urllib.parse import urlsplit
 
+import telemetry
 from common import DownstreamError, HttpClient, JsonHandler, payment_id_from_path, serve
 
 

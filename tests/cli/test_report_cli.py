@@ -20,11 +20,28 @@ AS_OF = "2026-12-07T12:00:00Z"
 pytestmark = pytest.mark.p1
 
 
-def _run(*args: str, graph: Path = GRAPH, catalog: Path = CATALOG, ledger: Path = LEDGER) -> subprocess.CompletedProcess[str]:
+def _run(
+    *args: str, graph: Path = GRAPH, catalog: Path = CATALOG, ledger: Path = LEDGER
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "report",
-         "--graph", str(graph), "--catalog", str(catalog), "--ledger", str(ledger), "--as-of", AS_OF, *args],
-        cwd=ROOT, capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "report",
+            "--graph",
+            str(graph),
+            "--catalog",
+            str(catalog),
+            "--ledger",
+            str(ledger),
+            "--as-of",
+            AS_OF,
+            *args,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -130,8 +147,12 @@ def test_catalog_service_absent_from_graph_names_it(tmp_path):
 
 @pytest.mark.covers("7.1:AC-5", "8.2:verify", "8.3:verify")
 def test_schemas_check_passes():
-    result = subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "schemas", "--check"],
-                            cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "schemas", "--check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 0, result.stderr
 
 

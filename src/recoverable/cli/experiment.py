@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import signal
 import sys
 from collections.abc import Callable, Mapping
@@ -25,8 +26,8 @@ from recoverable.core.experiment import (
     Clock,
     ExperimentRefused,
     parse_experiments,
+    run_experiment,
 )
-from recoverable.core.experiment import run_experiment
 from recoverable.core.graph import blast_radius
 
 REGION = "us-east-1"
@@ -43,7 +44,10 @@ def aws_clients(region: str = REGION) -> dict[str, Any]:
     import boto3
 
     names = {
-        "elbv2": "elbv2", "ssm": "ssm", "fis": "fis", "sts": "sts",
+        "elbv2": "elbv2",
+        "ssm": "ssm",
+        "fis": "fis",
+        "sts": "sts",
         "tagging": "resourcegroupstaggingapi",
     }
     return {key: boto3.client(service, region_name=region) for key, service in names.items()}
@@ -108,14 +112,20 @@ def experiment(
 
     written: list[Path] = []
     previous = None
-    try:
+    with contextlib.suppress(ValueError):  # not the main thread
         previous = signal.signal(signal.SIGTERM, _sigterm_as_interrupt)
-    except ValueError:  # not the main thread
-        pass
     try:
         record = run_experiment(
-            spec, graph_json, tolerances, injector, sources, tags, clock, control_map,
-            run_id=mint_ulid(), record_id=mint_ulid(),
+            spec,
+            graph_json,
+            tolerances,
+            injector,
+            sources,
+            tags,
+            clock,
+            control_map,
+            run_id=mint_ulid(),
+            record_id=mint_ulid(),
             sink=lambda rec: written.append(write_record(ledger, rec)),
         )
     except KeyboardInterrupt:
@@ -124,7 +134,9 @@ def experiment(
     except (ExperimentRefused, BaselineNotReached, EstateError, ValueError, OSError) as exc:
         _error(exc)
     except Exception as exc:  # noqa: BLE001 - AWS errors; rollback was attempted (3 tries)
-        _error(f"AWS: {exc} (if the fault may still be active, set the switch back to ok or stop the FIS experiment by hand)")
+        _error(
+            f"AWS: {exc} (if the fault may still be active, set the switch back to ok or stop the FIS experiment by hand)"
+        )
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
@@ -138,8 +150,10 @@ def experiment(
     print(f"{written[0]}: written")
     try:
         runbooks(graph, catalog, clock.now(), out, templates, ledger, only=services)
-    except (SystemExit, KeyboardInterrupt, Exception) as exc:
-        detail = exc if isinstance(exc, Exception) else f"exit {exc.code}" if isinstance(exc, SystemExit) else "interrupted"
+    except (SystemExit, KeyboardInterrupt, Exception) as exc:  # noqa: BLE001 - the record is kept; say so before exiting
+        detail = (
+            exc if isinstance(exc, Exception) else f"exit {exc.code}" if isinstance(exc, SystemExit) else "interrupted"
+        )
         print(
             f"record kept at {written[0]}, but the Runbooks were not refreshed ({detail}); run `recoverable runbooks`",
             file=sys.stderr,

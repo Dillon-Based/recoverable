@@ -1,11 +1,14 @@
 """Offline checks for staging the captured fixture corpus."""
+
 import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location("capture_fixtures", Path(__file__).resolve().parents[1] / "scripts/capture-fixtures.py")
+spec = importlib.util.spec_from_file_location(
+    "capture_fixtures", Path(__file__).resolve().parents[1] / "scripts/capture-fixtures.py"
+)
 capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
 
@@ -13,9 +16,25 @@ spec.loader.exec_module(capture)
 def inputs(path):
     data = {
         "estate": {"planned_values": {"root_module": {"resources": []}}, "prior_state": {"name": "caller"}},
-        "untagged": {"planned_values": {"root_module": {"resources": [{"type": "aws_s3_bucket", "values": {"tags": None}}]}}},
-        "state": {"resources": [{"type": "aws_ssm_parameter", "instances": [{"attributes": {"value": "secret-value"}, "sensitive_attributes": [[{"type": "get_attr", "value": "value"}]]}]}]},
-        "trace": {"resourceSpans": [{"value": "secret-value", "account": "123456789012", "revoke_rules_on_delete": "keep"}]},
+        "untagged": {
+            "planned_values": {"root_module": {"resources": [{"type": "aws_s3_bucket", "values": {"tags": None}}]}}
+        },
+        "state": {
+            "resources": [
+                {
+                    "type": "aws_ssm_parameter",
+                    "instances": [
+                        {
+                            "attributes": {"value": "secret-value"},
+                            "sensitive_attributes": [[{"type": "get_attr", "value": "value"}]],
+                        }
+                    ],
+                }
+            ]
+        },
+        "trace": {
+            "resourceSpans": [{"value": "secret-value", "account": "123456789012", "revoke_rules_on_delete": "keep"}]
+        },
     }
     for name, value in data.items():
         (path / f"{name}.json").write_text(json.dumps(value))
@@ -55,7 +74,7 @@ def test_failure_does_not_replace_existing_corpus(tmp_path, monkeypatch, failure
     elif failure == "scan":
         monkeypatch.setattr(capture, "fixture_leaks", lambda _: ["unsafe fixture"])
     else:
-        (source / "trace.json").write_text('{}')
+        (source / "trace.json").write_text("{}")
     with pytest.raises((OSError, ValueError)):
         capture.publish(source, dest)
     assert old.read_text() == "old"
@@ -68,7 +87,9 @@ def test_failure_does_not_replace_existing_corpus(tmp_path, monkeypatch, failure
     [("none", 2, True, True), ("plan", 1, False, False), ("state", 2, True, False), ("trace", 2, True, True)],
 )
 @pytest.mark.covers("1.11:AC-1", "1.11:AC-2", "1.11:AC-3")
-def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp_path, fail_at, plans, state_pull, list_objects):
+def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(
+    tmp_path, fail_at, plans, state_pull, list_objects
+):
     import os
     import shutil
     import subprocess
@@ -86,7 +107,7 @@ def test_capture_shell_isolates_plans_and_stops_before_publishing_on_failure(tmp
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "commands"
-    fake = '''#!/bin/sh
+    fake = """#!/bin/sh
 printf '%s\\n' "$0 $*" >> "$CALL_LOG"
 case "$*" in
   *"/untagged init "*)
@@ -100,13 +121,14 @@ case "$*" in
   *"list-objects-v2"*) [ "$FAIL_AT" != trace ] || exit 1; printf '{}' ;;
   *"select-trace"*) printf 'traces/object' ;;
 esac
-'''
+"""
     for name in ("terraform", "aws", "uv"):
         path = bin_dir / name
         path.write_text(fake)
         path.chmod(0o755)
-    env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", CALL_LOG=str(log), FAIL_AT=fail_at,
-               TMPDIR=str(tmp_path))
+    env = dict(
+        os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", CALL_LOG=str(log), FAIL_AT=fail_at, TMPDIR=str(tmp_path)
+    )
     result = subprocess.run(["bash", str(root / "scripts/plan-fixture.sh")], env=env, capture_output=True)
     calls = log.read_text()
     assert (result.returncode == 0) == (fail_at == "none")
@@ -123,7 +145,9 @@ def test_short_ssm_setting_keeps_unrelated_words(tmp_path):
     source.mkdir()
     inputs(source)
     state = json.loads((source / "state.json").read_text())
-    state["resources"][0]["instances"][0]["attributes"].update({"name": "/recoverable/card-network/mode", "type": "String", "value": "ok"})
+    state["resources"][0]["instances"][0]["attributes"].update(
+        {"name": "/recoverable/card-network/mode", "type": "String", "value": "ok"}
+    )
     (source / "state.json").write_text(json.dumps(state))
     trace = json.loads((source / "trace.json").read_text())
     trace["resourceSpans"][0]["mode"] = "mode=ok_enabled"

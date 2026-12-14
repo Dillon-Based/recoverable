@@ -11,6 +11,8 @@ import pytest
 
 from recoverable.adapters.ledger_store import load_records
 from tests.builders import FIXTURE_LEDGER_CASES, dependency, result
+from tests.support.ledger_sql import COVERAGE as QUERY
+from tests.support.ledger_sql import COVERAGE_HEADER as HEADER
 from tests.support.ledger_sql import (
     FIXTURES,
     GRAPH,
@@ -21,8 +23,6 @@ from tests.support.ledger_sql import (
     utc,
     write_record,
 )
-from tests.support.ledger_sql import COVERAGE as QUERY
-from tests.support.ledger_sql import COVERAGE_HEADER as HEADER
 
 pytestmark = pytest.mark.covers("12.4:verify")
 
@@ -145,7 +145,9 @@ def test_a_latest_aborted_result_is_not_counted(run, repo_root, tmp_path, pair):
 
 @pytest.mark.p2
 @pytest.mark.parametrize(("seconds_before", "count"), [(0, 1), (1, 0)])
-def test_as_of_cuts_off_later_records_and_counts_one_at_that_instant(run, repo_root, tmp_path, pair, seconds_before, count):
+def test_as_of_cuts_off_later_records_and_counts_one_at_that_instant(
+    run, repo_root, tmp_path, pair, seconds_before, count
+):
     ledger = tmp_path / "ledger"
     newer = RECORDED + timedelta(days=1)
     _one(repo_root, ledger, 1, RECORDED, passed=False)

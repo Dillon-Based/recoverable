@@ -35,24 +35,47 @@ MUTATIONS = {
     ("ec2:AuthorizeSecurityGroupIngress", EC2_GROUPS): RESOURCE_TAG,
     ("rds:RebootDBInstance", f"arn:aws:rds:us-east-1:{ACCOUNT}:db:*"): RESOURCE_TAG,
     ("ssm:SendCommand", BLACKHOLE_DOCUMENT): None,
-    ("ssm:SendCommand", f"arn:aws:ssm:us-east-1:{ACCOUNT}:managed-instance/*"):
-        {"StringLike": {"ssm:resourceTag/ECS_TASK_ARN": DEMO_TASKS}},
+    ("ssm:SendCommand", f"arn:aws:ssm:us-east-1:{ACCOUNT}:managed-instance/*"): {
+        "StringLike": {"ssm:resourceTag/ECS_TASK_ARN": DEMO_TASKS}
+    },
     ("ssm:PutParameter", SWITCH): None,
 }
 READ_ACTION = re.compile(r"^[a-z0-9-]+:(Describe|Get|List)[A-Za-z]+$")
 # Pinned exactly: ssm:GetParameters or s3:GetObject would expose the DSN or estate state.
-EXPERIMENT_READS = """
-    ec2:DescribeAvailabilityZones ec2:DescribeNetworkInterfaces ec2:DescribeSecurityGroupRules
-    ec2:DescribeSecurityGroups ec2:DescribeSubnets ecs:DescribeClusters ecs:DescribeServices
-    ecs:DescribeTaskDefinition ecs:DescribeTasks ecs:ListServices ecs:ListTagsForResource ecs:ListTasks
-    elasticloadbalancing:DescribeLoadBalancers elasticloadbalancing:DescribeTags
-    elasticloadbalancing:DescribeTargetGroups elasticloadbalancing:DescribeTargetHealth
-    fis:GetAction fis:GetExperiment fis:GetExperimentTemplate fis:ListActions
-    fis:ListExperimentResolvedTargets fis:ListExperimentTemplates fis:ListExperiments
-    fis:ListTagsForResource rds:DescribeDBInstances rds:DescribeEvents rds:ListTagsForResource
-    ssm:DescribeInstanceInformation ssm:GetCommandInvocation ssm:ListCommandInvocations
-    ssm:ListCommands tag:GetResources
-""".split()
+EXPERIMENT_READS = [
+    "ec2:DescribeAvailabilityZones",
+    "ec2:DescribeNetworkInterfaces",
+    "ec2:DescribeSecurityGroupRules",
+    "ec2:DescribeSecurityGroups",
+    "ec2:DescribeSubnets",
+    "ecs:DescribeClusters",
+    "ecs:DescribeServices",
+    "ecs:DescribeTaskDefinition",
+    "ecs:DescribeTasks",
+    "ecs:ListServices",
+    "ecs:ListTagsForResource",
+    "ecs:ListTasks",
+    "elasticloadbalancing:DescribeLoadBalancers",
+    "elasticloadbalancing:DescribeTags",
+    "elasticloadbalancing:DescribeTargetGroups",
+    "elasticloadbalancing:DescribeTargetHealth",
+    "fis:GetAction",
+    "fis:GetExperiment",
+    "fis:GetExperimentTemplate",
+    "fis:ListActions",
+    "fis:ListExperimentResolvedTargets",
+    "fis:ListExperimentTemplates",
+    "fis:ListExperiments",
+    "fis:ListTagsForResource",
+    "rds:DescribeDBInstances",
+    "rds:DescribeEvents",
+    "rds:ListTagsForResource",
+    "ssm:DescribeInstanceInformation",
+    "ssm:GetCommandInvocation",
+    "ssm:ListCommandInvocations",
+    "ssm:ListCommands",
+    "tag:GetResources",
+]
 
 
 def _plan(repo_root: Path, layer: str = "bootstrap") -> dict:
@@ -86,8 +109,12 @@ def _policy(plan: dict, role: str) -> list[dict]:
 def _assert_only_these_roles_and_policies(plan: dict) -> None:
     """No third role, and nothing grants beyond the two inline policies."""
     iam = sorted(a for a, r in _managed(plan).items() if r["type"].startswith("aws_iam_"))
-    assert iam == ["aws_iam_role.check", "aws_iam_role.experiment",
-                   "aws_iam_role_policy.check", "aws_iam_role_policy.experiment"]
+    assert iam == [
+        "aws_iam_role.check",
+        "aws_iam_role.experiment",
+        "aws_iam_role_policy.check",
+        "aws_iam_role_policy.experiment",
+    ]
     for role in ("check", "experiment"):
         after = _after(plan, f"aws_iam_role.{role}")
         assert after["name"] == f"recoverable-{role}"
@@ -97,15 +124,19 @@ def _assert_only_these_roles_and_policies(plan: dict) -> None:
 
 def _assert_trust(plan: dict, role: str, context: str) -> None:
     statements = _statements(_after(plan, f"aws_iam_role.{role}")["assume_role_policy"])
-    assert statements == [{
-        "Effect": "Allow",
-        "Action": "sts:AssumeRoleWithWebIdentity",
-        "Principal": {"Federated": OIDC_PROVIDER},
-        "Condition": {"StringEquals": {
-            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-            "token.actions.githubusercontent.com:sub": f"{SUBJECT}:{context}",
-        }},
-    }]
+    assert statements == [
+        {
+            "Effect": "Allow",
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Principal": {"Federated": OIDC_PROVIDER},
+            "Condition": {
+                "StringEquals": {
+                    "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                    "token.actions.githubusercontent.com:sub": f"{SUBJECT}:{context}",
+                }
+            },
+        }
+    ]
 
 
 def _assert_check_role(plan: dict) -> None:
@@ -124,10 +155,12 @@ def _assert_experiment_trust(plan: dict) -> None:
 
 def _assert_mutations_are_conditioned(plan: dict) -> None:
     found, reads = set(), set()
-    triples = [(statement, action, resource)
-               for statement in _policy(plan, "experiment")
-               for action in _list(statement["Action"])
-               for resource in _list(statement["Resource"])]
+    triples = [
+        (statement, action, resource)
+        for statement in _policy(plan, "experiment")
+        for action in _list(statement["Action"])
+        for resource in _list(statement["Resource"])
+    ]
     for statement, action, resource in triples:
         assert "*" not in action and "?" not in action, action
         if action in ("ssm:GetParameter", "ssm:ListTagsForResource"):
@@ -144,13 +177,22 @@ def _assert_mutations_are_conditioned(plan: dict) -> None:
 
 def _assert_put_parameter_is_only_the_switch(plan: dict) -> None:
     for role in ("check", "experiment"):
-        resources = [r for s in _policy(plan, role) for a in _list(s["Action"])
-                     if a == "ssm:PutParameter" for r in _list(s["Resource"])]
+        resources = [
+            r
+            for s in _policy(plan, role)
+            for a in _list(s["Action"])
+            if a == "ssm:PutParameter"
+            for r in _list(s["Resource"])
+        ]
         assert resources == ([SWITCH] if role == "experiment" else [])
 
 
-P0_003 = (_assert_check_role, _assert_experiment_trust,
-          _assert_mutations_are_conditioned, _assert_put_parameter_is_only_the_switch)
+P0_003 = (
+    _assert_check_role,
+    _assert_experiment_trust,
+    _assert_mutations_are_conditioned,
+    _assert_put_parameter_is_only_the_switch,
+)
 
 
 @pytest.mark.p0
@@ -176,55 +218,97 @@ def _experiment(edit: Callable[[list], None]) -> Callable[[dict], None]:
 
 
 def _trust(role: str, edit: Callable[[dict], None]) -> Callable[[dict], None]:
-    return lambda plan: _edit_policy(plan, f"aws_iam_role.{role}", "assume_role_policy",
-                                     lambda statements: edit(statements[0]))
+    return lambda plan: _edit_policy(
+        plan, f"aws_iam_role.{role}", "assume_role_policy", lambda statements: edit(statements[0])
+    )
 
 
 def _check_action(action: str) -> Callable[[dict], None]:
-    return lambda plan: _edit_policy(plan, "aws_iam_role_policy.check", "policy",
-                                     lambda statements: statements[0]["Action"].append(action))
+    return lambda plan: _edit_policy(
+        plan, "aws_iam_role_policy.check", "policy", lambda statements: statements[0]["Action"].append(action)
+    )
 
 
 def _attach_managed_policy(plan: dict) -> None:
-    plan["resource_changes"].append({
-        "address": "aws_iam_role_policy_attachment.check", "mode": "managed",
-        "type": "aws_iam_role_policy_attachment",
-        "change": {"after": {"policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}},
-    })
+    plan["resource_changes"].append(
+        {
+            "address": "aws_iam_role_policy_attachment.check",
+            "mode": "managed",
+            "type": "aws_iam_role_policy_attachment",
+            "change": {"after": {"policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}},
+        }
+    )
 
 
 REGRESSIONS = {
     "check role injects": (_assert_check_role, _check_action("fis:StartExperiment")),
     "check role reads state": (_assert_check_role, _check_action("s3:GetObject")),
     "check role gets a managed policy": (_assert_check_role, _attach_managed_policy),
-    "check role trusts any ref": (_assert_check_role, _trust("check", lambda s: s.update(
-        Condition={"StringLike": {"token.actions.githubusercontent.com:sub": f"{SUBJECT}:*"}}))),
-    "experiment role trusts pull requests": (_assert_experiment_trust, _trust(
-        "experiment", lambda s: s["Condition"]["StringEquals"].update(
-            {"token.actions.githubusercontent.com:sub":
-             [f"{SUBJECT}:environment:experiments", f"{SUBJECT}:pull_request"]}))),
-    "untagged template startable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "StartFromDemoTemplate").pop("Condition"))),
-    "templates taggable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "TagExperiment").update(Resource=f"{FIS}:*"))),
-    "untagged task stoppable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "StopDemoTask").pop("Condition"))),
-    "any instance commandable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "SendToDemoTaskInstances").pop("Condition"))),
-    "any document sendable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "SendBlackholeDocument").update(Resource="*"))),
-    "wildcard action": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "Reads")["Action"].append("ssm:*"))),
-    "any parameter readable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParameter"))),
-    "any parameter's tags readable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "Reads")["Action"].append("ssm:ListTagsForResource"))),
-    "parameters readable by path": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParametersByPath"))),
-    "estate state readable": (_assert_mutations_are_conditioned, _experiment(
-        lambda s: _statement(s, "Reads")["Action"].append("s3:GetObject"))),
-    "any parameter writable": (_assert_put_parameter_is_only_the_switch, _experiment(
-        lambda s: _statement(s, "CardNetworkSwitch").update(Resource="*"))),
+    "check role trusts any ref": (
+        _assert_check_role,
+        _trust(
+            "check",
+            lambda s: s.update(Condition={"StringLike": {"token.actions.githubusercontent.com:sub": f"{SUBJECT}:*"}}),
+        ),
+    ),
+    "experiment role trusts pull requests": (
+        _assert_experiment_trust,
+        _trust(
+            "experiment",
+            lambda s: s["Condition"]["StringEquals"].update(
+                {
+                    "token.actions.githubusercontent.com:sub": [
+                        f"{SUBJECT}:environment:experiments",
+                        f"{SUBJECT}:pull_request",
+                    ]
+                }
+            ),
+        ),
+    ),
+    "untagged template startable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "StartFromDemoTemplate").pop("Condition")),
+    ),
+    "templates taggable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "TagExperiment").update(Resource=f"{FIS}:*")),
+    ),
+    "untagged task stoppable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "StopDemoTask").pop("Condition")),
+    ),
+    "any instance commandable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "SendToDemoTaskInstances").pop("Condition")),
+    ),
+    "any document sendable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "SendBlackholeDocument").update(Resource="*")),
+    ),
+    "wildcard action": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "Reads")["Action"].append("ssm:*")),
+    ),
+    "any parameter readable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParameter")),
+    ),
+    "any parameter's tags readable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "Reads")["Action"].append("ssm:ListTagsForResource")),
+    ),
+    "parameters readable by path": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "Reads")["Action"].append("ssm:GetParametersByPath")),
+    ),
+    "estate state readable": (
+        _assert_mutations_are_conditioned,
+        _experiment(lambda s: _statement(s, "Reads")["Action"].append("s3:GetObject")),
+    ),
+    "any parameter writable": (
+        _assert_put_parameter_is_only_the_switch,
+        _experiment(lambda s: _statement(s, "CardNetworkSwitch").update(Resource="*")),
+    ),
 }
 
 
@@ -243,8 +327,7 @@ def test_role_checks_reject_regressions(repo_root: Path, name: str) -> None:
 
 
 def _assert_current_source(plan: dict, bootstrap: Path) -> None:
-    files = sorted(bootstrap.glob("*.tf")) + [bootstrap / "tests/fixture.tftest.hcl",
-                                              bootstrap / ".terraform.lock.hcl"]
+    files = [*sorted(bootstrap.glob("*.tf")), bootstrap / "tests/fixture.tftest.hcl", bootstrap / ".terraform.lock.hcl"]
     current = {str(p.relative_to(bootstrap)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     assert current == plan["source_sha256"], "regenerate the bootstrap fixture (tests/README.md)"
 
@@ -258,8 +341,7 @@ def test_bootstrap_plan_matches_its_source(repo_root: Path) -> None:
 @pytest.mark.parametrize("name", ["identities.tf", "extra.tf"])
 def test_source_binding_rejects_an_edit(repo_root: Path, tmp_path: Path, name: str) -> None:
     bootstrap = tmp_path / "bootstrap"
-    shutil.copytree(repo_root / "infra/bootstrap", bootstrap,
-                    ignore=shutil.ignore_patterns(".terraform", "*.tfstate*"))
+    shutil.copytree(repo_root / "infra/bootstrap", bootstrap, ignore=shutil.ignore_patterns(".terraform", "*.tfstate*"))
     with (bootstrap / name).open("a") as source:
         source.write("\n# edited\n")
     with pytest.raises(AssertionError):
@@ -278,9 +360,12 @@ def _default_tags(source: str) -> str:
 
 
 def _resource_tag_keys(plan: dict) -> set[str]:
-    return {key for resource in _managed(plan).values()
-            for field in ("tags", "tags_all")
-            for key in (resource["change"]["after"] or {}).get(field) or {}}
+    return {
+        key
+        for resource in _managed(plan).values()
+        for field in ("tags", "tags_all")
+        for key in (resource["change"]["after"] or {}).get(field) or {}
+    }
 
 
 def _assert_estate_has_no_layer_tag(plan: dict, source: str) -> None:
@@ -324,7 +409,8 @@ def test_layer_tag_checks_reject_a_crossed_tag(repo_root: Path) -> None:
     with pytest.raises(AssertionError):
         _assert_bootstrap_has_no_demo_tag(bootstrap, _source(repo_root, "bootstrap"))
     crossed = _source(repo_root, "bootstrap").replace(
-        '"recoverable:layer" = "bootstrap" }', '"recoverable:demo" = "true" }')
+        '"recoverable:layer" = "bootstrap" }', '"recoverable:demo" = "true" }'
+    )
     with pytest.raises(AssertionError):
         _assert_bootstrap_has_no_demo_tag(_plan(repo_root), crossed)
 
@@ -339,7 +425,9 @@ def test_budget_alerts_on_forecast_and_actual_spend(repo_root: Path) -> None:
     assert (budget["limit_amount"], budget["limit_unit"], budget["time_unit"]) == ("50", "USD", "MONTHLY")
     assert budget["cost_filter"] == []
     assert sorted((n["notification_type"], n["threshold"]) for n in budget["notification"]) == [
-        ("ACTUAL", 100), ("FORECASTED", 80)]
+        ("ACTUAL", 100),
+        ("FORECASTED", 80),
+    ]
     assert {n["subscriber_email_addresses"] for n in budget["notification"]} == {"[REDACTED]"}
     variable = re.search(r'variable "budget_email" \{(.*?)\n\}', _source(repo_root, "bootstrap"), re.DOTALL)
     assert re.search(r"sensitive\s*=\s*true", variable[1]) and "default" not in variable[1]

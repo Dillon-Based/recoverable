@@ -24,6 +24,8 @@ The check CLI tests also need Conftest 0.71.1 on PATH (`brew install conftest`);
 | Debug a failure | `uv run pytest -x --pdb -p no:xdist tests/...` |
 | Coverage | `uv run pytest --cov --cov-report=term-missing` |
 | Import contract (AD-1) | `make lint-imports` |
+| Formatting and lint rules (ruff) | `make lint`; `make format` applies the safe fixes |
+| Type check (ty) | `make typecheck` |
 | Live verifications, after `make demo` | `make test-live` (sets `RECOVERABLE_LIVE=1`; records results, see below) |
 | Graph-database tests (local Neo4j in Docker) | `make graphdb-up`, `make test-graphdb`, `make graphdb-down` |
 | Mirror PR CI locally | `make ci-local` |
@@ -127,12 +129,20 @@ Mirror the source tree: a test for `recoverable.core.graph` goes in
 - **Name domain literals.** Use `builders.STARTING_IMPACT_TOLERANCE_S`, not a
   bare `180`, so a decision change touches one line.
 
+## Lint and type exceptions
+
+The rules live in `pyproject.toml` under `[tool.ruff]` and `[tool.ty]`. A deliberate
+exception names its rule and says why on the same line, `# noqa: S701 - Runbooks are
+Markdown, not HTML`, so a reviewer sees the reason next to the code. ty suppressions name
+ty's rule, `# ty: ignore[invalid-argument-type]`: ty reads the code in a mypy-style
+`# type: ignore[arg-type]` as one of its own rules, so that comment suppresses nothing.
+
 ## CI
 
 `.github/workflows/test.yml` runs on every pull request and push to `main`,
 with no AWS credentials: the schema drift check, P0 fail-fast, then all non-live
-tests in parallel with coverage and JUnit; separate jobs run `lint-imports` and
-gitleaks over full history. See `docs/ci.md`.
+tests in parallel with coverage and JUnit; separate jobs run `lint-imports`, ruff and
+ty, and gitleaks over full history. See `docs/ci.md`.
 
 ## Troubleshooting
 

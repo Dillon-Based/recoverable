@@ -3,6 +3,7 @@
 Each service builds a handler class from injected dependencies so tests can
 run it in-process with fakes; real clients are created only in `main()`.
 """
+
 import json
 import os
 from http.client import IncompleteRead
@@ -32,14 +33,14 @@ class HttpClient:
             telemetry.inject(propagated)
             return self._request(method, url, body, propagated)
 
-    def _request(self, method, url, body=None, headers=None):
+    def _request(self, method, url, body=None, headers=None):  # noqa: RET503 - the second attempt returns or raises
         data = None if body is None else json.dumps(body).encode()
-        request = Request(url, data=data, method=method, headers=dict(headers or {}))
+        request = Request(url, data=data, method=method, headers=dict(headers or {}))  # noqa: S310 - peer URLs come from the service's own environment
         if data is not None:
             request.add_header("Content-Type", "application/json")
         for attempt in range(2):
             try:
-                with urlopen(request, timeout=self.timeout) as response:
+                with urlopen(request, timeout=self.timeout) as response:  # noqa: S310 - peer URLs come from the service's own environment
                     return response.status, _decode(response.read())
             except HTTPError as error:
                 try:
@@ -50,7 +51,6 @@ class HttpClient:
             except (URLError, OSError, IncompleteRead) as error:
                 if attempt == 1:
                     raise DownstreamError(f"{method} {url}: {error}") from error
-
 
 
 def _decode(raw):
@@ -72,9 +72,11 @@ class JsonHandler(BaseHTTPRequestHandler):
         for method in ("GET", "POST"):
             handler = cls.__dict__.get(f"do_{method}")
             if handler is not None:
+
                 def wrapped(self, _handler=handler, _method=method):
                     with telemetry.server_span(_method, self.headers):
                         return _handler(self)
+
                 setattr(cls, f"do_{method}", wrapped)
 
     def send_json(self, status, payload):
@@ -120,11 +122,11 @@ def payment_id_from_path(path):
     prefix = "/payments/"
     if not path.startswith(prefix):
         return None
-    payment_id = path[len(prefix):]
+    payment_id = path[len(prefix) :]
     return payment_id if payment_id and "/" not in payment_id else None
 
 
-def make_server(handler_class, host="0.0.0.0", port=PORT):
+def make_server(handler_class, host="0.0.0.0", port=PORT):  # noqa: S104 - a container listens on every interface
     server = ThreadingHTTPServer((host, port), handler_class)
     server.daemon_threads = True
     return server

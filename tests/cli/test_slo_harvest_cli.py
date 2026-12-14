@@ -19,7 +19,14 @@ RUNS = "/repos/octo/demo/actions/workflows/resilience-check.yml/runs?status=comp
 pytestmark = pytest.mark.p1
 
 
-def _run(out: Path, api: str | None, token: str | None = "tok", repo: str | None = "octo/demo", slos: Path = SLOS, extra: tuple[str, ...] = ()):
+def _run(
+    out: Path,
+    api: str | None,
+    token: str | None = "tok",
+    repo: str | None = "octo/demo",
+    slos: Path = SLOS,
+    extra: tuple[str, ...] = (),
+):
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL", "GITHUB_REPOSITORY")}
     if token:
         env["GITHUB_TOKEN"] = token
@@ -28,9 +35,24 @@ def _run(out: Path, api: str | None, token: str | None = "tok", repo: str | None
     if repo:
         env["GITHUB_REPOSITORY"] = repo
     return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "slo", "harvest",
-         "--day", "2026-12-10", "--slos", str(slos), "--out", str(out), *extra],
-        cwd=ROOT, capture_output=True, text=True, env=env,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "slo",
+            "harvest",
+            "--day",
+            "2026-12-10",
+            "--slos",
+            str(slos),
+            "--out",
+            str(out),
+            *extra,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        env=env,
     )
 
 

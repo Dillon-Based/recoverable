@@ -25,7 +25,7 @@ def discovered(marker_expr: str) -> int:
 
 
 def executed(junit_path: str) -> int:
-    root = ET.parse(junit_path).getroot()
+    root = ET.parse(junit_path).getroot()  # noqa: S314 - the JUnit file pytest just wrote
     suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
     return sum(int(suite.get("tests", "0")) for suite in suites)
 

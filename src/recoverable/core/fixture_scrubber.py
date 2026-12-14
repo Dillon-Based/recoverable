@@ -26,8 +26,12 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
 
     def walk(node: Any, path: tuple[str | int, ...]) -> None:
         if isinstance(node, dict):
-            for value_key, mask_key in (("values", "sensitive_values"), ("value", "sensitive"),
-                                        ("before", "before_sensitive"), ("after", "after_sensitive")):
+            for value_key, mask_key in (
+                ("values", "sensitive_values"),
+                ("value", "sensitive"),
+                ("before", "before_sensitive"),
+                ("after", "after_sensitive"),
+            ):
                 if value_key in node and mask_key in node:
                     mark(node[value_key], node[mask_key], (*path, value_key), "terraform-sensitive")
             if node.get("type") == "random_password":
@@ -41,7 +45,12 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
                         if isinstance(instance, dict) and isinstance(instance.get("attributes"), dict):
                             attrs = instance["attributes"]
                             if "result" in attrs:
-                                mark(attrs["result"], True, (*path, "instances", index, "attributes", "result"), "password-result")
+                                mark(
+                                    attrs["result"],
+                                    True,
+                                    (*path, "instances", index, "attributes", "result"),
+                                    "password-result",
+                                )
                 change = node.get("change")
                 if isinstance(change, dict):
                     for side in ("before", "after"):
@@ -56,16 +65,19 @@ def sensitive_locations(document: Any) -> list[tuple[tuple[str | int, ...], Any,
                         continue
                     value = attributes
                     actual: tuple[str | int, ...] = (*path, "attributes")
-                    for part in parts:
-                        if isinstance(part, dict) and part.get("type") in ("get_attr", "index"):
-                            part = part.get("value")
-                        if isinstance(value, dict) and isinstance(part, str) and part in value:
-                            value = value[part]
-                        elif isinstance(value, list) and isinstance(part, int) and 0 <= part < len(value):
-                            value = value[part]
+                    for raw in parts:
+                        step = (
+                            raw.get("value")
+                            if isinstance(raw, dict) and raw.get("type") in ("get_attr", "index")
+                            else raw
+                        )
+                        if (isinstance(value, dict) and isinstance(step, str) and step in value) or (
+                            isinstance(value, list) and isinstance(step, int) and 0 <= step < len(value)
+                        ):
+                            value = value[step]
                         else:
                             break
-                        actual = (*actual, part)
+                        actual = (*actual, step)
                     else:
                         found[actual] = (value, "terraform-sensitive")
             for key, value in node.items():

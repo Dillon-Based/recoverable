@@ -11,6 +11,8 @@ import pytest
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
 from tests.builders import FIXTURE_LEDGER_CASES
+from tests.support.ledger_sql import CONTROLS_NOT_EVIDENCED as QUERY
+from tests.support.ledger_sql import CONTROLS_NOT_EVIDENCED_HEADER as HEADER
 from tests.support.ledger_sql import (
     FIXTURES,
     MERGED,
@@ -20,8 +22,6 @@ from tests.support.ledger_sql import (
     utc,
     write_record,
 )
-from tests.support.ledger_sql import CONTROLS_NOT_EVIDENCED as QUERY
-from tests.support.ledger_sql import CONTROLS_NOT_EVIDENCED_HEADER as HEADER
 
 pytestmark = pytest.mark.covers("12.3:verify")
 
@@ -67,7 +67,7 @@ def test_stamped_controls_are_listed_only_once_lapsed(run, repo_root, as_of, cas
 
     expected = {control: ["No Evidence"] for control in never}
     if stamped_rows:
-        expected |= {control: stamped_rows for control in stamped}
+        expected |= dict.fromkeys(stamped, stamped_rows)
     assert {row[0]: row[1:] for row in rows} == expected
 
 

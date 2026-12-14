@@ -28,11 +28,30 @@ def _run(api: str | None, token: str | None = "tok", ledger: Path = LEDGER) -> s
     if api:
         env["GITHUB_API_URL"] = api
     return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
-         "--base-graph", str(GRAPH), "--head-graph", str(GRAPH), "--ledger", str(ledger),
-         "--catalog", str(CATALOG), "--as-of", "2026-12-07T12:00:00Z", "--post-to", "octo/demo#7",
-         "--sli", str(ROOT / "tests/fixtures/no-such-sli-dir")],
-        cwd=ROOT, capture_output=True, text=True, env=env,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "check",
+            "--base-graph",
+            str(GRAPH),
+            "--head-graph",
+            str(GRAPH),
+            "--ledger",
+            str(ledger),
+            "--catalog",
+            str(CATALOG),
+            "--as-of",
+            "2026-12-07T12:00:00Z",
+            "--post-to",
+            "octo/demo#7",
+            "--sli",
+            str(ROOT / "tests/fixtures/no-such-sli-dir"),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        env=env,
     )
 
 
@@ -44,12 +63,14 @@ def _serve(routes: dict) -> tuple[Replay, str, object]:
 
 @pytest.mark.covers("6.3:AC-1", "6.5:verify")
 def test_first_run_posts_the_printed_comment_once_and_a_rerun_updates_it():
-    replay, api, server = _serve({
-        ("GET", LIST): ["list-empty", "list-page-one"],
-        ("GET", f"{COMMENTS}?per_page=100&page=2"): ["list-page-two"],
-        ("POST", COMMENTS): ["create"],
-        ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
-    })
+    replay, api, server = _serve(
+        {
+            ("GET", LIST): ["list-empty", "list-page-one"],
+            ("GET", f"{COMMENTS}?per_page=100&page=2"): ["list-page-two"],
+            ("POST", COMMENTS): ["create"],
+            ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
+        }
+    )
     try:
         first = _run(api)
         second = _run(api)
@@ -79,7 +100,7 @@ def test_untested_dependencies_are_posted_and_exit_zero(tmp_path):
 
 @pytest.mark.covers("6.3:AC-3")
 def test_forbidden_post_exits_one_naming_repo_and_pull_request_without_a_traceback():
-    replay, api, server = _serve({("GET", LIST): ["forbidden"]})
+    _replay, api, server = _serve({("GET", LIST): ["forbidden"]})
     try:
         result = _run(api)
     finally:
@@ -110,9 +131,21 @@ def test_missing_token_exits_one_and_posts_nothing():
 
 def test_malformed_target_is_a_usage_error():
     result = subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "check",
-         "--base-graph", str(GRAPH), "--head-graph", str(GRAPH), "--post-to", "octo/demo"],
-        cwd=ROOT, capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "check",
+            "--base-graph",
+            str(GRAPH),
+            "--head-graph",
+            str(GRAPH),
+            "--post-to",
+            "octo/demo",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     )
 
     assert result.returncode == 2 and "OWNER/REPO#NUMBER" in result.stderr

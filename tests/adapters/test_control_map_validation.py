@@ -35,11 +35,10 @@ def directory(repo_root: Path, tmp_path: Path) -> Path:
 @pytest.fixture
 def build(graph_json, as_of, new_id):
     """A Discovery Record and an Experiment Record against `redis`, from one map."""
+
     def _build(control_map: ControlMap):
         common = {"as_of": as_of, "control_map": control_map}
-        discovery = build_discovery_record(
-            graph_json, record_id=new_id(), run_id=new_id(), **common
-        )
+        discovery = build_discovery_record(graph_json, record_id=new_id(), run_id=new_id(), **common)
         experiment = build_experiment_record(
             graph_json,
             record_id=new_id(),
@@ -65,9 +64,7 @@ REPO_LINKS_BY_FRAMEWORK = {"dora": 3, "nist-csf-2.0": 2, "pra-fca": 6}
 
 def _rewrite(path: Path, pattern: str, replacement: str) -> None:
     """Change the first matching line; fail if none matches."""
-    text, count = re.subn(
-        pattern, replacement, path.read_text(encoding="utf-8"), count=1, flags=re.MULTILINE
-    )
+    text, count = re.subn(pattern, replacement, path.read_text(encoding="utf-8"), count=1, flags=re.MULTILINE)
     assert count == 1
     path.write_text(text, encoding="utf-8")
 

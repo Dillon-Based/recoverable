@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from recoverable.adapters import live_results
 from recoverable.adapters.control_map import load_control_map
 from recoverable.core.model.control_map import ControlMap
-from recoverable.adapters import live_results
-from tests.support.live_results import source_sha, status_of
 from tests.support.ids import ulid_sequence
+from tests.support.live_results import source_sha, status_of
 from tests.support.sample_app import closed_port
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -39,7 +39,9 @@ def covers_errors(items: list[pytest.Item]) -> list[str]:
         for mark in item.iter_markers("covers"):
             if not mark.args:
                 errors.append(f"{item.nodeid}: covers() names no criterion")
-            errors += [f"{item.nodeid}: covers id {a!r}" for a in mark.args if not (isinstance(a, str) and COVERS_ID.match(a))]
+            errors += [
+                f"{item.nodeid}: covers id {a!r}" for a in mark.args if not (isinstance(a, str) and COVERS_ID.match(a))
+            ]
     return errors
 
 
@@ -63,7 +65,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if errors := covers_errors(items):
         raise pytest.UsageError("malformed covers marker:\n  " + "\n  ".join(errors))
     config.stash[LIVE_COVERS] = {
-        item.nodeid: [a for mark in item.iter_markers("covers") for a in mark.args] for item in items if "live" in item.keywords
+        item.nodeid: [a for mark in item.iter_markers("covers") for a in mark.args]
+        for item in items
+        if "live" in item.keywords
     }
     if os.environ.get("RECOVERABLE_LIVE") == "1":
         return
@@ -114,7 +118,9 @@ class LiveResults:
             total = live_results.record(self.path, new, sha, now, dirty=dirty)
             tr.write_line(f"{len(new)} result(s) from this run written to {self.path} ({total} in the file)")
             if dirty:
-                tr.write_line("WARNING: uncommitted changes; this run's results carry no source_sha and will not count in the trace")
+                tr.write_line(
+                    "WARNING: uncommitted changes; this run's results carry no source_sha and will not count in the trace"
+                )
         for nodeid in unrecorded:
             tr.write_line(f"not recorded (no covers marker): {nodeid}")
 

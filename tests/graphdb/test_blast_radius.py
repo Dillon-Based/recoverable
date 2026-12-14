@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
+from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.neo4j_graph import DEFAULT_URI, load, run_query
 from recoverable.core.catalog import business_services
 from recoverable.core.graph import blast_radius
 from recoverable.core.model.graph import Graph
-from recoverable.adapters.catalog import load_catalog
 
 pytestmark = [pytest.mark.graphdb, pytest.mark.p2]
 
@@ -45,9 +45,7 @@ def _counts() -> dict[str, int]:
 
 
 def _cli(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, "-m", "recoverable.cli", *args], cwd=REPO, capture_output=True, text=True)
 
 
 @pytest.mark.covers("10.1:AC-1")

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
 from tests.builders import component, dependency
+from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -21,11 +21,24 @@ RUNBOOKS = ("make-a-payment.md", "view-balance.md")
 pytestmark = pytest.mark.p1
 
 
-def _run(*args: str, graph: Path = GRAPH, catalog: Path = ROOT / "tests/fixtures/services-180.yaml", cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
+def _run(
+    *args: str, graph: Path = GRAPH, catalog: Path = ROOT / "tests/fixtures/services-180.yaml", cwd: Path = ROOT
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "runbooks",
-         "--graph", str(graph), "--catalog", str(catalog), *args],
-        cwd=cwd, capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "runbooks",
+            "--graph",
+            str(graph),
+            "--catalog",
+            str(catalog),
+            *args,
+        ],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -177,9 +190,9 @@ def test_written_runbooks_carry_recovery_steps(tmp_path):
         text = raw.decode()
         blocks = dependency_blocks(critical_section(text))
         assert set(blocks) == graph_critical(graph, name.removesuffix(".md"))
-        for component, block in blocks.items():
-            assert "  - Recovery steps:" in block, component
-            assert re.search(r"^\s+1\. \S", block, re.MULTILINE), component
+        for component_id, block in blocks.items():
+            assert "  - Recovery steps:" in block, component_id
+            assert re.search(r"^\s+1\. \S", block, re.MULTILINE), component_id
         assert "No recovery steps are written" not in text
 
 

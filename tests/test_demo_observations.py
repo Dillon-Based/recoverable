@@ -57,15 +57,23 @@ def session(repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     catalog = repo_root / "services.yaml"
     runbooks(graph, catalog, as_of, Path("runbooks"), repo_root / "templates/runbook", ledger)
     report(
-        graph, catalog, as_of, Path("site/report"), repo_root / "templates/report", ledger,
-        repo_root / "controls", repo_root / "slo/slos.yaml", repo_root / "slo/sli",
+        graph,
+        catalog,
+        as_of,
+        Path("site/report"),
+        repo_root / "templates/report",
+        ledger,
+        repo_root / "controls",
+        repo_root / "slo/slos.yaml",
+        repo_root / "slo/sli",
     )
     return sorted(ledger.rglob("*.jsonl")), expected, progress
 
 
 def _rds_event(files: list[Path]) -> dict:
     postgres = next(
-        record for path in files
+        record
+        for path in files
         if (record := parse_record(path.read_bytes())).kind == "experiment"
         and record.body.target_component == "postgres"
     )
@@ -92,17 +100,23 @@ def test_demo_matches_graph_and_counts_current_records(session, monkeypatch) -> 
     verdicts = demo.demo_observations(files, expected, progress, exit_code=0)
 
     assert {requirement: status for requirement, (status, _) in verdicts.items()} == {
-        "3.4:AC-1": "pass", "3.4:AC-2": "pass", "5.6:verify": "pass", "7.6:verify": "pass",
+        "3.4:AC-1": "pass",
+        "3.4:AC-2": "pass",
+        "5.6:verify": "pass",
+        "7.6:verify": "pass",
     }, verdicts
     assert "8/9 Coverage" in verdicts["7.6:verify"][1]
     assert "RDS Multi-AZ failover completed at" in verdicts["5.6:verify"][1]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("Date", "2026-12-06T10:00:00+00:00"),
-    ("Message", "The Multi-AZ failover has started."),
-    ("SourceIdentifier", "other-db"),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("Date", "2026-12-06T10:00:00+00:00"),
+        ("Message", "The Multi-AZ failover has started."),
+        ("SourceIdentifier", "other-db"),
+    ],
+)
 def test_calibration_requires_completed_failover_for_this_experiment(
     session, monkeypatch, field: str, value: str
 ) -> None:
@@ -133,9 +147,9 @@ def test_successful_discovery_survives_a_later_demo_failure(session) -> None:
 def test_no_pass_for_a_report_showing_an_old_redis_result(session) -> None:
     files, expected, progress = session
     redis = next(
-        record for path in files
-        if (record := parse_record(path.read_bytes())).kind == "experiment"
-        and record.body.target_component == "redis"
+        record
+        for path in files
+        if (record := parse_record(path.read_bytes())).kind == "experiment" and record.body.target_component == "redis"
     )
     path = Path("site/report/index.html")
     path.write_text(path.read_text().replace(redis.record_id, "01M95KKAG0F1XT0RE00000000Q"))

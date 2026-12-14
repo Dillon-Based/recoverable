@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 from botocore.exceptions import ClientError
 
-from recoverable.cli.experiment import experiment
 from recoverable.adapters.ledger_store import load_records
+from recoverable.cli.experiment import experiment
 from tests.fakes import FakeClock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,7 +106,9 @@ class Elb:
 
 class Tagging:
     def get_resources(self, **kw):
-        return {"ResourceTagMappingList": [{"ResourceARN": "a", "Tags": [{"Key": "recoverable:demo", "Value": "true"}]}]}
+        return {
+            "ResourceTagMappingList": [{"ResourceARN": "a", "Tags": [{"Key": "recoverable:demo", "Value": "true"}]}]
+        }
 
 
 class Sts:
@@ -135,11 +137,18 @@ def _run(estate, *, component="card-network", variant=None, tags=DEMO, put_error
     kw.setdefault("templates", ROOT / "templates/runbook")
     kw.setdefault("graph", root / "state/graph.json")
     experiment(
-        component, variant,
-        experiments=ROOT / "experiments.yaml", catalog=ROOT / "tests/fixtures/services-180.yaml",
-        controls=ROOT / "controls", ledger=root / "ledger", out=root / "runbooks",
-        clients=clients, clock=clock, probe=probe,
-        sleep=lambda s: None, **kw,
+        component,
+        variant,
+        experiments=ROOT / "experiments.yaml",
+        catalog=ROOT / "tests/fixtures/services-180.yaml",
+        controls=ROOT / "controls",
+        ledger=root / "ledger",
+        out=root / "runbooks",
+        clients=clients,
+        clock=clock,
+        probe=probe,
+        sleep=lambda s: None,
+        **kw,
     )
     return ssm
 
@@ -240,8 +249,12 @@ def test_mismatch_or_unknown_entry_calls_nothing(estate, component, variant, cap
 
     with pytest.raises(SystemExit) as exc:
         experiment(
-            component, variant, experiments=ROOT / "experiments.yaml", catalog=ROOT / "tests/fixtures/services-180.yaml",
-            graph=estate[0] / "state/graph.json", clients=Clients(),
+            component,
+            variant,
+            experiments=ROOT / "experiments.yaml",
+            catalog=ROOT / "tests/fixtures/services-180.yaml",
+            graph=estate[0] / "state/graph.json",
+            clients=Clients(),
         )
     assert exc.value.code == 1
     assert accessed == []

@@ -1,6 +1,6 @@
 # PR quality gate (epic-sample-estate R11; test-design-qa.md § Execution Strategy).
 # Runs every non-live test, the graph-database equivalence tests against a Neo4j
-# service container, the import contracts, `terraform validate` and `terraform test` on
+# service container, the import contracts, ruff and ty, `terraform validate` and `terraform test` on
 # infra/estate (no backend, no credentials), the dashboard checks (types, tsc,
 # Vitest, a Playwright smoke test) and gitleaks, with no AWS credentials. Experiments never run in CI (PRD §5); live checks are operator-run.
 #
@@ -59,6 +59,33 @@ jobs:
 
       - name: lint-imports
         run: uv run lint-imports
+
+  # Formatting, the lint rules and the type check in pyproject.toml (`make lint`, `make typecheck`).
+  lint:
+    name: ruff and ty
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: ruff format
+        run: uv run ruff format --check --diff .
+
+      - name: ruff check
+        run: uv run ruff check --output-format=github .
+
+      - name: ty
+        run: uv run ty check
 
   # infra/estate must stay valid and keep passing its mock-provider tests (epic-experiments 5.3,
   # epic-resilience-check 6.4). `-backend=false` keeps it off the shared state bucket, and the

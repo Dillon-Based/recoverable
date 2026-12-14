@@ -37,7 +37,9 @@ def _parse(stdout: str) -> tuple[PolicyFinding, ...]:
             raise ConftestError("conftest output holds a result that is not an object")
         for result in (*(document.get("failures") or ()), *(document.get("warnings") or ())):
             metadata = result.get("metadata") if isinstance(result, dict) else None
-            if not isinstance(metadata, dict) or not all(isinstance(metadata.get(key), str) and metadata[key] for key in _REQUIRED):
+            if not isinstance(metadata, dict) or not all(
+                isinstance(metadata.get(key), str) and metadata[key] for key in _REQUIRED
+            ):
                 raise ConftestError(f"a result lacks {', '.join(_REQUIRED)}: {result!r}")
             message = result.get("msg")
             if not isinstance(message, str):
@@ -59,7 +61,9 @@ def evaluate(input_bytes: bytes, policies: Path) -> tuple[PolicyFinding, ...]:
         try:
             run = subprocess.run(
                 [conftest, "test", "--policy", str(policies), "--all-namespaces", "--output", "json", str(source)],
-                capture_output=True, text=True, check=False,
+                capture_output=True,
+                text=True,
+                check=False,
             )
         except OSError as exc:
             raise ConftestError(f"cannot run conftest: {exc}") from None

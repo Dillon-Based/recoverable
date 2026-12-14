@@ -17,7 +17,9 @@ RUNS = "/repos/octo/demo/actions/workflows/resilience-check.yml/runs?status=comp
 def run(run_id, conclusion, seconds):
     start = datetime.datetime(2026, 12, 10, 10, tzinfo=datetime.UTC)
     return WorkflowRun(
-        id=run_id, conclusion=conclusion, run_started_at=start,
+        id=run_id,
+        conclusion=conclusion,
+        run_started_at=start,
         updated_at=start + datetime.timedelta(seconds=seconds),
     )
 
@@ -27,7 +29,10 @@ def by(points, sli):
 
 
 def test_latency_is_good_strictly_under_the_threshold():
-    latency = by(harvest_points([run(1, "success", 119), run(2, "success", 121), run(3, "success", 120)], DAY, 120), "check-latency")
+    latency = by(
+        harvest_points([run(1, "success", 119), run(2, "success", 121), run(3, "success", 120)], DAY, 120),
+        "check-latency",
+    )
     assert (latency[1].good, latency[2].good, latency[3].good) == (True, False, False)
     assert latency[1].value == 119 and latency[2].value == 121
     assert latency[1].day == DAY and latency[1].as_of.isoformat() == "2026-12-10T10:01:59+00:00"
@@ -54,8 +59,12 @@ def test_fixture_pages_give_exactly_the_expected_points():
     points = parse_points(points_to_bytes(harvest_points(runs, DAY, 120)))
     assert [r.id for r in runs] == [101, 102, 103, 104, 105]
     assert {(p.sli, p.run_id, p.good) for p in points} == {
-        ("check-latency", 101, True), ("check-latency", 102, False), ("check-latency", 103, True),
-        ("check-success", 101, True), ("check-success", 102, True), ("check-success", 103, False),
+        ("check-latency", 101, True),
+        ("check-latency", 102, False),
+        ("check-latency", 103, True),
+        ("check-success", 101, True),
+        ("check-success", 102, True),
+        ("check-success", 103, False),
     }
     assert set(replay.tokens) == {"Bearer tok"}
 

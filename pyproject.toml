@@ -31,6 +31,9 @@ dev = [
   "opentelemetry-sdk==1.36.0",
   "opentelemetry-exporter-otlp-proto-http==1.36.0",
   "boto3==1.44.20",
+  # Exact pins: each release adds rules and diagnostics, so an upgrade is its own commit.
+  "ruff==0.17.7",
+  "ty==1.4.0",
 ]
 
 [build-system]
@@ -75,6 +78,89 @@ show_missing = true
 skip_empty = true
 # Proposed gate (test-design-qa.md exit criteria): recoverable.core >= 80%.
 # Not ratified in the sources yet, so there is no `fail_under`.
+
+# ---------------------------------------------------------------------------
+# ruff — formatter and linter. `make lint` runs both checks; `make format` fixes.
+# The target version comes from requires-python.
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 120
+# First-party code for import sorting: the package, tests and scripts at the root, and the
+# sample app's sibling modules (it runs from its own directory in its container).
+src = [".", "src", "sample-app"]
+# Worktrees hold whole checkouts; .git/info/exclude hides them on one machine only.
+extend-exclude = [".claude"]
+
+[tool.ruff.lint]
+# Rules that find bugs, security faults and dead code, plus the style rules the code
+# already follows. Annotation and docstring coverage (ANN, D) are not required: ty infers
+# types, and review judges where a docstring helps.
+select = [
+  "F",    # Pyflakes: undefined names, unused imports and variables
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "I",    # isort
+  "UP",   # pyupgrade: syntax for the target Python
+  "B",    # flake8-bugbear: likely bugs
+  "S",    # flake8-bandit: security
+  "BLE",  # blind `except Exception`: each one says why
+  "DTZ",  # naive datetimes: every Evidence timestamp is UTC
+  "PT",   # pytest style
+  "C4",   # comprehensions
+  "SIM",  # simplifications
+  "PIE",  # misc. lints
+  "RET",  # return statements
+  "PERF", # performance anti-patterns
+  "PTH",  # pathlib over os.path
+  "G",    # logging format strings
+  "LOG",  # logging calls
+  "T10",  # debugger calls
+  "PLE",  # Pylint errors
+  "PLW",  # Pylint warnings
+  "RUF",  # Ruff-specific
+]
+ignore = [
+  "E501",    # the formatter sets line length; long strings and comments stay whole
+  "S603",    # every subprocess call with an argument list; shell=True (S602) stays on
+  "S607",    # git, terraform and conftest come from PATH by design
+  "PT018",   # composite assertions: 185 sites, a separate change
+  "SIM108",  # a ternary is not always clearer than if/else
+  "PERF401", # a nested append loop often reads better than a comprehension
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "S101",    # pytest asserts
+  "S105",    # fixtures hold fake secrets
+  "S106",
+  "S107",
+  "S108",    # literal /tmp paths in fixtures
+  "S310",    # urlopen against the tests' own local servers
+  "PLW1510", # tests read the returncode themselves
+]
+
+# ---------------------------------------------------------------------------
+# ty — type checker. `make typecheck`; warnings fail too.
+# tests/ is not checked yet: most of its ~140 diagnostics come from helpers that
+# return `str | None` or `object` (parsed YAML), and fixing those is a change of its own.
+# ---------------------------------------------------------------------------
+[tool.ty.src]
+include = ["src", "scripts", "sample-app"]
+
+[tool.ty.analysis]
+# The sample app's image installs these (sample-app/requirements.txt); the dev environment does not.
+allowed-unresolved-imports = ["psycopg", "psycopg.**", "redis"]
+
+[tool.ty.rules]
+# Off by default. The code already avoids each, so they cost nothing to keep on.
+possibly-unresolved-reference = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+division-by-zero = "error"
+blanket-ignore-comment = "error"  # every `ty: ignore` names its rule
+
+[tool.ty.terminal]
+error-on-warning = true
 
 # ---------------------------------------------------------------------------
 # import-linter — AD-1: recoverable.core is pure.

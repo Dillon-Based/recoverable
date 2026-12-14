@@ -22,7 +22,10 @@ def resource(address: str, component: str | None = None, **tags: str) -> dict[st
     """A planned resource such as `aws_ecs_service.api` or `aws_subnet.public[0]`."""
     resource_type, name = address.split("[")[0].split(".")
     if component is not None:
-        tags = {"recoverable:component": component, **{f"recoverable:{k.replace('_', '-')}": v for k, v in tags.items()}}
+        tags = {
+            "recoverable:component": component,
+            **{f"recoverable:{k.replace('_', '-')}": v for k, v in tags.items()},
+        }
     return {"address": address, "mode": "managed", "type": resource_type, "name": name, "values": {"tags": tags}}
 
 
@@ -30,7 +33,10 @@ def configured(address: str, *references: str, **extra: Any) -> dict[str, Any]:
     """A configuration resource whose one expression holds `references`."""
     resource_type, name = address.split(".")
     return {
-        "address": address, "mode": "managed", "type": resource_type, "name": name,
+        "address": address,
+        "mode": "managed",
+        "type": resource_type,
+        "name": name,
         "expressions": {"container_definitions": {"references": list(references)}},
         **extra,
     }
@@ -71,7 +77,9 @@ def with_config_svc(document: dict[str, Any], behind: str = "api") -> dict[str, 
     Only story 6.5's real pull request proves the check against Terraform's own output.
     """
     head = copy.deepcopy(document)
-    head["planned_values"]["root_module"]["resources"].append(resource("aws_ecs_task_definition.config_svc", "config-svc"))
+    head["planned_values"]["root_module"]["resources"].append(
+        resource("aws_ecs_task_definition.config_svc", "config-svc")
+    )
     for entry in head["configuration"]["root_module"]["resources"]:
         if entry["address"] == f"aws_ecs_task_definition.{behind.replace('-', '_')}":
             entry["expressions"]["container_definitions"]["references"].append("aws_ecs_task_definition.config_svc")

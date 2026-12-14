@@ -13,14 +13,16 @@ from pathlib import Path
 import pytest
 
 STATIC_KEY = re.compile(
-    r"(?i)aws[-_](access[-_]key[-_]id|secret[-_]access[-_]key|session[-_]token)|\b(AKIA|ASIA)[0-9A-Z]{16}\b")
+    r"(?i)aws[-_](access[-_]key[-_]id|secret[-_]access[-_]key|session[-_]token)|\b(AKIA|ASIA)[0-9A-Z]{16}\b"
+)
 AWS_STEP = re.compile(
     r"""uses:\s*["']?aws-actions/"""
     r"|(?<![\w./-])aws\s+[a-z]"
     r"|\bterraform\b[^\n]*\s(plan|apply|destroy|import|refresh)\b"
     r"|\bmake\s+(demo|demo-up|demo-down|test-live|teardown-check)\b"
     r"|\b(demo\.sh|teardown_check|simulate_iam|boto3)\b"
-    r"""|\bRECOVERABLE_LIVE\b|\bpytest\b[^\n]*\s-m[\s=]*["']?live\b""")
+    r"""|\bRECOVERABLE_LIVE\b|\bpytest\b[^\n]*\s-m[\s=]*["']?live\b"""
+)
 ASSUME_ROLE = re.compile(r"""uses:\s*["']?aws-actions/configure-aws-credentials@""")
 
 
@@ -62,8 +64,7 @@ def _jobs(lines: list[str]) -> dict[str, list[str]]:
     if "jobs:" not in lines:
         return {}
     body = _block(lines, lines.index("jobs:"))
-    return {line.strip().rstrip(":"): _block(body, index)
-            for index, line in enumerate(body) if _indent(line) == 2}
+    return {line.strip().rstrip(":"): _block(body, index) for index, line in enumerate(body) if _indent(line) == 2}
 
 
 def _steps(job: list[str]) -> list[str]:
@@ -73,9 +74,10 @@ def _steps(job: list[str]) -> list[str]:
             if not body:
                 # `- ` items may sit at the same indent as `steps:`.
                 body = job[index + 1 :]
-            starts = [i for i, item in enumerate(body)
-                      if item.lstrip().startswith("- ") and _indent(item) == _indent(body[0])]
-            return ["\n".join(body[a:b]) for a, b in zip(starts, [*starts[1:], len(body)])]
+            starts = [
+                i for i, item in enumerate(body) if item.lstrip().startswith("- ") and _indent(item) == _indent(body[0])
+            ]
+            return ["\n".join(body[a:b]) for a, b in zip(starts, [*starts[1:], len(body)], strict=True)]
     return []
 
 
@@ -158,9 +160,12 @@ def test_oidc_workflow_is_manual_and_only_prints_the_identity(repo_root: Path) -
 @pytest.mark.covers("5.7:AC-2")
 def test_every_action_is_pinned_to_a_commit(repo_root: Path) -> None:
     """A reusable workflow of this repository is called by path, so it runs at the caller's commit."""
-    unpinned = [f"{path.name}: {ref}" for path in _workflows(repo_root)
-                for ref in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", path.read_text(), re.MULTILINE)
-                if not re.search(r"@[0-9a-f]{40}$", ref) and not ref.startswith("./.github/workflows/")]
+    unpinned = [
+        f"{path.name}: {ref}"
+        for path in _workflows(repo_root)
+        for ref in re.findall(r"^\s*(?:- )?uses:\s*(\S+)", path.read_text(), re.MULTILINE)
+        if not re.search(r"@[0-9a-f]{40}$", ref) and not ref.startswith("./.github/workflows/")
+    ]
 
     assert unpinned == []
 
@@ -174,8 +179,7 @@ CALL = "      - run: aws sts get-caller-identity\n"
 
 
 def _workflow(steps: str, permissions: str = "      id-token: write\n") -> str:
-    return ("on: push\njobs:\n  one:\n    runs-on: ubuntu-latest\n    permissions:\n"
-            f"{permissions}    steps:\n{steps}")
+    return f"on: push\njobs:\n  one:\n    runs-on: ubuntu-latest\n    permissions:\n{permissions}    steps:\n{steps}"
 
 
 @pytest.mark.p1
@@ -184,24 +188,41 @@ def test_workflow_check_accepts_the_oidc_shape() -> None:
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("text", [
-    _workflow(ASSUME + "          aws-access-key-id: ${{ secrets.KEY }}\n" + CALL),
-    _workflow(CALL) + "        env:\n          AWS_SECRET_ACCESS_KEY: ${{ secrets.KEY }}\n",
-    _workflow(CALL),
-    _workflow("      - run: |\n          make demo-up\n"),
-    _workflow("      - run: terraform -chdir=infra/estate apply\n"),
-    _workflow("      - run: >-\n          terraform -chdir=infra/estate\n          apply\n"),
-    _workflow("      - run: |\n          terraform -chdir=infra/estate \\\n            apply\n"),
-    _workflow("      - run: RECOVERABLE_LIVE=1 uv run pytest -m live\n"),
-    _workflow('      - uses: "aws-actions/amazon-ecr-login@v2"\n'),
-    _workflow(CALL + ASSUME),
-    _workflow(ASSUME + CALL, permissions="      contents: read\n"),
-    _workflow(ASSUME.replace("role-to-assume", "role-session-name") + CALL),
-    _workflow(ASSUME + CALL) + "  two:\n    runs-on: ubuntu-latest\n    steps:\n" + CALL,
-    "on: push\njobs:\n  one: {runs-on: ubuntu-latest, steps: [{run: aws s3 ls}]}\n",
-], ids=["key input", "key env", "no role", "make target", "terraform apply", "folded terraform",
-        "continued terraform", "live tests", "quoted action", "role too late",
-        "no id-token", "no role-to-assume", "role in another job", "unreadable job"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        _workflow(ASSUME + "          aws-access-key-id: ${{ secrets.KEY }}\n" + CALL),
+        _workflow(CALL) + "        env:\n          AWS_SECRET_ACCESS_KEY: ${{ secrets.KEY }}\n",
+        _workflow(CALL),
+        _workflow("      - run: |\n          make demo-up\n"),
+        _workflow("      - run: terraform -chdir=infra/estate apply\n"),
+        _workflow("      - run: >-\n          terraform -chdir=infra/estate\n          apply\n"),
+        _workflow("      - run: |\n          terraform -chdir=infra/estate \\\n            apply\n"),
+        _workflow("      - run: RECOVERABLE_LIVE=1 uv run pytest -m live\n"),
+        _workflow('      - uses: "aws-actions/amazon-ecr-login@v2"\n'),
+        _workflow(CALL + ASSUME),
+        _workflow(ASSUME + CALL, permissions="      contents: read\n"),
+        _workflow(ASSUME.replace("role-to-assume", "role-session-name") + CALL),
+        _workflow(ASSUME + CALL) + "  two:\n    runs-on: ubuntu-latest\n    steps:\n" + CALL,
+        "on: push\njobs:\n  one: {runs-on: ubuntu-latest, steps: [{run: aws s3 ls}]}\n",
+    ],
+    ids=[
+        "key input",
+        "key env",
+        "no role",
+        "make target",
+        "terraform apply",
+        "folded terraform",
+        "continued terraform",
+        "live tests",
+        "quoted action",
+        "role too late",
+        "no id-token",
+        "no role-to-assume",
+        "role in another job",
+        "unreadable job",
+    ],
+)
 def test_workflow_check_rejects_planted_failures_naming_the_file(text: str) -> None:
     found = workflow_violations("planted.yml", text)
 

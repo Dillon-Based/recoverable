@@ -75,7 +75,9 @@ class Fis:
         return {"experiment": {"id": "EXP1"}}
 
     def get_experiment(self, id):
-        return {"experiment": {"state": {"status": self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}}}
+        return {
+            "experiment": {"state": {"status": self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}}
+        }
 
     def stop_experiment(self, id):
         self.stopped.append(id)
@@ -124,7 +126,7 @@ def test_injector_for_picks_by_adapter():
     assert clients["ssm"].history == []
     assert [kw["experimentTemplateId"] for kw in clients["fis"].started] == ["T1"]
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown adapter 'other'"):
         injector_for(_spec("other"), clients)
 
 

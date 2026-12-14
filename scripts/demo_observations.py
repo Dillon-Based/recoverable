@@ -29,9 +29,7 @@ RDS_INSTANCE = "recoverable-postgres"
 FAILOVER_COMPLETED = "A Multi-AZ failover has completed."
 
 
-def _discovery_verdicts(
-    discoveries: list[DiscoveryRecord], expected_graph: str, progress: Path
-) -> dict[str, Verdict]:
+def _discovery_verdicts(discoveries: list[DiscoveryRecord], expected_graph: str, progress: Path) -> dict[str, Verdict]:
     if not (progress / "discovered").is_file():
         return dict.fromkeys(
             (DISCOVERY_GRAPH, DISCOVERY_RECORD),
@@ -55,7 +53,10 @@ def _discovery_verdicts(
             and discovery.body.graph_sha256 == hashlib.sha256(graph_bytes).hexdigest()
             and "nist-csf-2.0:ID.AM" in discovery.controls
         ):
-            record_verdict = ("pass", f"New state Discovery Record {discovery.record_id} has ID.AM and the ledger guard passed.")
+            record_verdict = (
+                "pass",
+                f"New state Discovery Record {discovery.record_id} has ID.AM and the ledger guard passed.",
+            )
 
     try:
         expected = Graph.model_validate_json(expected_graph)
@@ -63,11 +64,12 @@ def _discovery_verdicts(
         graph_verdict = ("blocked", "The traced commit has no valid reference graph.")
     else:
         matches = (graph.components, graph.edges, graph.dependencies) == (
-            expected.components, expected.edges, expected.dependencies,
+            expected.components,
+            expected.edges,
+            expected.dependencies,
         )
         hidden = any(
-            edge.source == "payments-svc" and edge.target == "postgres" and edge.hidden_coupling
-            for edge in graph.edges
+            edge.source == "payments-svc" and edge.target == "postgres" and edge.hidden_coupling for edge in graph.edges
         )
         if graph.basis == "state" and matches and hidden:
             graph_verdict = (
@@ -75,7 +77,10 @@ def _discovery_verdicts(
                 "Live Discovery matched the committed components, edges and dependencies and observed the hidden coupling.",
             )
         else:
-            graph_verdict = ("fail", "The live state graph differed from the committed graph or lacked the hidden coupling.")
+            graph_verdict = (
+                "fail",
+                "The live state graph differed from the committed graph or lacked the hidden coupling.",
+            )
     return {DISCOVERY_GRAPH: graph_verdict, DISCOVERY_RECORD: record_verdict}
 
 
@@ -88,17 +93,26 @@ def _report_verdict(site: SiteData, redis: ExperimentRecord | None) -> Verdict:
     coverage = site.coverage
     if coverage.total <= 0 or coverage.passing > coverage.total or 5 * coverage.passing < 4 * coverage.total:
         return "fail", "The report did not show at least 80% Coverage."
-    if redis is None or redis.body.aborted or not any(
-        result.business_service == "make-a-payment" and result.component == "redis"
-        and not result.passed and not result.aborted
-        for result in redis.body.results
+    if (
+        redis is None
+        or redis.body.aborted
+        or not any(
+            result.business_service == "make-a-payment"
+            and result.component == "redis"
+            and not result.passed
+            and not result.aborted
+            for result in redis.body.results
+        )
     ):
         return "fail", "The new Redis Experiment lacked the make-a-payment Failed Result."
 
     shown = any(
-        dependency.component == "redis" and dependency.status == "Failing"
-        and dependency.evidence is not None and dependency.evidence.record_id == redis.record_id
-        for service in site.business_services if service.id == "make-a-payment"
+        dependency.component == "redis"
+        and dependency.status == "Failing"
+        and dependency.evidence is not None
+        and dependency.evidence.record_id == redis.record_id
+        for service in site.business_services
+        if service.id == "make-a-payment"
         for dependency in service.dependencies
     )
     report = Path("site/report/index.html").read_text()
@@ -123,15 +137,18 @@ def _runbooks_show_new_results(site: SiteData, experiments: dict[str, Experiment
         text = Path(f"runbooks/{service_id}.md").read_text()
         critical_section = text.partition("\n## Critical Dependencies\n")[2].partition("\n## ")[0]
         blocks = re.split(r"(?m)^- `([a-z0-9-]+)`\n", critical_section)
-        by_component = dict(zip(blocks[1::2], blocks[2::2]))
+        by_component = dict(zip(blocks[1::2], blocks[2::2], strict=True))
         for dependency in service.dependencies:
             record = experiments.get(dependency.component)
             metadata = dependency.evidence
             if record is None or metadata is None or metadata.record_id != record.record_id:
                 return False
             latest = next(
-                (line for line in by_component.get(dependency.component, "").splitlines()
-                 if line.startswith("  - Latest Result: ")),
+                (
+                    line
+                    for line in by_component.get(dependency.component, "").splitlines()
+                    if line.startswith("  - Latest Result: ")
+                ),
                 "",
             )
             if f"record `{record.record_id}`" not in latest:
@@ -145,10 +162,24 @@ def _failover_verdict(postgres: ExperimentRecord) -> Verdict:
     try:
         result = subprocess.run(
             [
-                "aws", "rds", "describe-events", "--region", "us-east-1", "--source-type", "db-instance",
-                "--source-identifier", RDS_INSTANCE, "--event-categories", "failover",
-                "--start-time", started.isoformat(), "--end-time", ended.isoformat(),
-                "--output", "json", "--no-cli-pager",
+                "aws",
+                "rds",
+                "describe-events",
+                "--region",
+                "us-east-1",
+                "--source-type",
+                "db-instance",
+                "--source-identifier",
+                RDS_INSTANCE,
+                "--event-categories",
+                "failover",
+                "--start-time",
+                started.isoformat(),
+                "--end-time",
+                ended.isoformat(),
+                "--output",
+                "json",
+                "--no-cli-pager",
             ],
             check=True,
             capture_output=True,
@@ -165,7 +196,10 @@ def _failover_verdict(postgres: ExperimentRecord) -> Verdict:
             ):
                 when = datetime.fromisoformat(event["Date"])
                 if when.tzinfo is not None and started <= when <= ended:
-                    return "pass", f"RDS Multi-AZ failover completed at {when.isoformat()} for Experiment {postgres.record_id}."
+                    return (
+                        "pass",
+                        f"RDS Multi-AZ failover completed at {when.isoformat()} for Experiment {postgres.record_id}.",
+                    )
     except (OSError, subprocess.SubprocessError, AttributeError, KeyError, TypeError, ValueError):
         return "blocked", "The RDS failover event lookup could not be verified."
     return "blocked", "RDS reported no completed Multi-AZ failover within the new PostgreSQL Experiment."
@@ -189,9 +223,7 @@ def _calibration_verdict(site: SiteData, experiments: dict[str, ExperimentRecord
     return status, f"8/9 Coverage, one Redis Failed Result, and both Runbooks verified. {detail}"
 
 
-def demo_observations(
-    new_files: list[Path], expected_graph: str, progress: Path, exit_code: int
-) -> dict[str, Verdict]:
+def demo_observations(new_files: list[Path], expected_graph: str, progress: Path, exit_code: int) -> dict[str, Verdict]:
     """Return current demo verdicts. FULL_DEMO is provisional until teardown succeeds."""
     discoveries, experiment_records = [], []
     invalid_records = False
@@ -208,7 +240,10 @@ def demo_observations(
 
     verdicts = _discovery_verdicts(discoveries, expected_graph, progress)
     if invalid_records and verdicts[DISCOVERY_RECORD][0] == "pass":
-        verdicts[DISCOVERY_RECORD] = ("blocked", "An unreadable new ledger file prevented verifying the Discovery Record count.")
+        verdicts[DISCOVERY_RECORD] = (
+            "blocked",
+            "An unreadable new ledger file prevented verifying the Discovery Record count.",
+        )
     verdicts[CALIBRATION] = ("blocked", "The complete demo output is required to verify Impact Tolerance calibration.")
     if exit_code:
         verdicts[FULL_DEMO] = ("fail", f"make demo exited {exit_code}.")
@@ -219,15 +254,24 @@ def demo_observations(
         actual_targets = Counter(record.body.target_component for record in experiment_records)
         record_ids = {record.record_id for record in [*discoveries, *experiment_records]}
         if (
-            invalid_records or len(discoveries) != 1 or len(record_ids) != len(new_files)
-            or not normal_targets or actual_targets != Counter(normal_targets)
+            invalid_records
+            or len(discoveries) != 1
+            or len(record_ids) != len(new_files)
+            or not normal_targets
+            or actual_targets != Counter(normal_targets)
         ):
-            verdicts[FULL_DEMO] = ("fail", "Expected one valid new Discovery Record and one unique Experiment per normal target.")
+            verdicts[FULL_DEMO] = (
+                "fail",
+                "Expected one valid new Discovery Record and one unique Experiment per normal target.",
+            )
             return verdicts
         site = SiteData.model_validate_json(Path("site/report/data/site-data.json").read_bytes())
         experiments = {record.body.target_component: record for record in experiment_records}
         status, detail = _report_verdict(site, experiments.get("redis"))
-        verdicts[FULL_DEMO] = status, f"Discovery {discoveries[0].record_id}; {len(experiments)} new Experiments. {detail}"
+        verdicts[FULL_DEMO] = (
+            status,
+            f"Discovery {discoveries[0].record_id}; {len(experiments)} new Experiments. {detail}",
+        )
     except (OSError, ValueError, AttributeError, TypeError, yaml.YAMLError):
         verdicts[FULL_DEMO] = ("fail", "Could not verify the demo's Experiment targets or report artifacts.")
         return verdicts

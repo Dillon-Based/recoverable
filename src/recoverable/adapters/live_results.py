@@ -79,7 +79,9 @@ def merge(existing: list[dict], new: list[dict]) -> list[dict]:
     return out
 
 
-def document(results: list[dict], source_sha: str, observed_at: str, *, producer: str = PRODUCER, dirty: bool = False) -> dict:
+def document(
+    results: list[dict], source_sha: str, observed_at: str, *, producer: str = PRODUCER, dirty: bool = False
+) -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "source_sha": source_sha,
@@ -103,7 +105,8 @@ def load(path: Path) -> list[dict]:
     # Older producers can put provenance only at document level.
     return [
         {"source_sha": data.get("source_sha", ""), "observed_at": data.get("observed_at", ""), **row}
-        for row in rows if isinstance(row, dict) and row.get("requirement_id") and row.get("title")
+        for row in rows
+        if isinstance(row, dict) and row.get("requirement_id") and row.get("title")
     ]
 
 
@@ -118,8 +121,13 @@ def write(path: Path, document: dict) -> None:
 
 
 def record(
-    path: Path, results: list[dict], source_sha: str, observed_at: str, *,
-    producer: str = PRODUCER, dirty: bool = False,
+    path: Path,
+    results: list[dict],
+    source_sha: str,
+    observed_at: str,
+    *,
+    producer: str = PRODUCER,
+    dirty: bool = False,
 ) -> int:
     """Merge under a lock so another producer's rows cannot disappear."""
     path.parent.mkdir(parents=True, exist_ok=True)

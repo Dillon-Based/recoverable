@@ -11,7 +11,9 @@ from recoverable.core.unmanaged import Exclusion, LiveResource, Tag, find_unmana
 ACCOUNT = "123456789012"
 
 
-def _live(resource: str, kind: str = "sqs:queue", tags: dict[str, str] | None = None, service: str = "sqs") -> LiveResource:
+def _live(
+    resource: str, kind: str = "sqs:queue", tags: dict[str, str] | None = None, service: str = "sqs"
+) -> LiveResource:
     return LiveResource(arn=f"arn:aws:{service}:us-east-1:{ACCOUNT}:{resource}", type=kind, tags=tags or {})
 
 
@@ -69,7 +71,14 @@ def test_every_field_an_exclusion_names_must_match() -> None:
 @pytest.mark.p1
 @pytest.mark.parametrize(
     "fields",
-    [{}, {"type": "x"}, {"reason": "r"}, {"reason": "", "type": "x"}, {"reason": "r", "resource": "("}, {"reason": "r", "type": "x", "extra": 1}],
+    [
+        {},
+        {"type": "x"},
+        {"reason": "r"},
+        {"reason": "", "type": "x"},
+        {"reason": "r", "resource": "("},
+        {"reason": "r", "type": "x", "extra": 1},
+    ],
     ids=["empty", "no-reason", "no-matcher", "blank-reason", "bad-regex", "unknown-key"],
 )
 def test_an_unusable_exclusion_is_refused(fields: dict[str, object]) -> None:
@@ -80,7 +89,12 @@ def test_an_unusable_exclusion_is_refused(fields: dict[str, object]) -> None:
 @pytest.mark.p1
 @pytest.mark.parametrize(
     ("arn", "part"),
-    [(f"arn:aws:sqs:us-east-1:{ACCOUNT}:q", "q"), (f"arn:aws:iam::{ACCOUNT}:role/a/b", "role/a/b"), ("arn:aws:s3:::bucket", "bucket"), ("odd", "odd")],
+    [
+        (f"arn:aws:sqs:us-east-1:{ACCOUNT}:q", "q"),
+        (f"arn:aws:iam::{ACCOUNT}:role/a/b", "role/a/b"),
+        ("arn:aws:s3:::bucket", "bucket"),
+        ("odd", "odd"),
+    ],
 )
 def test_the_resource_part_is_what_follows_the_account_id(arn: str, part: str) -> None:
     assert resource_part(arn) == part

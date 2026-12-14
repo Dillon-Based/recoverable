@@ -2,6 +2,7 @@
 
 import math
 import re
+from typing import TypeGuard
 
 from recoverable.core.model.graph import BusinessService
 
@@ -24,14 +25,19 @@ def validate_catalog(data: object) -> list[str]:
                 error(f"{path}.{key}", "unknown field")
         return value
 
-    def string(value: object, path: str) -> bool:
+    def string(value: object, path: str) -> TypeGuard[str]:
         if not isinstance(value, str) or not value.strip():
             error(path, "must be a non-empty string")
             return False
         return True
 
     def positive(value: object, path: str) -> None:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or (isinstance(value, float) and not math.isfinite(value)) or value <= 0:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or (isinstance(value, float) and not math.isfinite(value))
+            or value <= 0
+        ):
             error(path, "must be a finite positive number")
 
     root = mapping(data, "catalog", {"components", "services"})
@@ -57,7 +63,9 @@ def validate_catalog(data: object) -> list[str]:
         path = f"services.{service_id}"
         if not isinstance(service_id, str) or not _SLUG.fullmatch(service_id):
             error(path, "Business Service id must be a kebab-case string")
-        service = mapping(raw, path, {"name", "entry_point", "probe", "impact_tolerance", "dependencies", "does_not_call"})
+        service = mapping(
+            raw, path, {"name", "entry_point", "probe", "impact_tolerance", "dependencies", "does_not_call"}
+        )
         string(service.get("name"), f"{path}.name")
         entry = service.get("entry_point")
         if string(entry, f"{path}.entry_point") and entry not in known:
@@ -70,7 +78,11 @@ def validate_catalog(data: object) -> list[str]:
             error(f"{path}.probe.path", "must start with /")
         positive(probe.get("timeout_s"), f"{path}.probe.timeout_s")
         statuses = probe.get("expect_status")
-        if not isinstance(statuses, list) or not statuses or any(type(s) is not int or not 100 <= s <= 599 for s in statuses):
+        if (
+            not isinstance(statuses, list)
+            or not statuses
+            or any(type(s) is not int or not 100 <= s <= 599 for s in statuses)
+        ):
             error(f"{path}.probe.expect_status", "must be a non-empty list of HTTP status codes")
         tolerance = mapping(service.get("impact_tolerance"), f"{path}.impact_tolerance", {"seconds", "label"})
         positive(tolerance.get("seconds"), f"{path}.impact_tolerance.seconds")
@@ -140,6 +152,5 @@ def business_services(catalog: dict) -> tuple[BusinessService, ...]:
 def impact_tolerances(catalog: dict) -> dict[str, float]:
     """Each Business Service's Impact Tolerance in seconds, from a catalog `validate_catalog` passed."""
     return {
-        service_id: float(service["impact_tolerance"]["seconds"])
-        for service_id, service in catalog["services"].items()
+        service_id: float(service["impact_tolerance"]["seconds"]) for service_id, service in catalog["services"].items()
     }

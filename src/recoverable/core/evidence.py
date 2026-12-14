@@ -209,9 +209,7 @@ def _plain(value: object) -> object:
     return value
 
 
-def _controls_for(
-    kind: str, control_map: ControlMap, *, third_party_target: bool | None = None
-) -> tuple[str, ...]:
+def _controls_for(kind: str, control_map: ControlMap, *, third_party_target: bool | None = None) -> tuple[str, ...]:
     return tuple(
         sorted(
             {

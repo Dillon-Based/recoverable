@@ -1,4 +1,5 @@
 """Record evidence from the operator's demo and teardown commands."""
+
 from __future__ import annotations
 
 import argparse
@@ -64,7 +65,10 @@ def deploy_observation(progress: Path) -> tuple[str, str]:
     except (OSError, KeyError, TypeError, ValueError):
         passing = set()
     if {"make-a-payment", "view-balance"} <= passing:
-        return "pass", "Built and pushed service images, stabilized ECS, and received successful payment and balance Probes through the ALB."
+        return (
+            "pass",
+            "Built and pushed service images, stabilized ECS, and received successful payment and balance Probes through the ALB.",
+        )
     return "blocked", "Successful payment and balance observations through the deployed ALB were not both recorded."
 
 
@@ -74,18 +78,33 @@ def teardown_observations(progress: Path, status: int, *, paired: bool) -> dict[
     elif not read_text(progress / "state-before"):
         teardown = ("blocked", "There was no verified managed estate before destroy.")
     elif not paired:
-        teardown = ("blocked", "The teardown verifier was clean, but no matching deployment observation establishes a full estate before destroy.")
+        teardown = (
+            "blocked",
+            "The teardown verifier was clean, but no matching deployment observation establishes a full estate before destroy.",
+        )
     elif (progress / "bootstrap-ok").exists():
-        teardown = ("pass", "Destroyed a managed estate, the teardown verifier was clean, and the bootstrap state bucket still responded to HeadBucket.")
+        teardown = (
+            "pass",
+            "Destroyed a managed estate, the teardown verifier was clean, and the bootstrap state bucket still responded to HeadBucket.",
+        )
     else:
-        teardown = ("blocked", "Destroy and the teardown check passed; post-destroy access to the bootstrap bucket was not verified.")
-    rows = {criterion: teardown for criterion in TEARDOWN}
+        teardown = (
+            "blocked",
+            "Destroy and the teardown check passed; post-destroy access to the bootstrap bucket was not verified.",
+        )
+    rows = dict.fromkeys(TEARDOWN, teardown)
     if status:
         rows[TRACE_BUCKET] = teardown
     elif (progress / "trace-bucket-removed").exists():
-        rows[TRACE_BUCKET] = ("pass", "The trace bucket contained exported objects before destroy and was absent from the owned-bucket inventory after the clean teardown.")
+        rows[TRACE_BUCKET] = (
+            "pass",
+            "The trace bucket contained exported objects before destroy and was absent from the owned-bucket inventory after the clean teardown.",
+        )
     else:
-        rows[TRACE_BUCKET] = ("blocked", "Could not verify both exported objects before teardown and trace bucket removal afterward.")
+        rows[TRACE_BUCKET] = (
+            "blocked",
+            "Could not verify both exported objects before teardown and trace bucket removal afterward.",
+        )
     return rows
 
 
@@ -137,8 +156,11 @@ def run(command: str, manifest: Path, launch_marker: Path) -> int:
         launch_marker.write_text("started\n")
         result = subprocess.run(
             ["bash", "scripts/demo.sh", command],
-            env={**os.environ, "RECOVERABLE_DEMO_EVIDENCE_DIR": temporary,
-                 "RECOVERABLE_DEMO_EVIDENCE_PYTHON": sys.executable},
+            env={
+                **os.environ,
+                "RECOVERABLE_DEMO_EVIDENCE_DIR": temporary,
+                "RECOVERABLE_DEMO_EVIDENCE_PYTHON": sys.executable,
+            },
             check=False,
         )
         status = result.returncode
@@ -150,16 +172,23 @@ def run(command: str, manifest: Path, launch_marker: Path) -> int:
                 new_files = sorted(set(LEDGER.rglob("*.jsonl")) - before)
                 verdicts = demo_observations(new_files, expected_graph, progress, status)
                 verdicts["1.1:AC-1"] = (
-                    deploy_observation(progress) if (progress / "deployed").exists()
+                    deploy_observation(progress)
+                    if (progress / "deployed").exists()
                     else ("blocked", "The deployment did not reach a verified ALB.")
                 )
                 demo_verdict, demo_note = verdicts[COMBINED]
                 if demo_verdict == "pass":
                     verdicts[COMBINED] = ("blocked", f"{demo_note} Awaiting teardown from this session.")
-                live_results.write(session_path, {
-                    **identity, "source_sha": source, "estate": estate,
-                    "demo_verdict": demo_verdict, "demo_note": demo_note,
-                })
+                live_results.write(
+                    session_path,
+                    {
+                        **identity,
+                        "source_sha": source,
+                        "estate": estate,
+                        "demo_verdict": demo_verdict,
+                        "demo_note": demo_note,
+                    },
+                )
                 save(manifest, source, DEMO, verdicts)
             else:
                 paired = (

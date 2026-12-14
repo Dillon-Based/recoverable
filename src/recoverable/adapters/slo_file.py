@@ -13,7 +13,7 @@ from recoverable.core.slo import parse_points
 def load_slos(path: Path) -> SloFile:
     """Read the file; raise ValueError `path: field: reason` for the first fault."""
     try:
-        parsed = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+        parsed = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)  # noqa: S506 - UniqueKeyLoader is a SafeLoader
     except (OSError, yaml.YAMLError) as error:
         raise ValueError(f"{path}: {error}") from error
     try:

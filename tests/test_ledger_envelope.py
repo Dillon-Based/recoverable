@@ -103,7 +103,15 @@ def _errors_for(tmp_path: Path, schema: dict, name: str, text: str) -> tuple[Pat
         (lambda r: r.update(controls=["b", "a"]), "model"),
         (lambda r: r["body"]["results"][0].update(aborted=True, passed=True), "model"),
     ],
-    ids=["wrong-type", "extra-field", "missing-field", "nested-extra", "offset-timestamp", "unsorted-controls", "aborted-passed"],
+    ids=[
+        "wrong-type",
+        "extra-field",
+        "missing-field",
+        "nested-extra",
+        "offset-timestamp",
+        "unsorted-controls",
+        "aborted-passed",
+    ],
 )
 def test_a_bad_record_is_reported_by_path(tmp_path, schema, record, change, layer):
     change(record)
@@ -129,9 +137,7 @@ def test_a_symlink_is_reported_even_when_broken(tmp_path, schema):
     link = tmp_path / "gone.jsonl"
     link.symlink_to("nowhere")
 
-    assert envelope_errors(tmp_path, schema) == [
-        f"{link}: only regular .jsonl files belong in the ledger"
-    ]
+    assert envelope_errors(tmp_path, schema) == [f"{link}: only regular .jsonl files belong in the ledger"]
 
 
 @pytest.mark.parametrize("name", [".hidden.jsonl", ".dir/record.jsonl", ".jsonl"])
@@ -152,9 +158,7 @@ def test_a_valid_record_away_from_its_own_path_is_reported(tmp_path, schema, rep
     path.parent.mkdir()
     path.write_bytes(source.read_bytes())
 
-    assert envelope_errors(tmp_path, schema) == [
-        f"{path}: name: this record belongs at 2026/{source.name}"
-    ]
+    assert envelope_errors(tmp_path, schema) == [f"{path}: name: this record belongs at 2026/{source.name}"]
 
 
 def test_other_hidden_files_are_ignored(tmp_path, schema):

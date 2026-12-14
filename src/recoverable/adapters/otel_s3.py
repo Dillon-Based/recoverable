@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from recoverable.core.model.graph import Span
 
 _S3 = "s3://"
-_KINDS = {2: "server", 3: "client"}  # OTLP JSON writes SpanKind as a number
+_KINDS: dict[int, Literal["server", "client"]] = {2: "server", 3: "client"}  # OTLP JSON writes SpanKind as a number
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _Id = Annotated[str, Field(min_length=1)]
 

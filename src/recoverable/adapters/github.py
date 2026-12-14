@@ -3,15 +3,17 @@
 import datetime
 import json
 import re
-from http.client import HTTPException
 from collections.abc import Callable
+from http.client import HTTPException
 from typing import Any
 from urllib.error import URLError
-from urllib.request import Request, urlopen as _urlopen
+from urllib.request import Request
+from urllib.request import urlopen as _urlopen
+
+from pydantic import ValidationError
 
 from recoverable.core.check import MARKER
 from recoverable.core.model.slo import WorkflowRun
-from pydantic import ValidationError
 
 _NEXT = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
 _TIMEOUT_S = 30
@@ -21,9 +23,11 @@ class GithubError(Exception):
     """The API refused, could not be reached or answered something unreadable."""
 
 
-def _call(urlopen: Callable[..., Any], method: str, url: str, token: str, payload: dict | None = None) -> tuple[Any, str]:
+def _call(
+    urlopen: Callable[..., Any], method: str, url: str, token: str, payload: dict | None = None
+) -> tuple[Any, str]:
     """The decoded JSON body and the `Link` header of one request."""
-    request = Request(
+    request = Request(  # noqa: S310 - the API root: GITHUB_API_URL or https://api.github.com
         url,
         data=None if payload is None else json.dumps(payload).encode("utf-8"),
         method=method,
@@ -61,7 +65,11 @@ def _marked(urlopen: Callable[..., Any], url: str, token: str, root: str) -> dic
 
 
 def upsert_comment(
-    repo: str, number: int, body: str, token: str, api_url: str = "https://api.github.com",
+    repo: str,
+    number: int,
+    body: str,
+    token: str,
+    api_url: str = "https://api.github.com",
     urlopen: Callable[..., Any] = _urlopen,
 ) -> None:
     """Update the pull request's comment that starts with the marker, or create it; one comment only."""
@@ -75,12 +83,18 @@ def upsert_comment(
 
 
 def list_completed_runs(
-    repo: str, workflow: str, day: datetime.date, token: str, api_url: str = "https://api.github.com",
+    repo: str,
+    workflow: str,
+    day: datetime.date,
+    token: str,
+    api_url: str = "https://api.github.com",
     urlopen: Callable[..., Any] = _urlopen,
 ) -> tuple[WorkflowRun, ...]:
     """Every completed run of the workflow created on the UTC day, over every page."""
     root = api_url.rstrip("/")
-    url = f"{root}/repos/{repo}/actions/workflows/{workflow}/runs?status=completed&created={day.isoformat()}&per_page=100"
+    url = (
+        f"{root}/repos/{repo}/actions/workflows/{workflow}/runs?status=completed&created={day.isoformat()}&per_page=100"
+    )
     runs: list[WorkflowRun] = []
     while url:
         page, link = _call(urlopen, "GET", url, token)
