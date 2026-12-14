@@ -6,35 +6,36 @@ from pathlib import Path
 import yaml
 
 from recoverable.adapters.catalog import UniqueKeyLoader
+from recoverable.adapters.errors import InputFileError
 from recoverable.core.model.control_map import ControlMap, Framework
 
 
 def load_control_map(directory: Path) -> ControlMap:
-    """Read every visible file; raise ValueError naming the file and field at fault."""
+    """Read every visible file; raise InputFileError naming the file and field at fault."""
     if not directory.is_dir():
-        raise ValueError(f"{directory}: Control Map directory does not exist")
+        raise InputFileError(directory, "Control Map directory does not exist")
     paths = sorted(
         (path for path in directory.iterdir() if not path.name.startswith(".")),
         key=lambda path: path.name.encode(),
     )
     if not paths:
-        raise ValueError(f"{directory}: Control Map directory is empty")
+        raise InputFileError(directory, "Control Map directory is empty")
 
     frameworks: list[Framework] = []
     sources: dict[str, Path] = {}
     entries: list[tuple[str, bytes]] = []
     for path in paths:
         if path.suffix != ".yaml" or not path.is_file():
-            raise ValueError(f"{path}: not a .yaml file")
+            raise InputFileError(path, "not a .yaml file")
         data = path.read_bytes()
         try:
             parsed = yaml.load(data.decode("utf-8"), Loader=UniqueKeyLoader)  # noqa: S506 - UniqueKeyLoader is a SafeLoader
             framework = Framework.model_validate(parsed)
         except (yaml.YAMLError, ValueError) as error:
-            raise ValueError(f"{path}: {error}") from error
+            raise InputFileError(path, error) from error
         first = sources.setdefault(framework.framework_id, path)
         if first != path:
-            raise ValueError(f"{path}: framework_id: {framework.framework_id!r} already used by {first.name}")
+            raise InputFileError(path, f"framework_id: {framework.framework_id!r} already used by {first.name}")
         frameworks.append(framework)
         entries.append((path.name, data))
 
