@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 
-from recoverable.core.graph import concentration_risks
+from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import PolicyEvaluator, PolicyFinding
@@ -79,10 +79,8 @@ def _untested(head: Graph, as_of: datetime, records: tuple) -> Section | None:
 
 def _concentration(base: Graph, head: Graph) -> Section | None:
     new = sorted(set(concentration_risks(head)) - set(concentration_risks(base)))
-    lines = []
-    for component in new:
-        services = sorted({d.business_service for d in head.dependencies if d.critical and d.component == component})
-        lines.append(f"- `{component}`: " + ", ".join(f"`{s}`" for s in services))
+    services = critical_blast_radius(head)
+    lines = [f"- `{component}`: " + ", ".join(f"`{s}`" for s in services[component]) for component in new]
     return ("Concentration Risks", "\n".join(lines)) if lines else None
 
 
