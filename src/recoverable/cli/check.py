@@ -9,18 +9,16 @@ from pathlib import Path
 
 from jinja2 import TemplateError
 
-from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
+from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing
 from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.check import build, gating
+from recoverable.core.check import InvalidGraph, assess
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
-from recoverable.core.model.catalog import Catalog, MissingDependencies
+from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph, Observed
-from recoverable.core.policy_input import build as build_policy_input
-from recoverable.core.policy_input import to_bytes
 
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 
@@ -88,26 +86,33 @@ def check(
             raise UnusableInput(head_plan, exc) from exc
         base_graph, head_graph = base_plan, head_plan
     inputs = load_inputs(ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES)
-    records, definitions, points, templates = inputs.records, inputs.slos, inputs.sli_points, inputs.runbook_templates
-    for path, graph in ((base_graph, base), (head_graph, head)):
-        try:
-            data.require_dependencies(graph)
-        except MissingDependencies as exc:
-            raise UnusableInput(path, exc) from exc
     try:
-        findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records, resources)), policies)
+        assessment = assess(
+            base,
+            head,
+            data,
+            ConftestEvaluator(policies),
+            as_of=as_of,
+            templates=inputs.runbook_templates,
+            records=inputs.records,
+            slos=inputs.slos,
+            points=inputs.sli_points,
+            planned_resources=resources,
+        )
+    except InvalidGraph as exc:
+        raise UnusableInput(base_graph if exc.side == "base" else head_graph, exc) from exc
     except ConftestError as exc:
         raise CommandFailed("conftest" if isinstance(exc, ConftestMissing) else policies, exc) from exc
-    try:
-        comment = build(base, head, data, templates, as_of, records, findings, slos=definitions, points=points)
     except TemplateError as exc:
         raise UnusableInput(RUNBOOK_TEMPLATES, exc) from exc
-    print(comment, end="")
+    print(assessment.comment, end="")
     if post_to is not None:
         repo, number = post_to
         try:
-            upsert_comment(repo, number, comment, token, os.environ.get("GITHUB_API_URL") or "https://api.github.com")
+            upsert_comment(
+                repo, number, assessment.comment, token, os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+            )
         except GithubError as exc:
             raise CommandFailed(None, f"could not post the comment to {repo}#{number}: {exc}") from None
-    if gating(findings):
+    if assessment.gates:
         raise SystemExit(1)

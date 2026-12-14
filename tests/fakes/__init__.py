@@ -1,5 +1,6 @@
-"""Test doubles for the Experiment ports (B-2): fake clock, fake fault injector,
-scripted Probes and fake tag reader. None touches AWS or real time."""
+"""Test doubles for the ports: the Experiment ports (B-2) — fake clock, fake fault injector,
+scripted Probes and fake tag reader — and the Resilience Check's PolicyEvaluator.
+None touches AWS, real time or Conftest."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 from recoverable.core.experiment import ExperimentSpec, ProbeSample
+from recoverable.core.policy_input import PolicyFinding
 
 
 class FakeClock:
@@ -96,3 +98,18 @@ class FakeTagReader:
     def read_tags(self, resource: str) -> Mapping[str, str]:
         self.reads.append(resource)
         return self._by_resource.get(resource, self._tags)
+
+
+class FakePolicyEvaluator:
+    """Gives the same `findings` for every policy input, records each input, or raises `error` when given one."""
+
+    def __init__(self, *findings: PolicyFinding, error: Exception | None = None) -> None:
+        self._findings = findings
+        self._error = error
+        self.inputs: list[dict] = []
+
+    def __call__(self, policy_input: dict, /) -> tuple[PolicyFinding, ...]:
+        self.inputs.append(policy_input)
+        if self._error is not None:
+            raise self._error
+        return self._findings
