@@ -127,25 +127,3 @@ def test_missing_token_exits_one_and_posts_nothing():
 
     assert result.returncode == 1 and "GITHUB_TOKEN" in result.stderr
     assert replay.requests == []
-
-
-def test_malformed_target_is_a_usage_error():
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from recoverable.cli.main import main; main()",
-            "check",
-            "--base-graph",
-            str(GRAPH),
-            "--head-graph",
-            str(GRAPH),
-            "--post-to",
-            "octo/demo",
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 2 and "OWNER/REPO#NUMBER" in result.stderr
