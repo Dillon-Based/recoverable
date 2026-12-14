@@ -15,9 +15,7 @@ def abort_deadline_s(tolerances: Sequence[float]) -> float:
     return min(2 * min(tolerances), ABORT_CEILING_S)
 
 
-def disruption_duration(
-    timeline: Sequence[Mapping[str, object]], ended_at_s: float
-) -> tuple[float, bool]:
+def disruption_duration(timeline: Sequence[Mapping[str, object]], ended_at_s: float) -> tuple[float, bool]:
     """Seconds of the longest outage: first failed Probe to the first of three consecutive successes.
 
     An outage ends at three consecutive successes; a later failure starts a new one, so a
@@ -33,7 +31,7 @@ def disruption_duration(
     run_start: float | None = None
     run_length = 0
     for sample in timeline:
-        offset = float(sample["offset_s"])  # type: ignore[arg-type]
+        offset = float(sample["offset_s"])  # ty: ignore[invalid-argument-type]
         if sample["ok"]:
             if outage_start is None:
                 continue
@@ -41,7 +39,7 @@ def disruption_duration(
                 run_start = offset
             run_length += 1
             if run_length >= SUCCESSES_TO_RECOVER:
-                assert run_start is not None
+                assert run_start is not None  # noqa: S101 - narrows the type; a run that recovered has a start
                 longest = max(longest, run_start - outage_start)
                 outage_start = None
                 run_start = None

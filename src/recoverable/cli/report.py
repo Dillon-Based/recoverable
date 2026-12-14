@@ -54,7 +54,9 @@ def report(
     except (OSError, UnicodeError) as exc:
         _fail(template, exc)
     try:
-        exported = to_bytes(build(parsed, data, records, as_of, control_map=control_map, slos=definitions, points=points))
+        exported = to_bytes(
+            build(parsed, data, records, as_of, control_map=control_map, slos=definitions, points=points)
+        )
         # The page is a function of the written file, so render from it re-parsed.
         html = render(json.loads(exported), sources)
     except MissingDependencies as exc:

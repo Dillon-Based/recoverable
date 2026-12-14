@@ -19,6 +19,8 @@ from tests.support.runbooks import DEPENDENCY, critical_section, dependency_bloc
 pytestmark = pytest.mark.p1
 
 SERVICES = ("make-a-payment", "view-balance")
+
+
 @pytest.fixture
 def committed_graph(repo_root: Path) -> dict:
     """`state/graph.json` as committed: the graph the Runbooks are generated from."""
@@ -38,7 +40,9 @@ def test_the_runbook_exists_and_names_its_business_service(repo_root: Path, serv
 
 
 @pytest.mark.parametrize("service", SERVICES)
-def test_the_runbook_lists_the_graphs_critical_dependencies(repo_root: Path, committed_graph: dict, service: str) -> None:
+def test_the_runbook_lists_the_graphs_critical_dependencies(
+    repo_root: Path, committed_graph: dict, service: str
+) -> None:
     text = (repo_root / "runbooks" / f"{service}.md").read_text()
     listed = dependency_blocks(critical_section(text))
     expected = graph_critical(committed_graph, service)

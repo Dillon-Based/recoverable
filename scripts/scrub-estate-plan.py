@@ -4,6 +4,7 @@
 
 LAYER is the directory under infra/ that the test ran in; it defaults to `estate`.
 """
+
 import hashlib
 import json
 import sys
@@ -18,8 +19,9 @@ with Path(sys.argv[1]).open() as source:
 schemas = plan.pop("provider_schemas")
 used_types = {resource["type"] for resource in plan["resource_changes"] if resource["mode"] == "managed"}
 aws_schemas = schemas["registry.terraform.io/hashicorp/aws"]["resource_schemas"]
-plan["taggable_types"] = sorted(name for name in used_types if name in aws_schemas
-                                and "tags" in aws_schemas[name]["block"]["attributes"])
+plan["taggable_types"] = sorted(
+    name for name in used_types if name in aws_schemas and "tags" in aws_schemas[name]["block"]["attributes"]
+)
 # A set holding one sensitive value is marked sensitive as a whole. Left like
 # that, the scrubber would treat the budget's thresholds and types as secrets and
 # redact every copy of "80" or "100". Narrow the mask to the addresses.

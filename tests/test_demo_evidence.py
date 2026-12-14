@@ -1,4 +1,5 @@
 """Offline coverage of the operator manifest's session and retry behavior."""
+
 from __future__ import annotations
 
 import json
@@ -71,8 +72,11 @@ def session(tmp_path, monkeypatch):
         return {demo.COMBINED: ("pass", "New record and report verified."), "3.4:AC-2": ("pass", "New stamp verified.")}
 
     monkeypatch.setattr(
-        demo, "subprocess",
-        SimpleNamespace(run=run_shell, check_output=subprocess.check_output, CalledProcessError=subprocess.CalledProcessError),
+        demo,
+        "subprocess",
+        SimpleNamespace(
+            run=run_shell, check_output=subprocess.check_output, CalledProcessError=subprocess.CalledProcessError
+        ),
     )
     monkeypatch.setattr(demo, "demo_observations", observations)
 

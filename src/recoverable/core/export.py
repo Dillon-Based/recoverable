@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.evidence import control_statuses
+from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.site_data import (
@@ -26,8 +28,6 @@ from recoverable.core.model.site_data import (
     SiteData,
     SloView,
 )
-from recoverable.core.evidence import control_statuses
-from recoverable.core.graph import blast_radius, concentration_risks
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.slo import evaluate
 from recoverable.core.status import Coverage as StatusCoverage
@@ -122,9 +122,7 @@ def build(
         graph=GraphStamp(basis=graph.basis, as_of=graph.as_of),
         coverage=_coverage(report.overall),
         business_services=tuple(services),
-        concentration_risks=tuple(
-            _risk(graph, c) for c in concentration_risks(graph) if c not in third_party
-        ),
+        concentration_risks=tuple(_risk(graph, c) for c in concentration_risks(graph) if c not in third_party),
         third_party_components=tuple(_risk(graph, c) for c in sorted(third_party)),
         components=tuple(
             ComponentView(
@@ -135,9 +133,7 @@ def build(
             )
             for c in sorted(graph.components, key=lambda item: item.id)
         ),
-        edges=tuple(
-            EdgeView.model_validate(e.model_dump(by_alias=True)) for e in graph.edges
-        ),
+        edges=tuple(EdgeView.model_validate(e.model_dump(by_alias=True)) for e in graph.edges),
         controls=tuple(
             ControlView(
                 framework=framework_of[row.control],

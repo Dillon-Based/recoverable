@@ -72,7 +72,7 @@ def render(
         keep_trailing_newline=True,
         trim_blocks=True,
         lstrip_blocks=True,
-        autoescape=False,
+        autoescape=False,  # noqa: S701 - Runbooks are Markdown, not HTML
     )
     template = env.get_template(TEMPLATE)
     rows: dict[str, list] = {}

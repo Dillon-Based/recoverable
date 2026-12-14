@@ -23,7 +23,11 @@ def load_exclusions(path: Path) -> tuple[Exclusion, ...]:
         document = load_catalog(path)
     except (UnicodeError, yaml.YAMLError) as exc:
         raise ExclusionError(f"not YAML: {exc}") from None
-    if not isinstance(document, dict) or set(document) != {"exclusions"} or not isinstance(document["exclusions"], list):
+    if (
+        not isinstance(document, dict)
+        or set(document) != {"exclusions"}
+        or not isinstance(document["exclusions"], list)
+    ):
         raise ExclusionError("must be a mapping with one key, `exclusions`, holding a list")
     lines = []
     for number, line in enumerate(document["exclusions"], start=1):

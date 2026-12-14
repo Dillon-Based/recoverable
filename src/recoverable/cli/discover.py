@@ -47,7 +47,7 @@ def valid_catalog(path: Path) -> dict:
     except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
         _fail(path, exc)
     errors = validate_catalog(data)
-    if errors:
+    if errors or not isinstance(data, dict):  # every non-mapping has an error
         for error in errors:
             print(f"{path}: {error}", file=sys.stderr)
         raise SystemExit(1)
@@ -85,18 +85,24 @@ def discover(
         _fail(plan, exc)
     source = state or plan  # where the Components and the peer table came from
 
-    observed = None
+    observed = traced = None
     if traces is not None:
         window = timedelta(minutes=window_minutes)
         try:
-            observed = observe(
-                read_traces(traces, as_of - window), snapshot, as_of, window,
+            observed = traced = observe(
+                read_traces(traces, as_of - window),
+                snapshot,
+                as_of,
+                window,
                 entry_points={service.entry_point for service in services},
             )
         except NoPeerTable:
             _fail(source, f"output {PEER_OUTPUT} is absent or unknown, and --traces needs it")
         except NoSpansInWindow:
-            _fail(traces, f"no calls (CLIENT spans) start in the {window_minutes} minutes before {as_of:%Y-%m-%dT%H:%M:%SZ}")
+            _fail(
+                traces,
+                f"no calls (CLIENT spans) start in the {window_minutes} minutes before {as_of:%Y-%m-%dT%H:%M:%SZ}",
+            )
         except IdleEntryPoint as exc:
             _fail(
                 traces,
@@ -151,8 +157,8 @@ def discover(
         except (OSError, ValueError) as exc:
             _fail(controls, exc)
 
-    if traces is not None:
-        _write(OBSERVED, _canonical(observed))
+    if traced is not None:
+        _write(OBSERVED, _canonical(traced))
     _write(GRAPH, graph_json)
     if record is not None:
         try:

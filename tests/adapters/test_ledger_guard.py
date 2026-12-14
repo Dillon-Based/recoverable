@@ -107,9 +107,7 @@ def test_an_uncommitted_rewrite_of_an_sli_file_is_reported(repo, base, rewrite, 
 
 
 @pytest.mark.parametrize("staged", [True, False], ids=["staged", "unstaged"])
-@pytest.mark.parametrize(
-    ("rewrite", "status"), [(_modify, "M"), (_delete, "D"), (_executable, "M"), (_symlink, "T")]
-)
+@pytest.mark.parametrize(("rewrite", "status"), [(_modify, "M"), (_delete, "D"), (_executable, "M"), (_symlink, "T")])
 def test_an_uncommitted_rewrite_is_reported(repo, base, rewrite, status, staged):
     rewrite(repo, LEDGER)
     if staged:
@@ -305,9 +303,7 @@ def test_auto_refresh_config_cannot_turn_a_touch_into_a_rewrite(repo, base):
 
 
 @pytest.mark.parametrize("variable", ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"])
-def test_an_inherited_git_variable_cannot_redirect_the_guard(
-    repo, base, tmp_path, monkeypatch, variable
-):
+def test_an_inherited_git_variable_cannot_redirect_the_guard(repo, base, tmp_path, monkeypatch, variable):
     _modify(repo, LEDGER)
     commit_all(repo)
     monkeypatch.setenv(variable, str(tmp_path / "elsewhere"))

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 
 from recoverable.adapters.github import GithubError, upsert_comment
@@ -33,10 +35,14 @@ def test_first_run_posts_the_body_once():
 
 @pytest.mark.covers("6.3:AC-1")
 def test_rerun_patches_the_comment_found_on_a_later_page_and_posts_nothing():
-    replay = Replay(API, {
-        ("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-page-two"],
-        ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
-    })
+    replay = Replay(
+        API,
+        {
+            ("GET", LIST): ["list-page-one"],
+            ("GET", PAGE_TWO): ["list-page-two"],
+            ("PATCH", "/repos/octo/demo/issues/comments/4242"): ["update"],
+        },
+    )
 
     _post(replay)
 
@@ -45,7 +51,9 @@ def test_rerun_patches_the_comment_found_on_a_later_page_and_posts_nothing():
 
 
 def test_marker_inside_another_comment_is_not_matched():
-    replay = Replay(API, {("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-empty"], ("POST", COMMENTS): ["create"]})
+    replay = Replay(
+        API, {("GET", LIST): ["list-page-one"], ("GET", PAGE_TWO): ["list-empty"], ("POST", COMMENTS): ["create"]}
+    )
 
     _post(replay)
 
@@ -72,7 +80,7 @@ def test_unreachable_api_raises_github_error():
 @pytest.mark.parametrize("payload", [b"<html>captive portal</html>", b"{}"], ids=["not JSON", "not a list"])
 def test_unreadable_comment_list_raises_github_error(payload):
     class Response:
-        headers = {}
+        headers: ClassVar[dict[str, str]] = {}
 
         def __enter__(self):
             return self

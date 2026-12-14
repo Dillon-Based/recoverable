@@ -146,9 +146,7 @@ def expected_controls_not_evidenced(controls: Path, ledger: Path, as_of: datetim
 
 def expected_coverage(graph: Path, ledger: Path, as_of: datetime) -> list[list[str]]:
     """The rows of `coverage`, worked out by `core.status`."""
-    report = dependency_statuses(
-        Graph.model_validate_json(graph.read_bytes()), load_records(ledger), as_of=as_of
-    )
+    report = dependency_statuses(Graph.model_validate_json(graph.read_bytes()), load_records(ledger), as_of=as_of)
     coverages = [
         (service, report.coverage(service))
         for service in sorted({state.business_service for state in report.dependencies})

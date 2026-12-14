@@ -87,7 +87,10 @@ def test_other_aws_errors_are_raised():
 @pytest.mark.parametrize(
     ("resource", "arn"),
     [
-        ("ecs:service/recoverable-demo/recoverable-api", "arn:aws:ecs:us-east-1:123456789012:service/recoverable-demo/recoverable-api"),
+        (
+            "ecs:service/recoverable-demo/recoverable-api",
+            "arn:aws:ecs:us-east-1:123456789012:service/recoverable-demo/recoverable-api",
+        ),
         ("rds:db/recoverable-postgres", "arn:aws:rds:us-east-1:123456789012:db:recoverable-postgres"),
     ],
 )

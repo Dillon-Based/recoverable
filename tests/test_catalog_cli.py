@@ -1,4 +1,5 @@
 """CLI errors are actionable and never expose a traceback for input errors."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -7,7 +8,11 @@ import pytest
 
 
 def run(*args):
-    return subprocess.run([sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", *map(str, args)], capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "validate", *map(str, args)],
+        capture_output=True,
+        text=True,
+    )
 
 
 @pytest.mark.covers("1.4:AC-1")
@@ -61,9 +66,18 @@ def test_probe_names_an_unreadable_catalog(tmp_path, content):
     if content is not None:
         path.write_text(content)
     result = subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()",
-         "probe", "http://127.0.0.1:1", "--catalog", "--catalog-path", str(path)],
-        capture_output=True, text=True,
+        [
+            sys.executable,
+            "-c",
+            "from recoverable.cli.main import main; main()",
+            "probe",
+            "http://127.0.0.1:1",
+            "--catalog",
+            "--catalog-path",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
     )
     assert result.returncode == 1
     assert str(path) in result.stderr and "Traceback" not in result.stderr

@@ -17,24 +17,23 @@ def _blocks(text: str) -> dict[str, str]:
     """Scan estate resource and data blocks and local bindings in their source form."""
     # Count structural braces while keeping source offsets and interpolation text.
     structure = COMMENT_OR_STRING.sub(
-        lambda match: match[0].replace("{", " ").replace("}", " ")
-        if match[1] else re.sub(r"[^\n]", " ", match[0]),
+        lambda match: match[0].replace("{", " ").replace("}", " ") if match[1] else re.sub(r"[^\n]", " ", match[0]),
         text,
     )
     blocks: dict[str, str] = {}
-    for match in re.finditer(r'^(resource|data|locals)\b([^{\n]*)\{', structure, re.MULTILINE):
+    for match in re.finditer(r"^(resource|data|locals)\b([^{\n]*)\{", structure, re.MULTILINE):
         start = match.end() - 1
         depth = 0
         for end in range(start, len(structure)):
             depth += {"{": 1, "}": -1}.get(structure[end], 0)
             if depth == 0:
                 break
-        body = text[match.end():end]
+        body = text[match.end() : end]
         if match.group(1) == "locals":
-            entries = list(re.finditer(r"^  (\w+)\s*=", structure[match.end():end], re.MULTILINE))
+            entries = list(re.finditer(r"^  (\w+)\s*=", structure[match.end() : end], re.MULTILINE))
             ends = [entry.start() for entry in entries[1:]] + [len(body)]
-            for entry, entry_end in zip(entries, ends):
-                blocks[f"local.{entry.group(1)}"] = body[entry.start():entry_end]
+            for entry, entry_end in zip(entries, ends, strict=True):
+                blocks[f"local.{entry.group(1)}"] = body[entry.start() : entry_end]
         else:
             labels = re.findall(r'"([^"]+)"', match.group(2))
             prefix = "data." if match.group(1) == "data" else ""
@@ -51,8 +50,9 @@ def _closure(blocks: dict[str, str], roots: list[str]) -> set[str]:
         if name in seen or name not in blocks:
             continue
         seen.add(name)
-        stack.extend(other for other in blocks if other not in seen and re.search(
-            rf"\b{re.escape(other)}\b", blocks[name]))
+        stack.extend(
+            other for other in blocks if other not in seen and re.search(rf"\b{re.escape(other)}\b", blocks[name])
+        )
     return seen
 
 
@@ -84,17 +84,18 @@ def test_ledger_svc_does_reference_postgres_by_terraform(repo_root: Path) -> Non
     assert "aws_db_instance.postgres" in reachable
 
 
-@pytest.mark.parametrize(("header_comment", "decoy"), [
-    ("", "# }"),
-    ("", "// }"),
-    ("", "/* } */"),
-    ("", 'family = "task }"'),
-    (" /* { */", ""),
-])
+@pytest.mark.parametrize(
+    ("header_comment", "decoy"),
+    [
+        ("", "# }"),
+        ("", "// }"),
+        ("", "/* } */"),
+        ("", 'family = "task }"'),
+        (" /* { */", ""),
+    ],
+)
 @pytest.mark.covers("1.2:AC-3")
-def test_block_braces_in_comments_and_strings_do_not_hide_references(
-    header_comment: str, decoy: str
-) -> None:
+def test_block_braces_in_comments_and_strings_do_not_hide_references(header_comment: str, decoy: str) -> None:
     blocks = _blocks(f'''
 resource "aws_ecs_task_definition" "payments_svc"{header_comment} {{
   {decoy}
@@ -113,7 +114,7 @@ resource "aws_ssm_parameter" "database_url" {{
 
 
 def test_local_reference_survives_a_commented_assignment() -> None:
-    blocks = _blocks('''
+    blocks = _blocks("""
 locals {
   endpoints = [
 /*
@@ -123,7 +124,7 @@ locals {
   ]
 }
 resource "aws_ssm_parameter" "database_url" {}
-''')
+""")
 
     assert "aws_ssm_parameter.database_url" in _closure(blocks, ["local.endpoints"])
 
@@ -131,19 +132,35 @@ resource "aws_ssm_parameter" "database_url" {}
 def _assert_estate_plan(plan: dict) -> None:
     resources = {r["address"]: r for r in plan["resource_changes"] if r["mode"] == "managed"}
     components = {
-        "aws_ecs_service.api": "api", "aws_ecs_task_definition.api": "api",
-        "aws_security_group.api": "api", "aws_lb_target_group.api": "api", "aws_ecr_repository.api": "api",
-        "aws_db_instance.postgres": "postgres", "aws_db_subnet_group.postgres": "postgres",
-        "aws_security_group.postgres": "postgres", "aws_ssm_parameter.database_url": "postgres",
-        "aws_elasticache_cluster.redis": "redis", "aws_elasticache_subnet_group.redis": "redis",
+        "aws_ecs_service.api": "api",
+        "aws_ecs_task_definition.api": "api",
+        "aws_security_group.api": "api",
+        "aws_lb_target_group.api": "api",
+        "aws_ecr_repository.api": "api",
+        "aws_db_instance.postgres": "postgres",
+        "aws_db_subnet_group.postgres": "postgres",
+        "aws_security_group.postgres": "postgres",
+        "aws_ssm_parameter.database_url": "postgres",
+        "aws_elasticache_cluster.redis": "redis",
+        "aws_elasticache_subnet_group.redis": "redis",
         "aws_security_group.redis": "redis",
     }
     for name in ("payments_svc", "ledger_svc"):
-        for kind in ("aws_ecs_service", "aws_ecs_task_definition", "aws_security_group",
-                     "aws_ecr_repository", "aws_service_discovery_service"):
+        for kind in (
+            "aws_ecs_service",
+            "aws_ecs_task_definition",
+            "aws_security_group",
+            "aws_ecr_repository",
+            "aws_service_discovery_service",
+        ):
             components[f"{kind}.{name}"] = name.replace("_", "-")
-    for kind in ("aws_ecs_service", "aws_ecs_task_definition", "aws_security_group",
-                 "aws_ecr_repository", "aws_service_discovery_service"):
+    for kind in (
+        "aws_ecs_service",
+        "aws_ecs_task_definition",
+        "aws_security_group",
+        "aws_ecr_repository",
+        "aws_service_discovery_service",
+    ):
         components[f"{kind}.card_network"] = "card-network"
     components["aws_ssm_parameter.card_network_mode"] = "card-network"
     assert components.keys() <= resources.keys()
@@ -168,13 +185,23 @@ def _assert_estate_plan(plan: dict) -> None:
 
 def _assert_current_source(plan: dict, estate: Path) -> None:
     import hashlib
-    files = sorted(estate.glob("*.tf")) + [estate / "fis-ssm-sidecar.sh", estate / "tests/fixture.tftest.hcl", estate / ".terraform.lock.hcl"]
-    assert {str(p.relative_to(estate)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files} == plan["source_sha256"]
+
+    files = [
+        *sorted(estate.glob("*.tf")),
+        estate / "fis-ssm-sidecar.sh",
+        estate / "tests/fixture.tftest.hcl",
+        estate / ".terraform.lock.hcl",
+    ]
+    assert {str(p.relative_to(estate)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files} == plan[
+        "source_sha256"
+    ]
 
 
 def _service_url(name: str) -> str:
-    return (f'"http://${{aws_service_discovery_service.{name}.name}}'
-            '.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}"')
+    return (
+        f'"http://${{aws_service_discovery_service.{name}.name}}'
+        '.${aws_service_discovery_private_dns_namespace.demo.name}:${local.service_port}"'
+    )
 
 
 def _assert_service_url(block: str, variable: str, service: str) -> None:
@@ -186,17 +213,26 @@ def _assert_endpoint_expressions(text: str) -> None:
     _assert_service_url(blocks["aws_ecs_task_definition.api"], "PAYMENTS_URL", "payments_svc")
     _assert_service_url(blocks["aws_ecs_task_definition.api"], "LEDGER_URL", "ledger_svc")
     _assert_service_url(blocks["aws_ecs_task_definition.payments_svc"], "LEDGER_URL", "ledger_svc")
-    assert re.search(r'"REDIS_HOST"\s*,\s*value\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address', blocks["aws_ecs_task_definition.payments_svc"])
-    assert re.search(r'"DATABASE_URL"\s*,\s*valueFrom\s*=\s*aws_ssm_parameter\.database_url\.arn', blocks["aws_ecs_task_definition.ledger_svc"])
-    assert '${aws_db_instance.postgres.address}' in blocks["aws_ssm_parameter.database_url"]
+    assert re.search(
+        r'"REDIS_HOST"\s*,\s*value\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address',
+        blocks["aws_ecs_task_definition.payments_svc"],
+    )
+    assert re.search(
+        r'"DATABASE_URL"\s*,\s*valueFrom\s*=\s*aws_ssm_parameter\.database_url\.arn',
+        blocks["aws_ecs_task_definition.ledger_svc"],
+    )
+    assert "${aws_db_instance.postgres.address}" in blocks["aws_ssm_parameter.database_url"]
     assert re.search(r'address\s*=\s*aws_db_instance\.postgres\.address,\s*component\s*=\s*"postgres"', text)
-    assert re.search(r'address\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address,\s*component\s*=\s*"redis"', text)
+    assert re.search(
+        r'address\s*=\s*aws_elasticache_cluster\.redis\.cache_nodes\[0\]\.address,\s*component\s*=\s*"redis"', text
+    )
 
 
 @pytest.fixture
 def empty_plan(repo_root: Path) -> dict:
     """The committed empty-state plan."""
     import json
+
     return json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
 
 
@@ -228,15 +264,19 @@ def test_endpoints_are_reference_wired(repo_root: Path) -> None:
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("address,field,value", [
-    ("aws_ecs_service.api", "desired_count", 1),
-    ("aws_db_instance.postgres", "multi_az", False),
-    ("aws_ecs_service.api", "tags", {"recoverable:component": "api"}),
-    ("aws_ecs_service.payments_svc", "tags", {}),
-])
+@pytest.mark.parametrize(
+    ("address", "field", "value"),
+    [
+        ("aws_ecs_service.api", "desired_count", 1),
+        ("aws_db_instance.postgres", "multi_az", False),
+        ("aws_ecs_service.api", "tags", {"recoverable:component": "api"}),
+        ("aws_ecs_service.payments_svc", "tags", {}),
+    ],
+)
 @pytest.mark.covers("1.14:AC-1")
 def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: str, value: object) -> None:
     import json
+
     plan = json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
     resource = next(r for r in plan["resource_changes"] if r["address"] == address)
     resource["change"]["after"][field] = value
@@ -245,13 +285,16 @@ def test_plan_checks_reject_regressions(repo_root: Path, address: str, field: st
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("old,new", [
-    ("${aws_service_discovery_service.payments_svc.name}", "literal"),
-    ("${aws_service_discovery_service.ledger_svc.name}", "literal"),
-    ("aws_elasticache_cluster.redis.cache_nodes[0].address", '"literal"'),
-    ("aws_ssm_parameter.database_url.arn", '"literal"'),
-    ("${aws_db_instance.postgres.address}", "literal"),
-])
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("${aws_service_discovery_service.payments_svc.name}", "literal"),
+        ("${aws_service_discovery_service.ledger_svc.name}", "literal"),
+        ("aws_elasticache_cluster.redis.cache_nodes[0].address", '"literal"'),
+        ("aws_ssm_parameter.database_url.arn", '"literal"'),
+        ("${aws_db_instance.postgres.address}", "literal"),
+    ],
+)
 @pytest.mark.covers("1.14:AC-1")
 def test_endpoint_checks_reject_literal_source(repo_root: Path, old: str, new: str) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
@@ -265,10 +308,15 @@ def test_endpoint_checks_reject_literal_source(repo_root: Path, old: str, new: s
 def test_source_binding_rejects_mutation(repo_root: Path, tmp_path: Path) -> None:
     import json
     import shutil
+
     estate = tmp_path / "estate"
     shutil.copytree(repo_root / "infra/estate", estate, ignore=shutil.ignore_patterns(".terraform"))
     plan = json.loads((repo_root / "tests/fixtures/estate/empty-plan.json").read_text())
-    (estate / "main.tf").write_text((estate / "main.tf").read_text().replace("desired_count                     = 2", "desired_count                     = 1"))
+    (estate / "main.tf").write_text(
+        (estate / "main.tf")
+        .read_text()
+        .replace("desired_count                     = 2", "desired_count                     = 1")
+    )
     with pytest.raises(AssertionError):
         _assert_current_source(plan, estate)
 
@@ -308,8 +356,9 @@ def test_targeted_ledger_svc_apply_builds_its_internet_route(repo_root: Path) ->
     assert {"aws_route_table.public", "aws_internet_gateway.demo"} <= closure
 
 
-def _components_behind_locals(start: list[str], blocks: dict[str, str], owners: dict[str, str],
-                              named: Callable[[str], list[str]]) -> set[str]:
+def _components_behind_locals(
+    start: list[str], blocks: dict[str, str], owners: dict[str, str], named: Callable[[str], list[str]]
+) -> set[str]:
     """The Components a chain of locals reaches, walked from the locals in `start`."""
     stack, seen, hidden = list(start), set(), set()
     while stack:
@@ -334,8 +383,11 @@ def _components_only_through_a_local(text: str) -> list[str]:
     code = re.sub(r"\bdepends_on\s*=\s*\[(?:[^\[\]]|\[[^\[\]]*\])*\]", "", code)
     blocks = _blocks(code)
     tag = re.compile(r'"recoverable:component"\s*=\s*"([^"]+)"')
-    owners = {name: match.group(1) for name, body in blocks.items()
-              if not name.startswith("local.") and (match := tag.search(body))}
+    owners = {
+        name: match.group(1)
+        for name, body in blocks.items()
+        if not name.startswith("local.") and (match := tag.search(body))
+    }
 
     def named(body: str) -> list[str]:
         return [other for other in blocks if re.search(rf"(?<![\w.]){re.escape(other)}(?![\w-])", body)]
@@ -345,9 +397,10 @@ def _components_only_through_a_local(text: str) -> list[str]:
         if caller.split(".")[0] not in ("aws_ecs_task_definition", "aws_ecs_service"):
             continue
         direct = {owners.get(name) for name in named(body)}
-        hidden = _components_behind_locals([name for name in named(body) if name.startswith("local.")], blocks, owners, named)
-        found.extend(f"{caller} -> {component}"
-                     for component in hidden - direct - {owners.get(caller), "_platform"})
+        hidden = _components_behind_locals(
+            [name for name in named(body) if name.startswith("local.")], blocks, owners, named
+        )
+        found.extend(f"{caller} -> {component}" for component in hidden - direct - {owners.get(caller), "_platform"})
     return sorted(found)
 
 
@@ -360,15 +413,23 @@ def test_no_ecs_resource_reaches_a_component_only_through_a_local(repo_root: Pat
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("planted", [
-    'locals {\n  planted = "http://${aws_service_discovery_service.payments_svc.name}"\n}\n',
-    'locals {\n  planted = local.planted_host\n  planted_host = aws_service_discovery_service.payments_svc.name\n}\n',
-], ids=["one-local", "chain-of-locals"])
-@pytest.mark.parametrize("decoy", [
-    "",
-    "  depends_on = [aws_service_discovery_service.payments_svc]\n",
-    "  cpu_note = 1 # aws_service_discovery_service.payments_svc\n",
-], ids=["no-decoy", "depends-on", "trailing-comment"])
+@pytest.mark.parametrize(
+    "planted",
+    [
+        'locals {\n  planted = "http://${aws_service_discovery_service.payments_svc.name}"\n}\n',
+        "locals {\n  planted = local.planted_host\n  planted_host = aws_service_discovery_service.payments_svc.name\n}\n",
+    ],
+    ids=["one-local", "chain-of-locals"],
+)
+@pytest.mark.parametrize(
+    "decoy",
+    [
+        "",
+        "  depends_on = [aws_service_discovery_service.payments_svc]\n",
+        "  cpu_note = 1 # aws_service_discovery_service.payments_svc\n",
+    ],
+    ids=["no-decoy", "depends-on", "trailing-comment"],
+)
 def test_the_local_check_reports_a_planted_violation(repo_root: Path, planted: str, decoy: str) -> None:
     text = "\n".join(p.read_text() for p in sorted((repo_root / "infra/estate").glob("*.tf")))
     wired = _service_url("payments_svc")
@@ -393,15 +454,15 @@ def payments_blocks(repo_root: Path) -> dict[str, str]:
 def test_card_network_switch_parameter_is_readable_only(payments_blocks: dict[str, str]) -> None:
     policy = payments_blocks["data.aws_iam_policy_document.card_network_switch"]
     assert 'actions   = ["ssm:GetParameter"]' in policy
-    assert 'resources = [aws_ssm_parameter.card_network_mode.arn]' in policy
+    assert "resources = [aws_ssm_parameter.card_network_mode.arn]" in policy
 
 
 @pytest.mark.covers("1.7:AC-3")
 def test_payments_svc_finds_card_network_through_service_discovery(payments_blocks: dict[str, str]) -> None:
-    assert 'aws_service_discovery_service.card_network.name' in payments_blocks["aws_ecs_task_definition.payments_svc"]
+    assert "aws_service_discovery_service.card_network.name" in payments_blocks["aws_ecs_task_definition.payments_svc"]
 
 
 @pytest.mark.covers("1.7:AC-3")
 def test_card_network_admits_only_payments_svc(payments_blocks: dict[str, str]) -> None:
     sg = payments_blocks["aws_security_group.card_network"]
-    assert 'security_groups = [aws_security_group.payments_svc.id]' in sg
+    assert "security_groups = [aws_security_group.payments_svc.id]" in sg

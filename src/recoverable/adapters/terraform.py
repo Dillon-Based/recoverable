@@ -137,7 +137,13 @@ def read_state(state_path: Path, plan_path: Path) -> Snapshot:
 
 
 # Ids AWS makes for a managed resource, which Terraform records on it.
-_MADE_FOR_MANAGED = ("default_security_group_id", "default_network_acl_id", "main_route_table_id", "default_route_table_id", "hosted_zone")
+_MADE_FOR_MANAGED = (
+    "default_security_group_id",
+    "default_network_acl_id",
+    "main_route_table_id",
+    "default_route_table_id",
+    "hosted_zone",
+)
 
 
 # Types whose state `id` is the AWS resource id and which record no `arn`.
@@ -157,9 +163,7 @@ def _managed(resources: list[_PlannedResource]) -> tuple[frozenset[str], frozens
                 arns.add(value)
         if resource.type in _ID_IS_RESOURCE and isinstance(resource.values.get("id"), str):
             ids.add(resource.values["id"])
-        ids.update(
-            value for key in _MADE_FOR_MANAGED if isinstance(value := resource.values.get(key), str) and value
-        )
+        ids.update(value for key in _MADE_FOR_MANAGED if isinstance(value := resource.values.get(key), str) and value)
     return frozenset(arns), frozenset(ids)
 
 

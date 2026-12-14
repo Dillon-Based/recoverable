@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
-from http.client import BadStatusLine, RemoteDisconnected
 import json
 import re
-from urllib.error import HTTPError, URLError
+from datetime import UTC, datetime, timedelta
+from http.client import BadStatusLine, RemoteDisconnected
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -18,8 +18,13 @@ PROBE_CADENCE_S = 1.0
 def test_probe_success_and_http_failure():
     class Response:
         status = 200
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
     with patch("recoverable.adapters.probes.http.build_opener") as opener:
         opener.return_value.open.return_value = Response()
         assert probe_once("http://example.invalid") == (True, "HTTP 200")
@@ -37,24 +42,30 @@ def test_probe_reports_failures_and_continues_on_one_second_schedule():
     lines = []
     results = iter([(True, "HTTP 200"), (False, "timeout"), (True, "HTTP 200")])
     starts = []
+
     def probe(target):
         starts.append(now[0])
         return next(results)
+
     def fake_sleep(seconds):
         now[0] += seconds
         if now[0] == 3:
             raise KeyboardInterrupt
+
     with pytest.raises(KeyboardInterrupt):
-        run_probe("http://example.invalid", probe=probe, report=lines.append,
-                  clock=lambda: now[0], sleep=fake_sleep)
+        run_probe("http://example.invalid", probe=probe, report=lines.append, clock=lambda: now[0], sleep=fake_sleep)
     assert starts == [0, 1, 2]
     assert [line.split()[0] for line in lines] == ["SUCCESS", "FAILURE", "SUCCESS"]
 
 
 class _Created:
     status = 201
-    def __enter__(self): return self
-    def __exit__(self, *args): pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
 
 
 @pytest.mark.p2
@@ -70,7 +81,9 @@ def test_payment_probe_posts_one_synthetic_cent_under_a_new_key_each_time():
     assert first.get_header("X-recoverable-synthetic") == "true"
     assert first.get_header("Idempotency-key") != second.get_header("Idempotency-key")
     assert json.loads(first.data) == {
-        "from_account": "synthetic-payer", "to_account": "synthetic-payee", "amount_cents": 1,
+        "from_account": "synthetic-payer",
+        "to_account": "synthetic-payee",
+        "amount_cents": 1,
     }
 
 
@@ -94,7 +107,7 @@ def test_payment_probe_counts_errors_as_failures(error):
 
 @pytest.mark.p2
 @pytest.mark.parametrize(
-    "flags, used, method",
+    ("flags", "used", "method"),
     [([], "probe_once", "GET"), (["--payment"], "payment_probe_once", "POST")],
     ids=["health-get", "payment-post"],
 )
@@ -131,21 +144,29 @@ def test_catalog_requests_and_timelines():
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from pathlib import Path
     from threading import Thread
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
 
     seen = []
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             seen.append((self.path, self.headers.get("x-recoverable-synthetic"), None, None))
             self.send_response(200)
             self.end_headers()
+
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            seen.append((self.path, self.headers.get("x-recoverable-synthetic"), self.headers.get("Idempotency-Key"), body))
+            seen.append(
+                (self.path, self.headers.get("x-recoverable-synthetic"), self.headers.get("Idempotency-Key"), body)
+            )
             self.send_response(202)
             self.end_headers()
-        def log_message(self, *args): pass
+
+        def log_message(self, *args):
+            pass
+
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -162,7 +183,10 @@ def test_catalog_requests_and_timelines():
     assert all(row[1] == "true" for row in seen)
     payments = [row for row in seen if row[0] == "/payments"]
     assert len({row[2] for row in payments}) == 2
-    assert all(row[3] == {"from_account": "synthetic-payer", "to_account": "synthetic-payee", "amount_cents": 1} for row in payments)
+    assert all(
+        row[3] == {"from_account": "synthetic-payer", "to_account": "synthetic-payee", "amount_cents": 1}
+        for row in payments
+    )
     assert len([row for row in seen if row[0] == "/balance"]) == 2
 
 
@@ -183,7 +207,9 @@ class _FakeSchedule:
 
 def _one_service_catalog(service="view-balance"):
     from pathlib import Path
+
     from recoverable.adapters.catalog import load_catalog
+
     catalog = load_catalog(Path("services.yaml"))
     return {**catalog, "services": {service: catalog["services"][service]}}
 
@@ -191,10 +217,15 @@ def _one_service_catalog(service="view-balance"):
 @pytest.mark.covers("1.8:AC-2")
 def test_catalog_probes_start_on_a_one_second_cadence():
     from recoverable.adapters.probes.http import run_catalog_probes
+
     schedule = _FakeSchedule()
     result = run_catalog_probes(
-        "http://example.invalid", _one_service_catalog(), duration=2.2,
-        probe=lambda target, spec: (True, 200), clock=schedule.clock, wait=schedule.wait,
+        "http://example.invalid",
+        _one_service_catalog(),
+        duration=2.2,
+        probe=lambda target, spec: (True, 200),
+        clock=schedule.clock,
+        wait=schedule.wait,
     )
     assert [row["offset_s"] for row in result["view-balance"]] == [0.0, PROBE_CADENCE_S, 2 * PROBE_CADENCE_S]
 
@@ -202,6 +233,7 @@ def test_catalog_probes_start_on_a_one_second_cadence():
 @pytest.mark.covers("1.8:AC-2")
 def test_a_slow_catalog_probe_delays_the_next_start_without_a_burst():
     from recoverable.adapters.probes.http import run_catalog_probes
+
     schedule = _FakeSchedule()
     calls = []
     slow_s = 2.5  # the first request outlasts two cadence slots; the rest answer at once
@@ -213,8 +245,12 @@ def test_a_slow_catalog_probe_delays_the_next_start_without_a_burst():
         return True, 200
 
     result = run_catalog_probes(
-        "http://example.invalid", _one_service_catalog(), duration=5.0,
-        probe=first_slow, clock=schedule.clock, wait=schedule.wait,
+        "http://example.invalid",
+        _one_service_catalog(),
+        duration=5.0,
+        probe=first_slow,
+        clock=schedule.clock,
+        wait=schedule.wait,
     )
     # The missed slots are skipped, not fired back to back: the cadence restarts from 2.5 s.
     assert [row["offset_s"] for row in result["view-balance"]] == [0.0, slow_s, slow_s + 1.0, slow_s + 2.0]
@@ -224,11 +260,14 @@ def test_a_slow_catalog_probe_delays_the_next_start_without_a_burst():
 def test_a_hung_catalog_probe_does_not_stop_the_other_services():
     from pathlib import Path
     from threading import Event
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
+
     catalog = load_catalog(Path("services.yaml"))
     balances, released = [], []
     third_balance = Event()
+
     def slow(target, spec):
         # The first payment hangs until View balance has probed three times without it.
         if spec["method"] == "GET":
@@ -238,6 +277,7 @@ def test_a_hung_catalog_probe_does_not_stop_the_other_services():
         elif not released:
             released.append(third_balance.wait(timeout=5))
         return True, 200
+
     result = run_catalog_probes("http://example.invalid", catalog, duration=2.2, probe=slow)
     # The cadence tests above own timing; this one asserts only what the handshake proves.
     assert released == [True]
@@ -248,16 +288,20 @@ def test_a_hung_catalog_probe_does_not_stop_the_other_services():
 @pytest.mark.covers("1.8:AC-2")
 def test_a_catalog_worker_error_stops_the_run():
     from pathlib import Path
+
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
+
     def broken(target, spec):
         raise RuntimeError("worker broke")
+
     with pytest.raises(RuntimeError, match="worker broke"):
         run_catalog_probes("http://example.invalid", load_catalog(Path("services.yaml")), probe=broken)
 
 
 def test_catalog_rejects_invalid_before_start():
     from recoverable.adapters.probes.http import run_catalog_probes
+
     with pytest.raises(ValueError, match="invalid catalog"):
         run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
 
@@ -297,6 +341,7 @@ def test_catalog_http_errors_and_total_header_deadline():
     import time
     from http.server import ThreadingHTTPServer
     from threading import Event, Thread
+
     from recoverable.adapters.probes.http import catalog_probe_once
 
     client_done, hung_up = Event(), Event()
@@ -325,7 +370,8 @@ def test_catalog_http_errors_and_total_header_deadline():
 
 @pytest.mark.covers("1.8:AC-2")
 def test_catalog_connection_error_has_null_status():
-    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
     from recoverable.adapters.probes.http import catalog_probe_once
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)

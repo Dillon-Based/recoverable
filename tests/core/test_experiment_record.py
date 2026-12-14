@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from recoverable.core.evidence import parse_record
 
@@ -54,7 +55,7 @@ def _parse(document: dict):
 
 def _refusals(document: dict) -> dict[str, str]:
     """Error message by dotted field location."""
-    with pytest.raises(ValueError) as refused:
+    with pytest.raises(ValidationError) as refused:
         _parse(document)
     return {".".join(map(str, e["loc"])): e["msg"] for e in refused.value.errors()}
 

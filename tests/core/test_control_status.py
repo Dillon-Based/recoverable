@@ -14,6 +14,7 @@ from tests import builders
 
 pytestmark = pytest.mark.p1
 
+
 def _map(*controls: str) -> ControlMap:
     links = tuple(ControlLink(**builders.control_link(control)) for control in controls)
     framework = Framework(framework_id="fw", allowlist=controls, links=links)
@@ -58,9 +59,7 @@ def record_aged(graph_json, as_of, new_id):
         ),
     ],
 )
-def test_fixture_ledger_status(
-    ledger, repo_map, as_of, case, status, discovery_id, experiment_id, latest
-):
+def test_fixture_ledger_status(ledger, repo_map, as_of, case, status, discovery_id, experiment_id, latest):
     rows = control_statuses(ledger(case), control_map=repo_map, as_of=as_of)
 
     by_control = {row.control: row for row in rows}
@@ -78,15 +77,11 @@ def test_fixture_ledger_status(
 
 
 def test_framework_without_records_has_no_evidence(ledger, repo_map, as_of):
-    rows = control_statuses(
-        ledger("framework-without-records"), control_map=repo_map, as_of=as_of
-    )
+    rows = control_statuses(ledger("framework-without-records"), control_map=repo_map, as_of=as_of)
 
     dora = [row for row in rows if row.control.startswith("dora:")]
     assert dora
-    assert {(row.status, row.record_ids, row.latest_recorded_at) for row in dora} == {
-        ("No Evidence", (), None)
-    }
+    assert {(row.status, row.record_ids, row.latest_recorded_at) for row in dora} == {("No Evidence", (), None)}
 
 
 @pytest.mark.parametrize("case", builders.FIXTURE_LEDGER_CASES)
@@ -181,9 +176,7 @@ def test_empty_ledger_has_no_evidence(repo_map, as_of):
     rows = control_statuses([], control_map=repo_map, as_of=as_of)
 
     assert rows
-    assert {(row.status, row.record_ids, row.latest_recorded_at) for row in rows} == {
-        ("No Evidence", (), None)
-    }
+    assert {(row.status, row.record_ids, row.latest_recorded_at) for row in rows} == {("No Evidence", (), None)}
 
 
 def test_naive_as_of_is_refused(repo_map, as_of):

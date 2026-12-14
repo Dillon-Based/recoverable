@@ -62,9 +62,7 @@ def test_instants_are_converted_to_utc(build, as_of):
     assert record.model_dump(mode="json")["recorded_at"] == "2026-12-07T12:00:00Z"
 
 
-@pytest.mark.parametrize(
-    "field", ["schema_version", "basis", "as_of", "components", "unmanaged_resources"]
-)
+@pytest.mark.parametrize("field", ["schema_version", "basis", "as_of", "components", "unmanaged_resources"])
 def test_graph_missing_a_field_is_refused(build, graph_json, field):
     graph = json.loads(graph_json)
     del graph[field]
@@ -99,7 +97,7 @@ def test_graph_with_a_bad_field_is_refused(build, graph_json, field, value):
 
 
 def test_graph_that_is_not_json_is_refused(build):
-    with pytest.raises(ValueError, match="graph.json"):
+    with pytest.raises(ValueError, match=r"graph\.json"):
         build(b"components: []")
 
 

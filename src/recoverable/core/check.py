@@ -25,7 +25,9 @@ POLICY_URL = "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-b
 Section = tuple[str, str]
 
 
-def _runbook_diffs(base: Graph, head: Graph, catalog: dict, templates: dict[str, str], as_of: datetime, records: tuple) -> Section | None:
+def _runbook_diffs(
+    base: Graph, head: Graph, catalog: dict, templates: dict[str, str], as_of: datetime, records: tuple
+) -> Section | None:
     diffs = diff(base, head, catalog, templates, as_of, records)
     if not diffs:
         return None
@@ -62,7 +64,10 @@ def gating(findings: Iterable[PolicyFinding]) -> bool:
 
 def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
     findings = tuple(findings)
-    lines = [f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}" for f in findings]
+    lines = [
+        f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}"
+        for f in findings
+    ]
     if gating(findings):
         lines += ["", "**The check failed because of the gating Policy Findings above.**"]
     return ("Policy Findings", "\n".join(lines)) if findings else None
@@ -78,7 +83,7 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
         f"- `{status.id}`: attainment {_percent(status.attainment)} against a target of {_percent(status.target)}; "
         f"budget exhausted{' (seeded)' if status.seeded else ''}"
         for status in evaluate(slos, points, as_of)
-        if status.remaining_budget == 0
+        if status.remaining_budget == 0 and status.attainment is not None
     ]
     if not lines:
         return None

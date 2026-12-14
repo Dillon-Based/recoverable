@@ -23,7 +23,9 @@ def load(uri: str, graph: Graph, services: Iterable[BusinessService]) -> None:
     Only `edges[]` and the catalog are loaded, never `dependencies[]` (AD-2). One transaction.
     """
     components = [c.model_dump() for c in graph.components]
-    calls = [{"from": e.source, "to": e.target, "hidden_coupling": e.hidden_coupling, "kind": e.kind} for e in graph.edges]
+    calls = [
+        {"from": e.source, "to": e.target, "hidden_coupling": e.hidden_coupling, "kind": e.kind} for e in graph.edges
+    ]
     business_services = [
         {
             "id": s.id,
@@ -75,7 +77,10 @@ def run_query(uri: str, cypher: str, params: Mapping[str, Any]) -> list[dict[str
 
 def _run(uri: str, action: Any) -> Any:
     try:
-        with GraphDatabase.driver(uri, connection_timeout=5, max_transaction_retry_time=2) as driver, driver.session() as session:
+        with (
+            GraphDatabase.driver(uri, connection_timeout=5, max_transaction_retry_time=2) as driver,
+            driver.session() as session,
+        ):
             return action(session)
     except (DriverError, Neo4jError, OSError) as exc:
         raise GraphDatabaseError(f"{uri}: {exc}") from exc

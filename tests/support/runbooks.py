@@ -14,7 +14,7 @@ HEADING = "## Critical Dependencies"
 
 def critical_section(text: str) -> str:
     """The text between the Critical Dependencies heading and the next `## ` heading."""
-    after = text[text.index(HEADING) + len(HEADING):]
+    after = text[text.index(HEADING) + len(HEADING) :]
     end = re.search(r"^## ", after, re.MULTILINE)
     return after[: end.start()] if end else after
 
@@ -27,8 +27,4 @@ def dependency_blocks(section: str) -> dict[str, str]:
 
 def graph_critical(graph: dict, service: str) -> set[str]:
     """The Components the graph marks as Critical Dependencies of `service`."""
-    return {
-        d["component"]
-        for d in graph["dependencies"]
-        if d["business_service"] == service and d["critical"]
-    }
+    return {d["component"] for d in graph["dependencies"] if d["business_service"] == service and d["critical"]}

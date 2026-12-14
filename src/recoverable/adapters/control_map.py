@@ -28,15 +28,13 @@ def load_control_map(directory: Path) -> ControlMap:
             raise ValueError(f"{path}: not a .yaml file")
         data = path.read_bytes()
         try:
-            parsed = yaml.load(data.decode("utf-8"), Loader=UniqueKeyLoader)
+            parsed = yaml.load(data.decode("utf-8"), Loader=UniqueKeyLoader)  # noqa: S506 - UniqueKeyLoader is a SafeLoader
             framework = Framework.model_validate(parsed)
         except (yaml.YAMLError, ValueError) as error:
             raise ValueError(f"{path}: {error}") from error
         first = sources.setdefault(framework.framework_id, path)
         if first != path:
-            raise ValueError(
-                f"{path}: framework_id: {framework.framework_id!r} already used by {first.name}"
-            )
+            raise ValueError(f"{path}: framework_id: {framework.framework_id!r} already used by {first.name}")
         frameworks.append(framework)
         entries.append((path.name, data))
 
@@ -46,8 +44,7 @@ def load_control_map(directory: Path) -> ControlMap:
 def _git_tree_id(entries: list[tuple[str, bytes]]) -> str:
     """The id git gives a tree of these regular files, passed in name order."""
     body = b"".join(
-        b"100644 " + name.encode() + b"\0" + _git_object_id(b"blob", data).digest()
-        for name, data in entries
+        b"100644 " + name.encode() + b"\0" + _git_object_id(b"blob", data).digest() for name, data in entries
     )
     return _git_object_id(b"tree", body).hexdigest()
 

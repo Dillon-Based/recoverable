@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from recoverable.adapters.neo4j_graph import GraphDatabaseError, load as load_graph, run_query
+from recoverable.adapters.neo4j_graph import GraphDatabaseError, run_query
+from recoverable.adapters.neo4j_graph import load as load_graph
 from recoverable.cli.discover import _fail, valid_catalog
 from recoverable.cli.runbooks import _load_graph
 from recoverable.core.catalog import business_services
@@ -18,7 +19,9 @@ def load(graph: Path, catalog: Path, uri: str) -> None:
         load_graph(uri, parsed, services)
     except GraphDatabaseError as exc:
         _fail("graphdb", exc)
-    print(f"{uri}: loaded {len(parsed.components)} Components, {len(parsed.edges)} edges, {len(services)} Business Services")
+    print(
+        f"{uri}: loaded {len(parsed.components)} Components, {len(parsed.edges)} edges, {len(services)} Business Services"
+    )
 
 
 def blast_radius(component: str, queries: Path, uri: str) -> None:

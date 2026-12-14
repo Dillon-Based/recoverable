@@ -20,7 +20,8 @@ LEDGER = Path(__file__).resolve().parent.parent / "evidence" / "ledger"
 
 def _experiments(target: str) -> list[ExperimentRecord]:
     records = [
-        r for r in in_session(load_records(LEDGER))
+        r
+        for r in in_session(load_records(LEDGER))
         if isinstance(r, ExperimentRecord) and r.body.target_component == target
     ]
     return sorted(records, key=lambda r: r.body.started_at)

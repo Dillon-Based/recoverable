@@ -24,8 +24,14 @@ FRESH = _slo("evidence-freshness", 0.95)
 
 def point(day, good=True, seeded=False, sli="check-latency", run_id=1):
     return SliPoint(
-        schema_version=1, sli=sli, day=day, run_id=run_id, value=1.0,
-        good=good, as_of=AS_OF, seeded=seeded,
+        schema_version=1,
+        sli=sli,
+        day=day,
+        run_id=run_id,
+        value=1.0,
+        good=good,
+        as_of=AS_OF,
+        seeded=seeded,
     )
 
 
@@ -118,12 +124,15 @@ def test_reversed_input_gives_the_same_bytes_even_with_null_run_ids():
 def test_window_uses_the_utc_day_of_a_non_utc_as_of():
     # 2026-12-11 23:30 at UTC-5 is 2026-12-12 04:30 UTC, so day 12-12 is today and 11-14 is the edge.
     local = datetime.datetime(2026, 12, 11, 23, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=-5)))
-    points = [point(datetime.date(2026, 12, 12), run_id=1), point(datetime.date(2026, 11, 14), run_id=2),
-              point(datetime.date(2026, 11, 13), run_id=3)]
+    points = [
+        point(datetime.date(2026, 12, 12), run_id=1),
+        point(datetime.date(2026, 11, 14), run_id=2),
+        point(datetime.date(2026, 11, 13), run_id=3),
+    ]
     assert evaluate([LATENCY], points, local)[0].events == 2
 
 
 def test_malformed_point_is_reported_with_its_line_number():
     good = points_to_bytes([point(AS_OF.date())]).decode()
-    with pytest.raises(ValueError, match="^line 2: "):
+    with pytest.raises(ValueError, match=r"^line 2: "):
         parse_points((good + "{bad\n").encode())

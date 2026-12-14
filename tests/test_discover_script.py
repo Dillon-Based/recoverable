@@ -21,7 +21,8 @@ fi
 """
 STUBS = {
     "git": _LOG,
-    "terraform": _LOG + """\
+    "terraform": _LOG
+    + """\
 case "$*" in
   *"output -raw trace_bucket_name"*) echo stub-traces ;;
   *-out=*) for arg; do [[ "$arg" == -out=* ]] && echo secret >"${arg#-out=}"; done ;;

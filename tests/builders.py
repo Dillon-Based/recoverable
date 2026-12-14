@@ -98,9 +98,7 @@ def control_link(control: str, record_kind: str = "discovery", **overrides: Any)
     return record | overrides
 
 
-def result(
-    business_service: str = "make-a-payment", component: str = "redis", **overrides: Any
-) -> dict[str, Any]:
+def result(business_service: str = "make-a-payment", component: str = "redis", **overrides: Any) -> dict[str, Any]:
     """One passed Result of an Experiment."""
     record: dict[str, Any] = {
         "business_service": business_service,
@@ -119,8 +117,7 @@ def probe_timeline(pattern: str, *, step_s: float = 1.0) -> list[dict[str, Any]]
     if unknown:
         raise ValueError(f"timeline may contain only S and F, got {sorted(unknown)}")
     return [
-        {"offset_s": i * step_s, "ok": ch == "S", "status": 200 if ch == "S" else None}
-        for i, ch in enumerate(pattern)
+        {"offset_s": i * step_s, "ok": ch == "S", "status": 200 if ch == "S" else None} for i, ch in enumerate(pattern)
     ]
 
 

@@ -77,7 +77,9 @@ def test_as_of_cuts_off_later_records_and_counts_one_at_that_instant(run, merged
 def test_without_as_of_the_cut_off_is_now(run, repo_root, tmp_path):
     ledger = tmp_path / "ledger"
     write_record(repo_root, ledger, "past", record_id="01M95KKAG0F1XT0RE000000001", recorded_at="2000-01-01T00:00:00Z")
-    write_record(repo_root, ledger, "future", record_id="01M95KKAG0F1XT0RE000000002", recorded_at="2999-01-01T00:00:00Z")
+    write_record(
+        repo_root, ledger, "future", record_id="01M95KKAG0F1XT0RE000000002", recorded_at="2999-01-01T00:00:00Z"
+    )
 
     code, out, _ = run(QUERY, "--ledger", str(ledger))
 

@@ -1,7 +1,8 @@
 """Scrub `terraform show -json` plan output into a committed fixture.
 
-    scrub-plan-fixture.py RAW_PLAN FIXTURE
+scrub-plan-fixture.py RAW_PLAN FIXTURE
 """
+
 import json
 import sys
 from pathlib import Path
@@ -15,10 +16,16 @@ plan.pop("prior_state", None)
 # The provider marks every SSM parameter value sensitive, and the scrubber redacts
 # each copy of a sensitive string. A plain `String` parameter holds a setting such
 # as "ok", which is also part of ordinary words, so redact it in place beforehand.
-planned = [resource.get("values") for resource in plan["planned_values"]["root_module"]["resources"]
-           if resource["type"] == "aws_ssm_parameter"]
-changed = [resource["change"].get("after") for resource in plan.get("resource_changes", [])
-           if resource["type"] == "aws_ssm_parameter"]
+planned = [
+    resource.get("values")
+    for resource in plan["planned_values"]["root_module"]["resources"]
+    if resource["type"] == "aws_ssm_parameter"
+]
+changed = [
+    resource["change"].get("after")
+    for resource in plan.get("resource_changes", [])
+    if resource["type"] == "aws_ssm_parameter"
+]
 for values in planned + changed:
     if values and values.get("type") == "String" and values.get("value") is not None:
         values["value"] = REDACTED

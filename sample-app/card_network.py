@@ -1,9 +1,10 @@
 """Switchable card-network availability stub."""
+
 import os
-import telemetry
 import threading
 import time
 
+import telemetry
 from common import JsonHandler, serve
 
 PARAMETER = "/recoverable/card-network/mode"
@@ -41,6 +42,7 @@ class ModePoller:
             while not self.stop_event.is_set():
                 self.poll()
                 self.stop_event.wait(self.interval)
+
         thread = threading.Thread(target=run, daemon=True)
         thread.start()
         return thread
@@ -55,6 +57,7 @@ def make_handler(poller):
                 self.send_json(200 if poller.available() else 503, {"available": poller.available()})
             else:
                 self.not_found()
+
     return Handler
 
 
@@ -63,8 +66,11 @@ def main():
     import boto3
     from botocore.config import Config
 
-    client = boto3.client("ssm", region_name=os.environ.get("AWS_REGION", "us-east-1"),
-                          config=Config(connect_timeout=0.3, read_timeout=0.3, retries={"total_max_attempts": 1}))
+    client = boto3.client(
+        "ssm",
+        region_name=os.environ.get("AWS_REGION", "us-east-1"),
+        config=Config(connect_timeout=0.3, read_timeout=0.3, retries={"total_max_attempts": 1}),
+    )
     poller = ModePoller(lambda: client.get_parameter(Name=PARAMETER)["Parameter"]["Value"])
     poller.start()
     serve(make_handler(poller))

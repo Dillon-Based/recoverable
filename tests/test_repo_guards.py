@@ -47,7 +47,7 @@ def test_adding_new_ledger_files_is_allowed(commit_file: Callable[..., Path]) ->
 
 @pytest.mark.p0
 @pytest.mark.parametrize(
-    "change, expected_status",
+    ("change", "expected_status"),
     [
         ("modify", "M"),
         ("delete", "D"),
@@ -112,9 +112,7 @@ def test_a_merge_that_drops_the_other_sides_ledger_file_is_reported(
 
 
 @pytest.mark.p1
-def test_guard_refuses_to_pass_on_a_shallow_clone(
-    commit_file: Callable[..., Path], tmp_path: Path
-) -> None:
+def test_guard_refuses_to_pass_on_a_shallow_clone(commit_file: Callable[..., Path], tmp_path: Path) -> None:
     commit_file("README.md", "one")
     origin = commit_file("README.md", "two")
     git(tmp_path, "clone", "--quiet", "--depth", "1", f"file://{origin}", "shallow")
@@ -140,7 +138,7 @@ _FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
 
 @pytest.mark.p1
 @pytest.mark.parametrize(
-    "content, expected",
+    ("content", "expected"),
     [
         ('{"account": "000000000000"}', []),
         ('{"arn": "arn:aws:iam::123456789012:role/x"}', ["plan.json:1: account-id"]),
@@ -150,13 +148,18 @@ _FAKE_KEY_HEADER = "-----BEGIN " + "RSA PRIVATE KEY-----"
         ('{"sha256": "' + "a" * 26 + "123456789012" + "b" * 26 + '"}', []),
         ('{"name": "bucket-a123456789012b"}', ["plan.json:1: account-id"]),
     ],
-    ids=["scrubbed-placeholder", "real-account-id", "access-key-id", "13-digit-timestamp", "private-key",
-         "digits-inside-a-sha256", "digits-between-letters"],
+    ids=[
+        "scrubbed-placeholder",
+        "real-account-id",
+        "access-key-id",
+        "13-digit-timestamp",
+        "private-key",
+        "digits-inside-a-sha256",
+        "digits-between-letters",
+    ],
 )
 @pytest.mark.covers("1.13:AC-2")
-def test_fixture_scan_flags_unscrubbed_values(
-    tmp_path: Path, content: str, expected: list[str]
-) -> None:
+def test_fixture_scan_flags_unscrubbed_values(tmp_path: Path, content: str, expected: list[str]) -> None:
     (tmp_path / "plan.json").write_text(content, encoding="utf-8")
 
     assert fixture_leaks(tmp_path) == expected
@@ -168,10 +171,19 @@ def test_fixture_scan_reports_terraform_locations_without_values(tmp_path: Path)
     import json
 
     fixture = tmp_path / "state.json"
-    document = {"resources": [{"type": "random_password", "instances": [{
-        "attributes": {"result": "generated-secret", "nested": {"token": "other-secret"}},
-        "sensitive_attributes": [["nested", "token"]],
-    }]}]}
+    document = {
+        "resources": [
+            {
+                "type": "random_password",
+                "instances": [
+                    {
+                        "attributes": {"result": "generated-secret", "nested": {"token": "other-secret"}},
+                        "sensitive_attributes": [["nested", "token"]],
+                    }
+                ],
+            }
+        ]
+    }
     fixture.write_text(json.dumps(document), encoding="utf-8")
     findings = fixture_leaks(tmp_path)
     assert findings == [
@@ -180,6 +192,7 @@ def test_fixture_scan_reports_terraform_locations_without_values(tmp_path: Path)
     ]
     assert "secret" not in " ".join(findings)
     from recoverable.core.fixture_scrubber import scrub_terraform_json
+
     fixture.write_text(json.dumps(scrub_terraform_json(document)), encoding="utf-8")
     assert fixture_leaks(tmp_path) == []
 
@@ -190,10 +203,15 @@ def test_fixture_scan_redacts_secrets_from_json_pointer(tmp_path: Path) -> None:
     import json
 
     fixture = tmp_path / "plan.json"
-    fixture.write_text(json.dumps({
-        "outputs": {"x": {"value": "secret/key~part", "sensitive": True}},
-        "secret/key~part": {"value": "another-secret", "sensitive": True},
-    }), encoding="utf-8")
+    fixture.write_text(
+        json.dumps(
+            {
+                "outputs": {"x": {"value": "secret/key~part", "sensitive": True}},
+                "secret/key~part": {"value": "another-secret", "sensitive": True},
+            }
+        ),
+        encoding="utf-8",
+    )
     findings = fixture_leaks(tmp_path)
     assert findings == [
         "plan.json:/outputs/x/value: terraform-sensitive",

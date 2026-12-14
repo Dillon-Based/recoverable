@@ -172,12 +172,8 @@ VERIFIERS: dict[tuple[str, str], Verifier] = {
     ("ec2", "subnet"): _ec2("describe-subnets", "subnet-id", "Subnets"),
     ("ec2", "security-group"): _ec2("describe-security-groups", "group-id", "SecurityGroups"),
     ("ec2", "route-table"): _ec2("describe-route-tables", "route-table-id", "RouteTables"),
-    ("ec2", "internet-gateway"): _ec2(
-        "describe-internet-gateways", "internet-gateway-id", "InternetGateways"
-    ),
-    ("ec2", "network-interface"): _ec2(
-        "describe-network-interfaces", "network-interface-id", "NetworkInterfaces"
-    ),
+    ("ec2", "internet-gateway"): _ec2("describe-internet-gateways", "internet-gateway-id", "InternetGateways"),
+    ("ec2", "network-interface"): _ec2("describe-network-interfaces", "network-interface-id", "NetworkInterfaces"),
     ("ec2", "elastic-ip"): _ec2("describe-addresses", "allocation-id", "Addresses"),
     ("ec2", "natgateway"): _nat_gateway,
     ("ecs", "cluster"): _ecs_cluster,
@@ -185,40 +181,56 @@ VERIFIERS: dict[tuple[str, str], Verifier] = {
     ("ecs", "task"): _ecs_task,
     ("ecs", "task-definition"): _ecs_task_definition,
     ("ecr", "repository"): _named(
-        "ecr describe-repositories", "--repository-names", "repositories",
+        "ecr describe-repositories",
+        "--repository-names",
+        "repositories",
         "RepositoryNotFoundException",
     ),
     ("elasticloadbalancing", "loadbalancer"): _load_balancer,
     ("elasticloadbalancing", "targetgroup"): _by_arn(
-        "elbv2 describe-target-groups", "--target-group-arns", "TargetGroups",
+        "elbv2 describe-target-groups",
+        "--target-group-arns",
+        "TargetGroups",
         "TargetGroupNotFound",
     ),
     ("elasticloadbalancing", "listener"): _by_arn(
         "elbv2 describe-listeners", "--listener-arns", "Listeners", "ListenerNotFound"
     ),
     ("rds", "db"): _named(
-        "rds describe-db-instances", "--db-instance-identifier", "DBInstances",
+        "rds describe-db-instances",
+        "--db-instance-identifier",
+        "DBInstances",
         "DBInstanceNotFound",
     ),
     ("rds", "subgrp"): _named(
-        "rds describe-db-subnet-groups", "--db-subnet-group-name", "DBSubnetGroups",
+        "rds describe-db-subnet-groups",
+        "--db-subnet-group-name",
+        "DBSubnetGroups",
         "DBSubnetGroupNotFoundFault",
     ),
     ("rds", "snapshot"): _named(
-        "rds describe-db-snapshots", "--db-snapshot-identifier", "DBSnapshots",
+        "rds describe-db-snapshots",
+        "--db-snapshot-identifier",
+        "DBSnapshots",
         "DBSnapshotNotFound",
     ),
     ("rds", "cluster-snapshot"): _named(
-        "rds describe-db-cluster-snapshots", "--db-cluster-snapshot-identifier",
-        "DBClusterSnapshots", "DBClusterSnapshotNotFoundFault",
+        "rds describe-db-cluster-snapshots",
+        "--db-cluster-snapshot-identifier",
+        "DBClusterSnapshots",
+        "DBClusterSnapshotNotFoundFault",
     ),
     ("elasticache", "cluster"): _named(
-        "elasticache describe-cache-clusters", "--cache-cluster-id", "CacheClusters",
+        "elasticache describe-cache-clusters",
+        "--cache-cluster-id",
+        "CacheClusters",
         "CacheClusterNotFound",
     ),
     ("elasticache", "subnetgroup"): _named(
-        "elasticache describe-cache-subnet-groups", "--cache-subnet-group-name",
-        "CacheSubnetGroups", "CacheSubnetGroupNotFoundFault",
+        "elasticache describe-cache-subnet-groups",
+        "--cache-subnet-group-name",
+        "CacheSubnetGroups",
+        "CacheSubnetGroupNotFoundFault",
     ),
     ("elasticache", "snapshot"): _named(
         "elasticache describe-snapshots", "--snapshot-name", "Snapshots", "SnapshotNotFoundFault"
@@ -227,9 +239,7 @@ VERIFIERS: dict[tuple[str, str], Verifier] = {
     ("servicediscovery", "namespace"): _named(
         "servicediscovery get-namespace", "--id", "Namespace", "NamespaceNotFound"
     ),
-    ("servicediscovery", "service"): _named(
-        "servicediscovery get-service", "--id", "Service", "ServiceNotFound"
-    ),
+    ("servicediscovery", "service"): _named("servicediscovery get-service", "--id", "Service", "ServiceNotFound"),
     ("ssm", "parameter"): _ssm_parameter,
     ("iam", "policy"): _by_arn("iam get-policy", "--policy-arn", "Policy", "NoSuchEntity"),
     ("fis", "experiment-template"): _named(
@@ -247,8 +257,7 @@ def _key(arn: str) -> str:
 
 def tagged_leftovers(runner: Runner) -> dict[str, str]:
     """Demo-tagged resources that still exist, or that nothing here can verify."""
-    response = runner(["resourcegroupstaggingapi", "get-resources",
-                       "--tag-filters", f"Key={DEMO_TAG}"])
+    response = runner(["resourcegroupstaggingapi", "get-resources", "--tag-filters", f"Key={DEMO_TAG}"])
     found = {}
     for mapping in response["ResourceTagMappingList"]:
         if BOOTSTRAP_TAG in mapping["Tags"]:
@@ -310,10 +319,7 @@ def swept_leftovers(runner: Runner) -> dict[str, str]:
         tags = runner(["elasticache", "list-tags-for-resource", "--resource-name", arn])
         add(_key(arn), arn, tags["TagList"])
 
-    arns = [
-        balancer["LoadBalancerArn"]
-        for balancer in runner(["elbv2", "describe-load-balancers"])["LoadBalancers"]
-    ]
+    arns = [balancer["LoadBalancerArn"] for balancer in runner(["elbv2", "describe-load-balancers"])["LoadBalancers"]]
     for description in _load_balancer_tags(runner, "elbv2", "--resource-arns", arns):
         arn = description["ResourceArn"]
         add(_key(arn), arn, description["Tags"])
@@ -336,8 +342,7 @@ def main(runner: Runner = aws_cli) -> int:
     try:
         leftovers = find_leftovers(runner)
     except AwsError as error:
-        print(f"Teardown check could not finish, so do not assume it is clean.\n{error}",
-              file=sys.stderr)
+        print(f"Teardown check could not finish, so do not assume it is clean.\n{error}", file=sys.stderr)
         return 2
     if not leftovers:
         print(f"Teardown check: clean. Nothing left in {REGION}.")

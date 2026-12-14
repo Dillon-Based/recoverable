@@ -25,7 +25,7 @@ def session_ids() -> frozenset[str] | None:
     return ids or None
 
 
-def in_session(records: Iterable[R]) -> list[R]:
+def in_session[R](records: Iterable[R]) -> list[R]:
     """`records` restricted to the session's ids; every named id must be present."""
     records = list(records)
     ids = session_ids()
