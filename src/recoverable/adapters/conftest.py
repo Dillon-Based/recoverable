@@ -9,9 +9,10 @@ import json
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
-from recoverable.core.policy_input import PolicyFinding
+from recoverable.core.policy_input import PolicyFinding, to_bytes
 
 _REQUIRED = ("policy_id", "version", "severity")
 
@@ -70,3 +71,13 @@ def evaluate(input_bytes: bytes, policies: Path) -> tuple[PolicyFinding, ...]:
     if not run.stdout.strip():
         raise ConftestError(f"conftest printed nothing: {run.stderr.strip()}")
     return _parse(run.stdout)
+
+
+@dataclass(frozen=True)
+class ConftestEvaluator:
+    """The production PolicyEvaluator: every Policy under `policies`, run by Conftest over the canonical input bytes (AD-5)."""
+
+    policies: Path
+
+    def __call__(self, policy_input: dict, /) -> tuple[PolicyFinding, ...]:
+        return evaluate(to_bytes(policy_input), self.policies)
