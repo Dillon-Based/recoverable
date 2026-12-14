@@ -8,9 +8,9 @@ from datetime import datetime, timedelta
 
 from pydantic.json_schema import GenerateJsonSchema
 
+from recoverable.core.model.catalog import BusinessService
 from recoverable.core.model.graph import (
     Basis,
-    BusinessService,
     Dependency,
     Edge,
     Graph,

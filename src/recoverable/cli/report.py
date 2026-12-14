@@ -8,7 +8,8 @@ from jinja2 import TemplateError
 
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.export import MissingDependencies, build, to_bytes
+from recoverable.core.export import build, to_bytes
+from recoverable.core.model.catalog import MissingDependencies
 from recoverable.core.report import TEMPLATE, render
 
 

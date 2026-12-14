@@ -14,7 +14,7 @@ import pytest
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.neo4j_graph import DEFAULT_URI, load, run_query
-from recoverable.core.catalog import business_services
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.graph import blast_radius
 from recoverable.core.model.graph import Graph
 
@@ -34,7 +34,7 @@ def graph() -> Graph:
 
 @pytest.fixture
 def loaded(graph):
-    load(DEFAULT_URI, graph, business_services(load_catalog(CATALOG)))
+    load(DEFAULT_URI, graph, parse_catalog(load_catalog(CATALOG)).services.values())
 
 
 def _counts() -> dict[str, int]:
@@ -69,7 +69,7 @@ def test_fixture_answers(graph, loaded):
 def test_second_load_leaves_one_copy_of_each(graph, loaded):
     first = _counts()
     assert first["Component"] == len(graph.components)
-    load(DEFAULT_URI, graph, business_services(load_catalog(CATALOG)))
+    load(DEFAULT_URI, graph, parse_catalog(load_catalog(CATALOG)).services.values())
     assert _counts() == first
 
 

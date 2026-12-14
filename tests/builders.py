@@ -1,10 +1,11 @@
 """Test-data builders with defaults and explicit overrides.
 
-Each builder returns a plain dict, so a test can change or break any field
-before a model sees it. The `services.yaml` / `graph.json` shapes (AD-2, AD-4)
-have no Pydantic model yet; when one lands in `recoverable.core.model`
-(epic-discovery), switch its builder to return it and keep the signature, so tests
-keep reading `business_service(impact_tolerance_s=30)` and nothing else changes.
+The Catalog builders (`probe`, `business_service`, `catalog`) return the models in
+`recoverable.core.model.catalog`; their Probes and Impact Tolerance are those of
+`tests/fixtures/services-180.yaml`;
+a test that needs to break a field writes the YAML-shaped dict itself and parses it.
+The other builders return plain dicts in the `graph.json` and ledger shapes (AD-2, AD-4),
+so a test can change or break any field before a model sees it.
 
 Values are named domain literals, not random data: the core is deterministic
 (AD-1), and isolation comes from `tmp_path`, not from unique values.
@@ -14,6 +15,14 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
+
+from recoverable.core.model.catalog import (
+    CompleteBusinessService,
+    CompleteCatalog,
+    DependencyEntry,
+    ImpactTolerance,
+    Probe,
+)
 
 # Component ids are kebab-case slugs (AD-3). `config-svc` arrives only with the
 # example PR (epic-resilience-check).
@@ -44,25 +53,50 @@ REPO_DISCOVERY_CONTROLS = (
 )
 
 
-def probe(**overrides: Any) -> dict[str, Any]:
-    record: dict[str, Any] = {
-        "url": "/healthz",
+# Each fixture Business Service's own Probe; any other id gets the GET /healthz default.
+_PROBES: dict[str, dict[str, Any]] = {
+    "make-a-payment": {"method": "POST", "path": "/payments", "expect_status": (201, 202)},
+    "view-balance": {"method": "GET", "path": "/balance", "expect_status": (200,)},
+}
+
+
+def probe(**overrides: Any) -> Probe:
+    fields: dict[str, Any] = {
+        "method": "GET",
+        "path": "/healthz",
         "timeout_s": PROBE_TIMEOUT_S,
-        "expect_status": [200],
+        "expect_status": (200,),
     }
-    return record | overrides
+    return Probe(**(fields | overrides))
 
 
-def business_service(id: str = "view-balance", **overrides: Any) -> dict[str, Any]:
-    expect_status = [200, 202] if id == "make-a-payment" else [200]
-    record: dict[str, Any] = {
+def business_service(
+    id: str = "view-balance",
+    *,
+    impact_tolerance_s: float = STARTING_IMPACT_TOLERANCE_S,
+    noncritical: dict[str, str] | None = None,
+    **overrides: Any,
+) -> CompleteBusinessService:
+    """A complete Business Service; `noncritical` maps a Component to the reason it is not critical (ADR 0001)."""
+    fields: dict[str, Any] = {
         "id": id,
         "name": id.replace("-", " ").capitalize(),
         "entry_point": "api",
-        "probe": probe(expect_status=expect_status),
-        "impact_tolerance_s": STARTING_IMPACT_TOLERANCE_S,
+        "probe": probe(**_PROBES.get(id, {})),
+        "impact_tolerance": ImpactTolerance(seconds=impact_tolerance_s, label="scaled for the demo"),
     }
-    return record | overrides
+    if noncritical:
+        fields["dependencies"] = {
+            component: DependencyEntry(critical=False, noncritical_reason=reason)
+            for component, reason in noncritical.items()
+        }
+    return CompleteBusinessService(**(fields | overrides))
+
+
+def catalog(*services: CompleteBusinessService, components: tuple[str, ...] = BASE_COMPONENTS) -> CompleteCatalog:
+    """A complete Catalog of `services` (by default both fixture Business Services), in id order."""
+    services = services or tuple(business_service(id) for id in BUSINESS_SERVICES)
+    return CompleteCatalog(components=components, services={s.id: s for s in sorted(services, key=lambda s: s.id)})
 
 
 def component(id: str, *, third_party: bool = False, entry_point: bool = False) -> dict[str, Any]:

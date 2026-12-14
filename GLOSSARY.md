@@ -9,8 +9,12 @@ Deriving Components, Dependencies and Unmanaged Resources from Terraform and the
 _Avoid_: Scan, crawl, inventory
 
 **Business Service**:
-An important business service declared in the service catalog (e.g. "Make a payment"), judged against its own Impact Tolerance.
+An important business service declared in the Catalog (e.g. "Make a payment"), judged against its own Impact Tolerance.
 _Avoid_: Service (unqualified), important business service (in code), app
+
+**Catalog**:
+The declared Business Services and Components (`services.yaml`): each Business Service's entry point, Probe, Impact Tolerance, non-critical Dependencies with their reasons, and `does_not_call` opt-outs. A Catalog is complete when every Business Service has a Probe and an Impact Tolerance; only the Resilience Check accepts an incomplete one, and reports it as a policy finding.
+_Avoid_: Service catalog file, registry, services.yaml (in prose)
 
 **Component**:
 Any deployed thing a Business Service can depend on: an ECS service, a database, a cache, a stubbed third party.

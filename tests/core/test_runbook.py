@@ -9,8 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+from recoverable.core.catalog import parse_catalog
+from recoverable.core.model.catalog import MissingDependencies
 from recoverable.core.model.graph import Graph
-from recoverable.core.runbook import MissingDependencies, render
+from recoverable.core.runbook import render
 from tests.builders import component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,7 +21,7 @@ TEMPLATES = {
     str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
     for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
 }
-CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8"))
+CATALOG = parse_catalog(yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8")))
 
 pytestmark = pytest.mark.p1
 

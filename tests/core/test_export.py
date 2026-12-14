@@ -13,17 +13,20 @@ from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_sli_points, load_slos
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.evidence import control_statuses
-from recoverable.core.export import MissingDependencies, build, site_data_schema, to_bytes
+from recoverable.core.export import build, site_data_schema, to_bytes
+from recoverable.core.model.catalog import MissingDependencies
 from recoverable.core.model.graph import Graph
 from recoverable.core.slo import evaluate, parse_points, points_to_bytes
+from tests import builders
 
 pytestmark = pytest.mark.p1
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
 GRAPH = Graph.model_validate_json((ROOT / "tests/fixtures/discovery/graph.json").read_bytes())
-CATALOG = load_catalog(ROOT / "tests/fixtures/services-180.yaml")
+CATALOG = parse_catalog(load_catalog(ROOT / "tests/fixtures/services-180.yaml"))
 LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
 CONTROL_MAP = load_control_map(ROOT / "controls")
 
@@ -46,7 +49,7 @@ def test_empty_ledger_is_all_untested():
 
 
 def test_catalog_service_without_dependencies_is_refused():
-    catalog = {"services": {**CATALOG["services"], "ghost-service": {"name": "Ghost"}}}
+    catalog = builders.catalog(*CATALOG.services.values(), builders.business_service("ghost-service"))
     with pytest.raises(MissingDependencies, match="ghost-service"):
         build(GRAPH, catalog, [], AS_OF, control_map=CONTROL_MAP)
 
@@ -107,8 +110,8 @@ def test_blast_radius_matches_an_independent_walk_of_the_edges():
     for edge in doc["edges"]:
         callees.setdefault(edge["from"], []).append(edge["to"])
     reach = {
-        service_id: _reachable(callees, service["entry_point"], set(service.get("does_not_call", {})))
-        for service_id, service in CATALOG["services"].items()
+        service_id: _reachable(callees, service.entry_point, set(service.does_not_call))
+        for service_id, service in CATALOG.services.items()
     }
 
     assert [c["id"] for c in doc["components"]] == [c.id for c in GRAPH.components]

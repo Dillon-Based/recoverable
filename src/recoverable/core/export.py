@@ -11,6 +11,7 @@ from pydantic.json_schema import GenerateJsonSchema
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.evidence import control_statuses
 from recoverable.core.graph import blast_radius, concentration_risks
+from recoverable.core.model.catalog import CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.site_data import (
@@ -35,10 +36,6 @@ from recoverable.core.status import DependencyState, dependency_statuses
 
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
-
-
-class MissingDependencies(ValueError):
-    """The catalog names a Business Service the graph has no Dependencies for."""
 
 
 def _coverage(value: StatusCoverage) -> Coverage:
@@ -73,7 +70,7 @@ def _risk(graph: Graph, component: str) -> ComponentRisk:
 
 def build(
     graph: Graph,
-    catalog: dict,
+    catalog: CompleteCatalog,
     records: Iterable[Record],
     as_of: datetime,
     *,
@@ -81,25 +78,22 @@ def build(
     slos: Sequence[SloDefinition] = (),
     points: Iterable[SliPoint] = (),
 ) -> SiteData:
-    """The export for every Business Service in the validated `catalog` and Control in `control_map`; `as_of` is injected."""
+    """The export for every Business Service in `catalog` and Control in `control_map`; `as_of` is injected."""
     records = tuple(records)
     report = dependency_statuses(graph, records, as_of=as_of)
-    with_dependencies = {d.business_service for d in graph.dependencies}
+    catalog.require_dependencies(graph)
     services = []
-    for service_id in sorted(catalog["services"]):
-        if service_id not in with_dependencies:
-            raise MissingDependencies(
-                f"Business Service {service_id!r} has no Dependencies in the graph; it predates the catalog"
-            )
+    for service_id, service in catalog.services.items():
+        tolerance = service.impact_tolerance
         services.append(
             BusinessServiceView(
                 id=service_id,
-                name=catalog["services"][service_id]["name"],
+                name=service.name,
                 coverage=_coverage(report.coverage(service_id)),
                 impact_tolerance=ImpactToleranceView(
-                    seconds=float(catalog["services"][service_id]["impact_tolerance"]["seconds"]),
-                    label=catalog["services"][service_id]["impact_tolerance"]["label"],
-                    text=_seconds(float(catalog["services"][service_id]["impact_tolerance"]["seconds"])),
+                    seconds=float(tolerance.seconds),
+                    label=tolerance.label,
+                    text=_seconds(float(tolerance.seconds)),
                 ),
                 disruption=_disruption(report.for_service(service_id)),
                 dependencies=tuple(

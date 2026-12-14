@@ -60,7 +60,9 @@ def test_invalid_yaml_timestamp_reports_error(tmp_path):
 
 
 @pytest.mark.p1
-@pytest.mark.parametrize("content", [None, "services: [\n"], ids=["missing", "malformed"])
+@pytest.mark.parametrize(
+    "content", [None, "services: [\n", "components: []\nservices: {}\n"], ids=["missing", "malformed", "invalid"]
+)
 def test_probe_names_an_unreadable_catalog(tmp_path, content):
     path = tmp_path / "services.yaml"
     if content is not None:

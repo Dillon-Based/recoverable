@@ -37,22 +37,24 @@ def test_as_of_is_a_fixed_utc_instant(as_of: datetime) -> None:
 @pytest.mark.p3
 @pytest.mark.parametrize(
     ("service_id", "expect_status"),
-    [("make-a-payment", [200, 202]), ("view-balance", [200])],
+    [("make-a-payment", (201, 202)), ("view-balance", (200,))],
 )
-def test_business_service_defaults_follow_the_catalog_decisions(service_id: str, expect_status: list[int]) -> None:
+def test_business_service_defaults_follow_the_catalog_decisions(
+    service_id: str, expect_status: tuple[int, ...]
+) -> None:
     service = builders.business_service(service_id)
 
-    assert service["probe"]["expect_status"] == expect_status
-    assert service["probe"]["timeout_s"] == 1.0
-    assert service["impact_tolerance_s"] == 180.0
+    assert service.probe.expect_status == expect_status
+    assert service.probe.timeout_s == 1.0
+    assert service.impact_tolerance.seconds == 180.0
 
 
 @pytest.mark.p3
 def test_overrides_replace_only_the_named_field() -> None:
     service = builders.business_service("view-balance", impact_tolerance_s=30.0)
 
-    assert service["impact_tolerance_s"] == 30.0
-    assert service["entry_point"] == "api"
+    assert service.impact_tolerance.seconds == 30.0
+    assert service.entry_point == "api"
 
 
 @pytest.mark.p3

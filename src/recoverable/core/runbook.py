@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from jinja2 import DictLoader, Environment, StrictUndefined
 
+from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
 from recoverable.core.status import DependencyState, dependency_statuses
 
@@ -18,10 +19,6 @@ if TYPE_CHECKING:
 TEMPLATE = "runbook.md.j2"
 RECOVERY_DIR = "recovery"
 GENERIC_RECOVERY = f"{RECOVERY_DIR}/generic.md.j2"
-
-
-class MissingDependencies(ValueError):
-    """The catalog names a Business Service the graph has no Dependencies for."""
 
 
 def _utc(value: datetime) -> str:
@@ -56,14 +53,15 @@ def _recovery(env: Environment, templates: dict[str, str], component: str) -> st
 
 def render(
     graph: Graph,
-    catalog: dict,
+    catalog: Catalog,
     templates: dict[str, str],
     as_of: datetime,
     records: Iterable[Record] = (),
 ) -> dict[str, str]:
-    """Business Service id to its Runbook Markdown, for every service in the validated `catalog`.
+    """Business Service id to its Runbook Markdown, for every Business Service in `catalog`, complete or not.
 
     `records` is the Evidence Ledger; with none, every Critical Dependency is Untested.
+    Raises MissingDependencies when the graph predates a Business Service in the catalog.
     """
     report = dependency_statuses(graph, records, as_of=as_of)
     env = Environment(
@@ -75,23 +73,16 @@ def render(
         autoescape=False,  # noqa: S701 - Runbooks are Markdown, not HTML
     )
     template = env.get_template(TEMPLATE)
-    rows: dict[str, list] = {}
-    for dependency in graph.dependencies:
-        rows.setdefault(dependency.business_service, []).append(dependency)
     graph_view = {"basis": graph.basis, "as_of": _utc(graph.as_of)}
     runbooks: dict[str, str] = {}
-    for service_id in sorted(catalog["services"]):
-        if service_id not in rows:
-            raise MissingDependencies(
-                f"Business Service {service_id!r} has no Dependencies in the graph; it predates the catalog"
-            )
-        service = catalog["services"][service_id]
+    catalog.require_dependencies(graph)
+    for service_id, service in catalog.services.items():
         states = report.for_service(service_id)
         runbooks[service_id] = template.render(
             service={
                 "id": service_id,
-                "name": service["name"],
-                "impact_tolerance": service.get("impact_tolerance"),
+                "name": service.name,
+                "impact_tolerance": None if service.impact_tolerance is None else service.impact_tolerance.model_dump(),
             },
             graph=graph_view,
             as_of=_utc(as_of),
@@ -104,7 +95,7 @@ def render(
 def diff(
     base: Graph,
     proposed: Graph,
-    catalog: dict,
+    catalog: Catalog,
     templates: dict[str, str],
     as_of: datetime,
     records: Iterable[Record] = (),

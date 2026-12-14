@@ -8,13 +8,12 @@ from recoverable.adapters.neo4j_graph import GraphDatabaseError, run_query
 from recoverable.adapters.neo4j_graph import load as load_graph
 from recoverable.cli.errors import CommandFailed
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.catalog import business_services
 
 
 def load(graph: Path, catalog: Path, uri: str) -> None:
     """Clear the database and load the Components, edges and Business Services; exit 1 if unusable."""
     inputs = load_inputs(catalog=catalog, graph=graph)
-    services, parsed = business_services(inputs.catalog), inputs.graph
+    services, parsed = tuple(inputs.catalog.services.values()), inputs.graph
     try:
         load_graph(uri, parsed, services)
     except GraphDatabaseError as exc:

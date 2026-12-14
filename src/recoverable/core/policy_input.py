@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.graph import concentration_risks
+from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
 from recoverable.core.status import dependency_statuses
 
@@ -45,7 +46,7 @@ def _risks(graph: Graph) -> dict[str, list[str]]:
 def build(
     base: Graph,
     proposed: Graph,
-    catalog: dict,
+    catalog: Catalog,
     as_of: datetime,
     records: Iterable[Record] = (),
     planned_resources: Iterable[dict] = (),
@@ -61,7 +62,7 @@ def build(
         "as_of": as_of.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "base": base.model_dump(mode="json", by_alias=True),
         "proposed": proposed.model_dump(mode="json", by_alias=True),
-        "catalog": catalog,
+        "catalog": catalog.policy_view(),
         "coverage": {"proposed": _coverage(proposed, records, as_of)},
         "planned_resources": list(planned_resources),
         "concentration_risks": {"base": _risks(base), "proposed": _risks(proposed)},

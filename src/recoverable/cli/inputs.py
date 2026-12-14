@@ -26,7 +26,8 @@ from recoverable.adapters.errors import InputFileError
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_sli_points, load_slos
 from recoverable.cli.errors import UnusableInput
-from recoverable.core.catalog import lenient_errors, validate_catalog
+from recoverable.core.catalog import CatalogInvalid, parse_catalog
+from recoverable.core.model.catalog import Catalog, CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint, SloDefinition
@@ -53,9 +54,14 @@ class Inputs:
             raise NotRequested(f"{name} was not requested from load_inputs") from None
 
     @property
-    def catalog(self) -> dict:
-        """The parsed catalog, valid strictly or, with `lenient_catalog`, leniently."""
+    def catalog(self) -> CompleteCatalog:
+        """The Catalog, complete: every Business Service has a Probe and an Impact Tolerance."""
         return self._get("catalog")
+
+    @property
+    def incomplete_catalog(self) -> Catalog:
+        """The Catalog, in which a Business Service may lack a Probe or Impact Tolerance (the Resilience Check)."""
+        return self._get("incomplete_catalog")
 
     @property
     def graph(self) -> Graph:
@@ -97,7 +103,7 @@ class Inputs:
 def load_inputs(
     *,
     catalog: Path | None = None,
-    lenient_catalog: bool = False,
+    incomplete_catalog: Path | None = None,
     graph: Path | None = None,
     base_graph: Path | None = None,
     ledger: Path | None = None,
@@ -108,11 +114,16 @@ def load_inputs(
 ) -> Inputs:
     """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
 
-    `lenient_catalog` accepts a Business Service without a Probe or Impact Tolerance, as the Resilience Check does.
+    `incomplete_catalog` is the Catalog read so that a Business Service may lack a Probe or Impact Tolerance,
+    as only the Resilience Check allows; give it or `catalog`, not both.
     """
+    if catalog is not None and incomplete_catalog is not None:
+        raise TypeError("load_inputs: give catalog or incomplete_catalog, not both")
     values: dict[str, Any] = {}
     if catalog is not None:
-        values["catalog"] = _catalog(catalog, lenient=lenient_catalog)
+        values["catalog"] = _catalog(catalog, complete=True)
+    if incomplete_catalog is not None:
+        values["incomplete_catalog"] = _catalog(incomplete_catalog, complete=False)
     if graph is not None:
         values["graph"], values["graph_bytes"] = _graph(graph)
     if base_graph is not None:
@@ -130,15 +141,15 @@ def load_inputs(
     return Inputs(values)
 
 
-def _catalog(path: Path, *, lenient: bool) -> dict:
+def _catalog(path: Path, *, complete: bool) -> Catalog:
     try:
         data = load_catalog(path)
     except (OSError, ValueError, yaml.YAMLError) as exc:
         raise UnusableInput(path, exc) from exc
-    errors = lenient_errors(data) if lenient else validate_catalog(data)
-    if errors or not isinstance(data, dict):  # every non-mapping has an error
-        raise UnusableInput(path, *errors or ["not a mapping"])
-    return data
+    try:
+        return parse_catalog(data, complete=complete)
+    except CatalogInvalid as exc:
+        raise UnusableInput(path, *exc.errors) from exc
 
 
 def _graph(path: Path) -> tuple[Graph, bytes]:

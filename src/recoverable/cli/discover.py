@@ -11,7 +11,6 @@ from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, rea
 from recoverable.cli.errors import CommandFailed
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import business_services
 from recoverable.core.evidence import build_discovery_record
 from recoverable.core.graph import (
     EntryPointNotFound,
@@ -51,7 +50,7 @@ def discover(
     """
     # The run's start time (AD-5), taken before any input is read.
     as_of = as_of or datetime.now(UTC).replace(microsecond=0)
-    services = business_services(load_inputs(catalog=catalog).catalog)
+    services = tuple(load_inputs(catalog=catalog).catalog.services.values())
     try:
         snapshot = read_plan(plan) if state is None else read_state(state, plan)
     except TerraformStateError as exc:

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters.catalog import load_catalog
-from recoverable.core.catalog import impact_tolerances
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.disruption import ABORT_CEILING_S, abort_deadline_s
 from recoverable.core.experiment import ExperimentSpec, parse_experiments
 from recoverable.core.graph import blast_radius
@@ -84,7 +84,10 @@ def test_fault_durations(specs) -> None:
 
 @pytest.mark.covers("5.5:verify")
 def test_redis_timing_against_the_strictest_impact_tolerance(repo_root, specs, graph) -> None:
-    tolerances = impact_tolerances(load_catalog(repo_root / "services.yaml"))
+    tolerances = {
+        s.id: s.impact_tolerance.seconds
+        for s in parse_catalog(load_catalog(repo_root / "services.yaml")).services.values()
+    }
     t = min(tolerances[s] for s in blast_radius(graph, "redis"))
     assert t < specs["redis"].fault_duration_s < 2 * t
     variant = specs["redis-forced-abort"]
