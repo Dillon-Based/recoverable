@@ -253,7 +253,7 @@ def test_the_first_unusable_input_in_the_fixed_order_is_the_one_reported(tmp_pat
     ("argv", "bad_file", "directory"),
     [
         (["runbooks", "--ledger", "{tmp}/ledger"], "ledger/2026/bad.jsonl", "ledger"),
-        (["report", "--sli", "{tmp}/sli"], "sli/2026-12-01.jsonl", "sli"),
+        (["report", "--sli", "{tmp}/sli", "--as-of", "2026-12-07T12:00:00Z"], "sli/2026-12-01.jsonl", "sli"),
     ],
 )
 def test_main_prints_the_exact_path_once_and_exits_1(

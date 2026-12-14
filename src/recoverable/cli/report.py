@@ -1,11 +1,13 @@
 """The report wiring: reads the graph, catalog, ledger and template, writes the export and the page."""
 
+import argparse
 import json
 from datetime import datetime
 from pathlib import Path
 
 from jinja2 import TemplateError
 
+from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.export import build, to_bytes
@@ -18,11 +20,11 @@ def report(
     catalog: Path,
     as_of: datetime,
     out: Path,
-    templates: Path = Path("templates/report"),
-    ledger: Path = Path("evidence/ledger"),
-    controls: Path = Path("controls"),
-    slos: Path = Path("slo/slos.yaml"),
-    sli: Path = Path("slo/sli"),
+    templates: Path,
+    ledger: Path,
+    controls: Path,
+    slos: Path,
+    sli: Path,
 ) -> None:
     """Write `out/data/site-data.json` and `out/index.html`; nothing unless every input is usable.
 
@@ -62,3 +64,36 @@ def report(
         raise CommandFailed(exc.filename or out, exc) from exc
     print(f"{json_path}: written")
     print(f"{html_path}: written")
+
+
+def register(commands: flags.Commands) -> None:
+    report = commands.add_parser("report", help="write site/data/site-data.json and the report page site/index.html")
+    flags.add_graph(report)
+    flags.add_catalog(report)
+    flags.add_ledger(report)
+    flags.add_controls(report)
+    flags.add_slos(report)
+    flags.add_sli(report)
+    flags.add_as_of(report, required=True)
+    report.add_argument(
+        "--templates",
+        type=Path,
+        default=Path("templates/report"),
+        help="report template directory (default: templates/report)",
+    )
+    report.add_argument("--out", type=Path, default=Path("site"), help="output directory (default: site)")
+    report.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    report(
+        args.graph,
+        args.catalog,
+        args.as_of,
+        args.out,
+        templates=args.templates,
+        ledger=args.ledger,
+        controls=args.controls,
+        slos=args.slos,
+        sli=args.sli,
+    )

@@ -1,5 +1,6 @@
 """The Discovery wiring: the only module that reads Terraform and traces (AD-2, AD-8)."""
 
+import argparse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.otel_s3 import read_traces
 from recoverable.adapters.resource_explorer import ResourceExplorerError, list_live, read_listing, resource_exists
 from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, read_plan, read_state
+from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.canonical import canonical_json_bytes
@@ -24,9 +26,9 @@ from recoverable.core.graph import (
 from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.unmanaged import find_unmanaged
 
-GRAPH = Path("state/graph.json")
+GRAPH = flags.GRAPH
 OBSERVED = Path("state/observed.json")
-LEDGER = Path("evidence/ledger")
+LEDGER = flags.LEDGER
 EXCLUSIONS = Path("unmanaged-exclusions.yaml")
 
 
@@ -38,7 +40,7 @@ def discover(
     observed_file: Path | None,
     window_minutes: int,
     state: Path | None = None,
-    controls: Path = Path("controls"),
+    controls: Path = flags.CONTROLS,
     exclusions: Path = EXCLUSIONS,
     resources: Path | None = None,
 ) -> None:
@@ -165,3 +167,61 @@ def _write(path: Path, content: bytes) -> None:
         path.write_bytes(content)
     except OSError as exc:
         raise CommandFailed(path, exc) from exc
+
+
+def register(commands: flags.Commands) -> None:
+    discover = commands.add_parser(
+        "discover", help="write state/graph.json from a Terraform plan, or from the deployed estate"
+    )
+    discover.add_argument("--plan", required=True, type=Path, help="`terraform show -json` output of a plan")
+    discover.add_argument(
+        "--state",
+        type=Path,
+        help="`terraform show -json` output of the deployed state; needs --traces and appends a Discovery Record",
+    )
+    flags.add_controls(discover)
+    discover.add_argument(
+        "--exclusions",
+        type=Path,
+        default=EXCLUSIONS,
+        help="Unmanaged Resource exclusion list (default: unmanaged-exclusions.yaml)",
+    )
+    discover.add_argument(
+        "--resources",
+        type=Path,
+        help="a saved JSON list of {arn, type, tags}, instead of Resource Explorer; needs --state",
+    )
+    flags.add_catalog(discover)
+    flags.add_as_of(discover)
+    observations = discover.add_mutually_exclusive_group()
+    observations.add_argument(
+        "--traces", help="OTLP JSON directory or s3://bucket/prefix; also writes state/observed.json"
+    )
+    observations.add_argument("--observed", type=Path, help="a saved observed.json, instead of traces")
+    discover.add_argument(
+        "--trace-window",
+        type=flags.minutes,
+        default=15,
+        metavar="MINUTES",
+        help="how far before --as-of a call may start (default: 15)",
+    )
+    discover.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.state is not None and args.traces is None:
+        parser.error("--state needs --traces: a live run records what it observed")
+    if args.resources is not None and args.state is None:
+        parser.error("--resources needs --state: only a live run lists Unmanaged Resources")
+    discover(
+        args.plan,
+        args.catalog,
+        args.as_of,
+        args.traces,
+        args.observed,
+        args.trace_window,
+        args.state,
+        args.controls,
+        args.exclusions,
+        args.resources,
+    )
