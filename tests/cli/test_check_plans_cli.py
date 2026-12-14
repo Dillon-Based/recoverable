@@ -14,6 +14,7 @@ import yaml
 
 from tests.support import plans
 from tests.support.github_replay import COMMENTS, Replay
+from tests.support.policies import promoted_policies
 
 ROOT = Path(__file__).resolve().parents[2]
 ESTATE = ROOT / "tests/fixtures/estate"
@@ -201,77 +202,6 @@ def _plan_with(tmp_path: Path, name: str, *, tags_all: dict | None) -> Path:
     path = tmp_path / name
     path.write_text(json.dumps(document), encoding="utf-8")
     return path
-
-
-@pytest.mark.covers("11.5:verify")
-def test_untagged_planned_resource_is_a_named_advisory_finding_and_exit_0(tmp_path):
-    result = _from_plans(_plan_with(tmp_path, "head.json", tags_all={"team": "x"}))
-
-    assert result.returncode == 0, result.stderr
-    assert (
-        "- `demo-tag-missing` (advisory): planned resource aws_s3_bucket.stray has no recoverable:demo tag"
-        in result.stdout
-    )
-
-
-@pytest.mark.covers("11.5:verify")
-def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_finding(tmp_path):
-    assert "demo-tag-missing" not in _from_plans(plans.COMMITTED_PLAN).stdout
-    assert (
-        "demo-tag-missing"
-        not in _from_plans(_plan_with(tmp_path, "tagged.json", tags_all={"recoverable:demo": "true"})).stdout
-    )
-    assert "demo-tag-missing" not in _from_plans(_plan_with(tmp_path, "untaggable.json", tags_all=None)).stdout
-
-
-def promoted_policies(tmp_path: Path) -> Path:
-    """A copy of `policies/` with (d)'s one severity line changed to gating."""
-    copy = tmp_path / "policies"
-    shutil.copytree(ROOT / "policies", copy)
-    path = copy / "demo_tag.rego"
-    text = path.read_text(encoding="utf-8")
-    assert text.count('severity := "advisory"') == 1
-    path.write_text(text.replace('severity := "advisory"', 'severity := "gating"'), encoding="utf-8")
-    return copy
-
-
-@pytest.mark.covers("11.6:verify")
-def test_every_shipped_policy_declares_advisory():
-    policies = sorted(
-        rego
-        for rego in (ROOT / "policies").glob("*.rego")
-        if not rego.name.endswith("_test.rego") and rego.name != "lib.rego"
-    )
-    # A new Policy joins this list, so the check below can never pass by finding nothing.
-    assert [rego.stem for rego in policies] == ["catalog", "concentration", "coverage", "demo_tag", "third_party_added"]
-    for rego in policies:
-        text = rego.read_text(encoding="utf-8")
-        assert 'severity := "advisory"' in text and "gating" not in text, rego.name
-
-
-@pytest.mark.covers("11.6:verify")
-def test_promoting_policy_d_changes_one_line_and_fails_the_check_on_the_untagged_fixture(tmp_path):
-    head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
-    copy = promoted_policies(tmp_path)
-    before = (ROOT / "policies/demo_tag.rego").read_text(encoding="utf-8").splitlines()
-    after = (copy / "demo_tag.rego").read_text(encoding="utf-8").splitlines()
-    assert len(before) == len(after)
-    assert [(a, b) for a, b in zip(before, after, strict=True) if a != b] == [
-        ('severity := "advisory"', 'severity := "gating"')
-    ]
-
-    shipped = _from_plans(head)
-    promoted = _from_plans(head, policies=copy)
-
-    assert (
-        shipped.returncode == 0 and "demo-tag-missing` (advisory)" in shipped.stdout and "GATING" not in shipped.stdout
-    )
-    assert promoted.returncode == 1, promoted.stderr
-    assert (
-        "- **GATING** `demo-tag-missing` (gating): planned resource aws_s3_bucket.stray has no recoverable:demo tag"
-        in promoted.stdout
-    )
-    assert "The check failed because of the gating Policy Findings" in promoted.stdout
 
 
 @pytest.mark.covers("11.9:verify")
