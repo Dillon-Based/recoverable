@@ -322,9 +322,9 @@ def test_source_binding_rejects_mutation(repo_root: Path, tmp_path: Path) -> Non
 
 
 @pytest.mark.p2
-def test_fis_spike_blackholes_only_redis_egress_on_demo_tagged_payments_tasks(repo_root: Path) -> None:
-    text = (repo_root / "infra" / "estate" / "fis_spike.tf").read_text()
-    template = _blocks(text)["aws_fis_experiment_template.redis_blackhole_spike"]
+def test_redis_experiment_blackholes_only_redis_egress_on_demo_tagged_payments_tasks(repo_root: Path) -> None:
+    text = (repo_root / "infra" / "estate" / "fis_experiments.tf").read_text()
+    template = _blocks(text)["aws_fis_experiment_template.redis"]
 
     pair = r'\s*\{\s*key\s*=\s*"([^"]+)"\s*value\s*=\s*"([^"]+)"'
     parameters = dict(re.findall("parameter" + pair, template))

@@ -37,3 +37,10 @@ _bmad/render/
 .agents/
 .claude/skills/
 skills-lock.json
+
+# Personal agent tooling (hooks, loop and test-review state); each operator keeps their own.
+.claude/settings.json
+.claude/hooks/
+.claude/worktrees/
+.tea/
+.bmad-loop/

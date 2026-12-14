@@ -49,10 +49,6 @@
         }
       ]
     },
-    "fis_spike_template_id": {
-      "type": "string",
-      "value": "EXTEhamkeFUs5xxBi"
-    },
     "ledger_svc_repository_url": {
       "type": "string",
       "value": "000000000000.dkr.ecr.us-east-1.amazonaws.com/recoverable-ledger-svc"
@@ -1650,110 +1646,6 @@
       "name": "redis",
       "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
       "type": "aws_elasticache_subnet_group"
-    },
-    {
-      "instances": [
-        {
-          "attributes": {
-            "action": [
-              {
-                "action_id": "aws:ecs:task-network-blackhole-port",
-                "description": "",
-                "name": "blackhole-redis",
-                "parameter": [
-                  {
-                    "key": "duration",
-                    "value": "PT2M"
-                  },
-                  {
-                    "key": "port",
-                    "value": "6379"
-                  },
-                  {
-                    "key": "trafficType",
-                    "value": "egress"
-                  },
-                  {
-                    "key": "useEcsFaultInjectionEndpoints",
-                    "value": "true"
-                  }
-                ],
-                "start_after": [],
-                "target": [
-                  {
-                    "key": "Tasks",
-                    "value": "payments-svc-tasks"
-                  }
-                ]
-              }
-            ],
-            "description": "Spike: blackhole egress to redis (port 6379) from payments-svc",
-            "experiment_options": [
-              {
-                "account_targeting": "single-account",
-                "empty_target_resolution_mode": "fail"
-              }
-            ],
-            "experiment_report_configuration": [],
-            "id": "EXTEhamkeFUs5xxBi",
-            "log_configuration": [],
-            "role_arn": "arn:aws:iam::000000000000:role/recoverable-fis-experiment",
-            "stop_condition": [
-              {
-                "source": "none",
-                "value": ""
-              }
-            ],
-            "tags": null,
-            "tags_all": {
-              "recoverable:component": "_platform",
-              "recoverable:demo": "true"
-            },
-            "target": [
-              {
-                "filter": [
-                  {
-                    "path": "LastStatus",
-                    "values": [
-                      "RUNNING"
-                    ]
-                  }
-                ],
-                "name": "payments-svc-tasks",
-                "parameters": null,
-                "resource_arns": [],
-                "resource_tag": [
-                  {
-                    "key": "recoverable:component",
-                    "value": "payments-svc"
-                  },
-                  {
-                    "key": "recoverable:demo",
-                    "value": "true"
-                  }
-                ],
-                "resource_type": "aws:ecs:task",
-                "selection_mode": "ALL"
-              }
-            ],
-            "timeouts": null
-          },
-          "dependencies": [
-            "aws_ecs_cluster.demo",
-            "aws_iam_role.fis_experiment",
-            "aws_iam_role_policy.fis_experiment",
-            "data.aws_caller_identity.current"
-          ],
-          "identity_schema_version": 0,
-          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoxODAwMDAwMDAwMDAwLCJkZWxldGUiOjE4MDAwMDAwMDAwMDAsInVwZGF0ZSI6MTgwMDAwMDAwMDAwMH19",
-          "schema_version": 0,
-          "sensitive_attributes": []
-        }
-      ],
-      "mode": "managed",
-      "name": "redis_blackhole_spike",
-      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
-      "type": "aws_fis_experiment_template"
     },
     {
       "instances": [

@@ -1,8 +1,7 @@
 # Tests
 
 pytest 9.2 on Python 3.12, managed by uv. Everything here runs without AWS
-except tests marked `live`. The test strategy, risk register and the P0–P3
-scenario list are in `_bmad-output/test-artifacts/test-design/`.
+except tests marked `live`. Priorities P0–P3 are pytest markers (see Markers).
 
 ## Setup
 
@@ -125,8 +124,7 @@ Mirror the source tree: a test for `recoverable.core.graph` goes in
   runs must be byte-identical.
 - **Isolation.** Write only under `tmp_path`. That is what makes `-n auto` safe.
   Never write into the repo from a test.
-- **No hard waits.** Poll a condition with a deadline; never `time.sleep`
-  (enforced, see below).
+- **No hard waits.** Poll a condition with a deadline; never `time.sleep`.
 - **Name domain literals.** Use `builders.STARTING_IMPACT_TOLERANCE_S`, not a
   bare `180`, so a decision change touches one line.
 
@@ -137,22 +135,6 @@ exception names its rule and says why on the same line, `# noqa: S701 - Runbooks
 Markdown, not HTML`, so a reviewer sees the reason next to the code. ty suppressions name
 ty's rule, `# ty: ignore[invalid-argument-type]`: ty reads the code in a mypy-style
 `# type: ignore[arg-type]` as one of its own rules, so that comment suppresses nothing.
-
-## Write-time enforcement
-
-`.claude/hooks/tea-enforce.cjs` runs on every Claude Code write (`--pre`,
-`--post`, `--stop`, registered in `.claude/settings.json`). For Python test
-files matching `.tea/enforce-config.json` `testGlobs` it blocks, among others:
-
-- **H1** hard waits (`time.sleep`)
-- **H5** test files over 1000 lines
-- **C3** tautological assertions (`assert 1 == 1`)
-
-The rules and their severities are rows in the `bmad-tea-test-review` criteria
-registry; the hook only applies them. Do not edit the hook: its sha256 is
-pinned in `hookSha256`, and `--stop` warns on a mismatch. To turn a rule off
-for this project, add its id to `disabledRules` in `.tea/enforce-config.json`
-and state the reason in the commit message.
 
 ## CI
 

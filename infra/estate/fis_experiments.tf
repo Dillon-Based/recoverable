@@ -1,7 +1,60 @@
 # FIS templates for experiments.yaml (ticket 3). One per `adapter: fis` entry, each
 # tagged recoverable:demo and recoverable:experiment=<entry name>. They carry no
 # recoverable:component tag: that would make Discovery treat a template as part of a
-# Component. Reuses the role in fis_spike.tf; nothing here is applied by tests.
+# Component. They share one role; nothing here is applied by tests.
+
+locals {
+  # This cluster's tasks; used to scope the experiment role.
+  demo_task_arns = "arn:aws:ecs:us-east-1:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.demo.name}/*"
+}
+
+resource "aws_iam_role" "fis_experiment" {
+  name = "recoverable-fis-experiment"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "fis.amazonaws.com" }
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "fis_experiment" {
+  name = "blackhole-port-ecs"
+  role = aws_iam_role.fis_experiment.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "ecs:DescribeTasks"
+        Resource = local.demo_task_arns
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["tag:GetResources", "ssm:ListCommands", "ssm:CancelCommand"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:SendCommand"
+        Resource = "arn:aws:ssm:us-east-1::document/AWSFIS-Run-Network-Blackhole-Port-ECS"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:SendCommand"
+        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:managed-instance/*"
+        Condition = {
+          StringLike = { "ssm:resourceTag/ECS_TASK_ARN" = local.demo_task_arns }
+        }
+      },
+    ]
+  })
+}
 
 resource "aws_iam_role_policy" "fis_experiments" {
   name = "stop-task-and-rds-failover"
