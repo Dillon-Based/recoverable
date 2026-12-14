@@ -1,5 +1,4 @@
-# Test targets. Stage targets (`demo`, `demo-up`, ...) arrive with
-# epic-sample-estate and call `recoverable <stage>`.
+# Test targets first, then the operator's estate targets.
 .PHONY: install test test-p0 test-live lint-imports ci-local policy-test
 
 # Conftest runs the Policies; CI installs this release (docs/operator-guide.md, "Prerequisites").

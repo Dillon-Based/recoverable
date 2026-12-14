@@ -356,26 +356,9 @@ Operator only, from this checkout, with exported credentials (see `AGENTS.md`), 
 5. Re-run every Experiment you ran in step 1 so each Result carries the new tolerance, then `make experiment COMPONENT=redis` last: its record is the one Failed Result, `make-a-payment` with redis, Coverage 8/9. The forced-abort record from the first live Experiments stays in the ledger.
 6. `RECOVERABLE_LIVE=1 uv run pytest -m live tests/test_calibrated_tolerances.py`, then commit the new `evidence/ledger` files, both Runbooks, `services.yaml` and any template change once `uv run recoverable ledger-guard --base origin/main` passes.
 
-### FIS spike
+### FIS experiment templates
 
-`infra/estate/fis_spike.tf` holds the estate's one FIS experiment template: for 2 minutes it blackholes egress port 6379 on the demo-tagged `payments-svc` tasks, cutting `redis`. It runs as the role `recoverable-fis-experiment`. With exported AWS credentials and `RECOVERABLE_STATE_BUCKET` set (see `AGENTS.md`):
-
-```sh
-make demo-up             # applies the template and role
-./scripts/fis_spike.sh   # about 5 minutes once the sidecar is Online
-make demo-down           # at the end of the session
-```
-
-The first FIS experiment in an account creates a service-linked role, so the operator needs `iam:CreateServiceLinkedRole`.
-
-The script waits for the task's SSM sidecar to be `Online`, posts payments once a second (`recoverable probe --payment`, 1 cent between `synthetic-` accounts) beside a control probe that reads one payment back without touching `redis`, waits for a steady baseline, runs the experiment and probes for 60 s more. Interrupting it stops the probes and the experiment. It prints the experiment id and a verdict:
-
-- **WORKS** (exit 0): the experiment `completed`, at least 10 payment probes in a row failed during the action, the control probe was at least 95% successful in that window, and the last 10 payment probes succeeded after it.
-- **NOT PROVEN** (non-zero): prints the failed conditions, the experiment's state and reasons and the SSM invocation output. Whether FIS or our setup is at fault is your call.
-
-Logs and AWS responses are saved under `test-results/fis-spike/<run>/` (gitignored). Judge a saved run again with `uv run python scripts/fis_spike_verdict.py test-results/fis-spike/<run>`.
-
-`infra/estate/fis_experiments.tf` adds one tagged FIS template per `adapter: fis` entry in `experiments.yaml` (stop one task, force a Postgres failover, and the redis blackhole at 4 minutes and as an 8-minute forced-abort variant). They reuse the same role and are not run by any script yet.
+`infra/estate/fis_experiments.tf` adds one tagged FIS template per `adapter: fis` entry in `experiments.yaml` (stop one task, force a Postgres failover, and the redis blackhole plus an 8-minute forced-abort variant). All run as the role `recoverable-fis-experiment`; `make experiment COMPONENT=<name>` starts one. The first FIS experiment in an account creates a service-linked role, so the operator needs `iam:CreateServiceLinkedRole`.
 
 ### Operator task-loss check
 

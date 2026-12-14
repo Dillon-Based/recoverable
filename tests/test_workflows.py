@@ -19,7 +19,7 @@ AWS_STEP = re.compile(
     r"|(?<![\w./-])aws\s+[a-z]"
     r"|\bterraform\b[^\n]*\s(plan|apply|destroy|import|refresh)\b"
     r"|\bmake\s+(demo|demo-up|demo-down|test-live|teardown-check)\b"
-    r"|\b(demo\.sh|fis_spike\.sh|teardown_check|simulate_iam|boto3)\b"
+    r"|\b(demo\.sh|teardown_check|simulate_iam|boto3)\b"
     r"""|\bRECOVERABLE_LIVE\b|\bpytest\b[^\n]*\s-m[\s=]*["']?live\b""")
 ASSUME_ROLE = re.compile(r"""uses:\s*["']?aws-actions/configure-aws-credentials@""")
 

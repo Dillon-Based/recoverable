@@ -19,11 +19,11 @@ from recoverable.core.model.graph import Graph
 pytestmark = pytest.mark.p1
 
 TEMPLATE = "aws_fis_experiment_template"
-# The FIS templates the estate plan creates: one per `adapter: fis` entry plus the spike.
+# The FIS templates the estate plan creates: one per `adapter: fis` entry.
 PLANNED_TEMPLATES = {
     f"{TEMPLATE}.{name}"
     for name in (
-        "postgres", "redis", "redis_blackhole_spike", "redis_forced_abort",
+        "postgres", "redis", "redis_forced_abort",
         "stop_api", "stop_ledger", "stop_payments",
     )
 }
