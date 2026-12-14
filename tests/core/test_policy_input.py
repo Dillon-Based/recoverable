@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from recoverable.adapters.ledger_store import load_records
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import build, to_bytes
 from recoverable.core.status import dependency_statuses
@@ -17,7 +18,7 @@ from recoverable.core.status import dependency_statuses
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
 GRAPH = Graph.model_validate_json((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
-CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8"))
+CATALOG = parse_catalog(yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8")))
 
 pytestmark = pytest.mark.p1
 

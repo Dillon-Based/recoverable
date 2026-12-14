@@ -14,19 +14,18 @@ from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.terraform import planned_resources, read_plan
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.catalog import business_services
 from recoverable.core.check import build, gating
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
+from recoverable.core.model.catalog import Catalog, MissingDependencies
 from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.policy_input import build as build_policy_input
 from recoverable.core.policy_input import to_bytes
-from recoverable.core.runbook import MissingDependencies
 
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 
 
-def _plan_graph(plan: Path, data: dict, observed: Observed, as_of: datetime, catalog: Path) -> Graph:
+def _plan_graph(plan: Path, data: Catalog, observed: Observed, as_of: datetime, catalog: Path) -> Graph:
     try:
         snapshot = read_plan(plan)
     except OSError as exc:
@@ -34,7 +33,7 @@ def _plan_graph(plan: Path, data: dict, observed: Observed, as_of: datetime, cat
     except ValueError as exc:
         raise UnusableInput(plan, exc) from exc
     try:
-        return build_graph(snapshot, "plan", as_of, business_services(data), observed)
+        return build_graph(snapshot, "plan", as_of, data.services.values(), observed)
     except EntryPointNotFound as exc:
         raise UnusableInput(catalog, exc) from exc
     except ValueError as exc:
@@ -69,12 +68,12 @@ def check(
     if base_plan is None:
         if base_graph is None or head_graph is None:
             raise TypeError("check: needs base_graph and head_graph, or base_plan, head_plan and observed")
-        graphs = load_inputs(catalog=catalog, lenient_catalog=True, graph=head_graph, base_graph=base_graph)
-        data, base, head, resources = graphs.catalog, graphs.base_graph, graphs.graph, []
+        graphs = load_inputs(incomplete_catalog=catalog, graph=head_graph, base_graph=base_graph)
+        data, base, head, resources = graphs.incomplete_catalog, graphs.base_graph, graphs.graph, []
     else:
         if head_plan is None or observed is None:
             raise TypeError("check: base_plan needs head_plan and observed")
-        data = load_inputs(catalog=catalog, lenient_catalog=True).catalog
+        data = load_inputs(incomplete_catalog=catalog).incomplete_catalog
         try:
             edges = Observed.model_validate_json(observed.read_bytes())
         except (OSError, ValueError) as exc:
@@ -91,14 +90,10 @@ def check(
     inputs = load_inputs(ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES)
     records, definitions, points, templates = inputs.records, inputs.slos, inputs.sli_points, inputs.runbook_templates
     for path, graph in ((base_graph, base), (head_graph, head)):
-        missing = sorted(set(data["services"]) - {d.business_service for d in graph.dependencies})
-        if missing:
-            raise UnusableInput(
-                path,
-                MissingDependencies(
-                    f"Business Service {missing[0]!r} has no Dependencies in the graph; it predates the catalog"
-                ),
-            )
+        try:
+            data.require_dependencies(graph)
+        except MissingDependencies as exc:
+            raise UnusableInput(path, exc) from exc
     try:
         findings = evaluate(to_bytes(build_policy_input(base, head, data, as_of, records, resources)), policies)
     except ConftestError as exc:

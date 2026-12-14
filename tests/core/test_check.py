@@ -11,6 +11,7 @@ import yaml
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_slos
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.check import MARKER, NO_CHANGE, POLICY_URL, build
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
@@ -22,7 +23,7 @@ TEMPLATES = {
     str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
     for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
 }
-CATALOG = yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8"))
+CATALOG = parse_catalog(yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8")))
 RECORDS = load_records(ROOT / "tests/fixtures/ledgers/full-coverage-one-failed")
 
 pytestmark = pytest.mark.p1

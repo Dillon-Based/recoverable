@@ -17,9 +17,11 @@ import pytest
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.neo4j_graph import DEFAULT_URI, load, run_query
-from recoverable.core.catalog import business_services
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.graph import blast_radius, build, concentration_risks
-from recoverable.core.model.graph import BusinessService, Component, DeclaredEdge, Graph, Snapshot
+from recoverable.core.model.catalog import BusinessService
+from recoverable.core.model.graph import Component, DeclaredEdge, Graph, Snapshot
+from tests import builders
 
 pytestmark = [pytest.mark.graphdb, pytest.mark.p2]
 
@@ -49,13 +51,13 @@ def _service(
     does_not_call: tuple[str, ...] = (),
     noncritical: dict[str, str] | None = None,
 ) -> BusinessService:
-    return BusinessService(
-        id=service_id, entry_point="api", does_not_call=frozenset(does_not_call), noncritical_reasons=noncritical or {}
+    return builders.business_service(
+        service_id, does_not_call=dict.fromkeys(does_not_call, "not called"), noncritical=noncritical
     )
 
 
 def _catalog_services() -> tuple[BusinessService, ...]:
-    return business_services(load_catalog(CATALOG))
+    return tuple(parse_catalog(load_catalog(CATALOG)).services.values())
 
 
 def _estate(services: tuple[BusinessService, ...], *extra_edges: tuple[str, str]) -> Graph:

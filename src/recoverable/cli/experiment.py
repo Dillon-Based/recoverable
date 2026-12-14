@@ -21,7 +21,6 @@ from recoverable.cli.discover import GRAPH, LEDGER
 from recoverable.cli.errors import CommandFailed
 from recoverable.cli.inputs import load_inputs
 from recoverable.cli.runbooks import runbooks
-from recoverable.core.catalog import impact_tolerances
 from recoverable.core.experiment import (
     BaselineNotReached,
     Clock,
@@ -83,7 +82,7 @@ def experiment(
 
     inputs = load_inputs(catalog=catalog, graph=graph, controls=controls)
     data, graph_model, graph_json, control_map = inputs.catalog, inputs.graph, inputs.graph_bytes, inputs.control_map
-    tolerances = impact_tolerances(data)
+    tolerances = {service_id: float(s.impact_tolerance.seconds) for service_id, s in data.services.items()}
     services = frozenset(blast_radius(graph_model, component))
 
     clock = clock or SystemClock()

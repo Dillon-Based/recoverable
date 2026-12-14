@@ -9,6 +9,7 @@ import pytest
 
 from recoverable.adapters.probes.http import NoRedirect, payment_probe_once, probe_once, run_probe
 from recoverable.cli import main as cli
+from tests import builders
 
 # Catalog probes fire once per second.
 PROBE_CADENCE_S = 1.0
@@ -147,6 +148,7 @@ def test_catalog_requests_and_timelines():
 
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
+    from recoverable.core.catalog import parse_catalog
 
     seen = []
 
@@ -171,7 +173,7 @@ def test_catalog_requests_and_timelines():
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        catalog = load_catalog(Path("services.yaml"))
+        catalog = parse_catalog(load_catalog(Path("services.yaml")))
         result = run_catalog_probes(f"http://127.0.0.1:{server.server_port}/ignored", catalog, duration=1.3)
     finally:
         server.shutdown()
@@ -209,9 +211,9 @@ def _one_service_catalog(service="view-balance"):
     from pathlib import Path
 
     from recoverable.adapters.catalog import load_catalog
+    from recoverable.core.catalog import parse_catalog
 
-    catalog = load_catalog(Path("services.yaml"))
-    return {**catalog, "services": {service: catalog["services"][service]}}
+    return builders.catalog(parse_catalog(load_catalog(Path("services.yaml"))).services[service])
 
 
 @pytest.mark.covers("1.8:AC-2")
@@ -263,14 +265,15 @@ def test_a_hung_catalog_probe_does_not_stop_the_other_services():
 
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
+    from recoverable.core.catalog import parse_catalog
 
-    catalog = load_catalog(Path("services.yaml"))
+    catalog = parse_catalog(load_catalog(Path("services.yaml")))
     balances, released = [], []
     third_balance = Event()
 
     def slow(target, spec):
         # The first payment hangs until View balance has probed three times without it.
-        if spec["method"] == "GET":
+        if spec.method == "GET":
             balances.append(target)
             if len(balances) == 3:
                 third_balance.set()
@@ -291,19 +294,13 @@ def test_a_catalog_worker_error_stops_the_run():
 
     from recoverable.adapters.catalog import load_catalog
     from recoverable.adapters.probes.http import run_catalog_probes
+    from recoverable.core.catalog import parse_catalog
 
     def broken(target, spec):
         raise RuntimeError("worker broke")
 
     with pytest.raises(RuntimeError, match="worker broke"):
-        run_catalog_probes("http://example.invalid", load_catalog(Path("services.yaml")), probe=broken)
-
-
-def test_catalog_rejects_invalid_before_start():
-    from recoverable.adapters.probes.http import run_catalog_probes
-
-    with pytest.raises(ValueError, match="invalid catalog"):
-        run_catalog_probes("http://example.invalid", {}, probe=lambda *args: pytest.fail("started"))
+        run_catalog_probes("http://example.invalid", parse_catalog(load_catalog(Path("services.yaml"))), probe=broken)
 
 
 def _error_or_trickling_handler(client_done, hung_up):
@@ -350,13 +347,10 @@ def test_catalog_http_errors_and_total_header_deadline():
     thread.start()
     try:
         origin = f"http://127.0.0.1:{server.server_port}"
-        spec = {"method": "GET", "timeout_s": 0.3, "expect_status": [200]}
-        assert catalog_probe_once(origin + "/error", spec) == (False, 503)
-        spec["expect_status"] = [503]
-        assert catalog_probe_once(origin + "/error", spec) == (True, 503)
-        spec["timeout_s"] = 1.0
+        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=0.3)) == (False, 503)
+        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=0.3, expect_status=(503,))) == (True, 503)
         start = time.monotonic()
-        assert catalog_probe_once(origin + "/slow", spec) == (False, None)
+        assert catalog_probe_once(origin + "/slow", builders.probe(expect_status=(503,))) == (False, None)
         # The deadline, not the end of the 10 s trickle, ended the request.
         assert hung_up.wait(timeout=5)
         # One-sided on purpose: this can fail only if the deadline fires early.
@@ -377,5 +371,4 @@ def test_catalog_connection_error_has_null_status():
     server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
     port = server.server_port
     server.server_close()
-    spec = {"method": "GET", "timeout_s": 1.0, "expect_status": [200]}
-    assert catalog_probe_once(f"http://127.0.0.1:{port}/", spec) == (False, None)
+    assert catalog_probe_once(f"http://127.0.0.1:{port}/", builders.probe()) == (False, None)

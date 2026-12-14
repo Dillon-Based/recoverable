@@ -90,7 +90,7 @@ The recorder preserves the command's exit status and keeps other producers' rows
 ```text
 tests/
   conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
-  builders.py         test-data builders with overrides (services.yaml / graph.json shapes, Control links, Results) and shared domain values
+  builders.py         test-data builders with overrides (Catalog models; graph.json shapes, Control links, Results) and shared domain values
   support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, otlp.py, ledger_sql.py
   fakes/              Experiment port doubles (fake injector, clock, scripted Probes, tag reader); B-2
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
@@ -116,9 +116,9 @@ Mirror the source tree: a test for `recoverable.core.graph` goes in
   as plain functions; `conftest.py` only wires them in. Helpers return data;
   assertions stay in the test body.
 - **Builders with overrides.** `builders.business_service("view-balance", impact_tolerance_s=30.0)`
-  states what matters for this test and nothing else. Builders return dicts; the
-  `services.yaml` / `graph.json` ones switch to `recoverable.core.model` types
-  when those land, with the same signatures.
+  states what matters for this test and nothing else. The Catalog builders (`probe`,
+  `business_service`, `catalog`) return `recoverable.core.model.catalog` models; the
+  rest return dicts, so a test can break a field before a model sees it.
 - **Determinism.** No `datetime.now()`, `random` or real ULIDs in tests: use
   `as_of` and `new_id`. The core takes both as arguments (AD-1, AD-5), so two
   runs must be byte-identical.

@@ -7,7 +7,8 @@ from jinja2 import TemplateError
 
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
-from recoverable.core.runbook import MissingDependencies, diff, render
+from recoverable.core.model.catalog import MissingDependencies
+from recoverable.core.runbook import diff, render
 from recoverable.core.status import dependency_statuses
 
 

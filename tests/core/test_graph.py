@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import business_services
+from recoverable.core.catalog import parse_catalog
 from recoverable.core.graph import (
     EntryPointNotFound,
     IdleEntryPoint,
@@ -25,8 +25,8 @@ from recoverable.core.graph import (
     observe,
     observed_schema,
 )
+from recoverable.core.model.catalog import BusinessService
 from recoverable.core.model.graph import (
-    BusinessService,
     Component,
     DeclaredEdge,
     Graph,
@@ -35,6 +35,7 @@ from recoverable.core.model.graph import (
     Snapshot,
     Span,
 )
+from tests import builders
 
 
 def _component(component_id: str, *, entry_point: bool = False) -> Component:
@@ -107,7 +108,7 @@ def test_an_edge_cannot_be_written_by_field_name(graph_json: bytes) -> None:
 
 
 def _catalog_services(repo_root: Path) -> tuple[BusinessService, ...]:
-    return business_services(load_catalog(repo_root / "services.yaml"))
+    return tuple(parse_catalog(load_catalog(repo_root / "services.yaml")).services.values())
 
 
 def _estate(
@@ -131,11 +132,11 @@ def _service(
     noncritical: dict[str, str] | None = None,
     service_id: str = "make-a-payment",
 ) -> BusinessService:
-    return BusinessService(
-        id=service_id,
+    return builders.business_service(
+        service_id,
         entry_point=entry_point,
-        does_not_call=frozenset(does_not_call),
-        noncritical_reasons=noncritical or {},
+        does_not_call=dict.fromkeys(does_not_call, "not called"),
+        noncritical=noncritical,
     )
 
 

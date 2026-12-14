@@ -29,7 +29,7 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
         runbook_templates=ROOT / "templates/runbook",
     )
 
-    assert set(inputs.catalog["services"])
+    assert set(inputs.catalog.services)
     assert inputs.graph == inputs.base_graph and inputs.graph.dependencies
     assert inputs.graph_bytes == GRAPH.read_bytes()
     assert inputs.records and inputs.control_map.frameworks and inputs.slos and inputs.sli_points
@@ -49,14 +49,22 @@ def test_a_missing_ledger_or_sli_directory_is_empty(tmp_path: Path) -> None:
     assert (inputs.records, inputs.sli_points) == ([], ())
 
 
-def test_the_lenient_catalog_accepts_a_business_service_without_probe_or_impact_tolerance(tmp_path: Path) -> None:
+def test_only_the_incomplete_catalog_accepts_a_business_service_without_probe_or_impact_tolerance(
+    tmp_path: Path,
+) -> None:
     catalog = tmp_path / "services.yaml"
     catalog.write_text(_without_probe_and_tolerance(CATALOG.read_text(encoding="utf-8")), encoding="utf-8")
 
-    assert load_inputs(catalog=catalog, lenient_catalog=True).catalog["services"]
+    incomplete = load_inputs(incomplete_catalog=catalog).incomplete_catalog
+    assert all(s.probe is None and s.impact_tolerance is None for s in incomplete.services.values())
     with pytest.raises(UnusableInput) as raised:
         load_inputs(catalog=catalog)
     assert raised.value.source == catalog
+
+
+def test_a_command_asks_for_the_catalog_one_way() -> None:
+    with pytest.raises(TypeError, match="not both"):
+        load_inputs(catalog=CATALOG, incomplete_catalog=CATALOG)
 
 
 def _without_probe_and_tolerance(text: str) -> str:

@@ -10,7 +10,6 @@ import pytest
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_store import load_records, write_record
-from recoverable.core.catalog import impact_tolerances
 from recoverable.core.disruption import disruption_duration
 from recoverable.core.experiment import (
     BaselineNotReached,
@@ -19,6 +18,7 @@ from recoverable.core.experiment import (
     parse_experiments,
     run_experiment,
 )
+from tests import builders
 from tests.fakes import FakeClock, FakeFaultInjector, FakeTagReader, ScriptedProbeSource
 
 pytestmark = pytest.mark.p0
@@ -55,7 +55,7 @@ def run(spec, discovery_graph, repo_root, repo_map, as_of, new_id, tmp_path):
         clock = FakeClock()
         injector = FakeFaultInjector(clock)
         probes = ScriptedProbeSource(scripts or {SERVICE: script}, raise_at=raise_at, clock=clock, latency_s=latency_s)
-        tolerances = tolerances or impact_tolerances(load_catalog(repo_root / "tests/fixtures/services-180.yaml"))
+        tolerances = tolerances or dict.fromkeys(builders.BUSINESS_SERVICES, builders.STARTING_IMPACT_TOLERANCE_S)
         written = []
         run_id = new_id()
         _run.run_id = run_id
@@ -338,8 +338,3 @@ def test_missing_tolerance_refuses_before_any_fault(run) -> None:
     with pytest.raises(ValueError, match=SERVICE):
         run(BASELINE, tolerances={"view-balance": 180.0})
     assert run.injector.calls == []
-
-
-def test_impact_tolerances_read_seconds(repo_root) -> None:
-    tolerances = impact_tolerances(load_catalog(repo_root / "tests/fixtures/services-180.yaml"))
-    assert tolerances == {"make-a-payment": 180.0, "view-balance": 180.0}

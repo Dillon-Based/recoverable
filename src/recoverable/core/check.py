@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from recoverable.core.graph import concentration_risks
+from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
 from recoverable.core.runbook import diff
 from recoverable.core.slo import evaluate
@@ -26,7 +27,7 @@ Section = tuple[str, str]
 
 
 def _runbook_diffs(
-    base: Graph, head: Graph, catalog: dict, templates: dict[str, str], as_of: datetime, records: tuple
+    base: Graph, head: Graph, catalog: Catalog, templates: dict[str, str], as_of: datetime, records: tuple
 ) -> Section | None:
     diffs = diff(base, head, catalog, templates, as_of, records)
     if not diffs:
@@ -94,7 +95,7 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
 def build(
     base: Graph,
     head: Graph,
-    catalog: dict,
+    catalog: Catalog,
     templates: dict[str, str],
     as_of: datetime,
     records: Iterable[Record] = (),

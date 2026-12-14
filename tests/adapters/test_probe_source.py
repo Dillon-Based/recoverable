@@ -10,21 +10,22 @@ import pytest
 from recoverable.adapters.clock import SystemClock
 from recoverable.adapters.probes.source import CatalogProbeSource
 from recoverable.core.experiment import ProbeSample
+from tests import builders
 
 pytestmark = pytest.mark.p1
 
-CATALOG = {
-    "services": {
-        "make-a-payment": {"probe": {"method": "POST", "path": "/payments", "timeout_s": 1.0, "expect_status": [201]}}
-    }
-}
+CATALOG = builders.catalog(
+    builders.business_service(
+        "make-a-payment", probe=builders.probe(method="POST", path="/payments", expect_status=(201,))
+    )
+)
 
 
 def test_probes_the_service_path_on_the_origin():
     seen = []
 
     def probe(url, spec):
-        seen.append((url, spec["method"]))
+        seen.append((url, spec.method))
         return False, 503
 
     sample = CatalogProbeSource("http://lb/", CATALOG, probe).probe("make-a-payment")

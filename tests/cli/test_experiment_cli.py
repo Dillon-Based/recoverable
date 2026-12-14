@@ -54,13 +54,13 @@ def api():
 
 
 def _probe(url, spec):
-    request = urllib.request.Request(url, data=b"{}" if spec["method"] == "POST" else None, method=spec["method"])
+    request = urllib.request.Request(url, data=b"{}" if spec.method == "POST" else None, method=spec.method)
     try:
         with urllib.request.urlopen(request, timeout=2) as response:
             status = response.status
     except urllib.error.HTTPError as exc:
         status = exc.code
-    return status in spec["expect_status"], status
+    return status in spec.expect_status, status
 
 
 class Ssm:

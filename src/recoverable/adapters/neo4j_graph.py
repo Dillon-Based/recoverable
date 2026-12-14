@@ -8,7 +8,8 @@ from typing import Any
 from neo4j import GraphDatabase
 from neo4j.exceptions import DriverError, Neo4jError
 
-from recoverable.core.model.graph import BusinessService, Graph
+from recoverable.core.model.catalog import BusinessService
+from recoverable.core.model.graph import Graph
 
 DEFAULT_URI = "bolt://127.0.0.1:7687"
 

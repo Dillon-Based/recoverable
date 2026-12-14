@@ -9,10 +9,8 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.ledger_guard import LedgerGuardError, violations_since
 from recoverable.adapters.probes.http import payment_probe_once, probe_once, run_catalog_probes, run_probe
 from recoverable.adapters.schema_files import schema_drift, write_schemas
@@ -439,8 +437,8 @@ def _dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None
         if args.catalog:
             if args.payment:
                 parser.error("--payment cannot be combined with --catalog")
+            catalog = load_inputs(catalog=args.catalog_path).catalog
             try:
-                catalog = load_catalog(args.catalog_path)
                 run_catalog_probes(
                     args.target,
                     catalog,
@@ -450,7 +448,7 @@ def _dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None
                         json.dumps({"service": service, **observation}), flush=True
                     ),
                 )
-            except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
+            except (OSError, ValueError) as exc:
                 print(f"{args.catalog_path}: {exc}", file=sys.stderr)
                 raise SystemExit(1) from None
             except KeyboardInterrupt:
