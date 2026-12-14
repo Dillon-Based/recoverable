@@ -13,14 +13,14 @@ import yaml
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.clock import SystemClock
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.estate import AwsTagReader, EstateError, api_origin
 from recoverable.adapters.injectors import injector_for
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.probes.source import CatalogProbeSource
-from recoverable.cli.discover import GRAPH, LEDGER, valid_catalog
+from recoverable.cli.discover import GRAPH, LEDGER
 from recoverable.cli.errors import CommandFailed
-from recoverable.cli.runbooks import _load_graph, runbooks
+from recoverable.cli.inputs import load_inputs
+from recoverable.cli.runbooks import runbooks
 from recoverable.core.catalog import impact_tolerances
 from recoverable.core.experiment import (
     BaselineNotReached,
@@ -81,17 +81,9 @@ def experiment(
     if spec.target_component != component:
         raise CommandFailed(experiments, f"{name!r} targets {spec.target_component!r}, not {component!r}")
 
-    data = valid_catalog(catalog)
+    inputs = load_inputs(catalog=catalog, graph=graph, controls=controls)
+    data, graph_model, graph_json, control_map = inputs.catalog, inputs.graph, inputs.graph_bytes, inputs.control_map
     tolerances = impact_tolerances(data)
-    graph_model = _load_graph(graph)
-    try:
-        graph_json = graph.read_bytes()
-    except OSError as exc:
-        raise CommandFailed(graph, exc) from exc
-    try:
-        control_map = load_control_map(controls)
-    except (OSError, ValueError) as exc:
-        raise CommandFailed(controls, exc) from exc
     services = frozenset(blast_radius(graph_model, component))
 
     clock = clock or SystemClock()

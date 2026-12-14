@@ -5,11 +5,9 @@ import os
 from pathlib import Path
 
 from recoverable.adapters.github import GithubError, list_completed_runs
-from recoverable.adapters.ledger_store import load_records, write_sli_file
-from recoverable.adapters.slo_file import load_slos
-from recoverable.cli.discover import valid_catalog
-from recoverable.cli.errors import CommandFailed
-from recoverable.cli.runbooks import _load_graph
+from recoverable.adapters.ledger_store import write_sli_file
+from recoverable.cli.errors import CommandFailed, UnusableInput
+from recoverable.cli.inputs import load_inputs
 from recoverable.core.slo import day_end, freshness_point, harvest_points, points_to_bytes
 from recoverable.core.status import dependency_statuses
 
@@ -35,20 +33,11 @@ def harvest(
     repo = repo or os.environ.get("GITHUB_REPOSITORY")
     if not repo:
         raise CommandFailed(None, "give --repo or set GITHUB_REPOSITORY; nothing was written")
-    try:
-        definitions = load_slos(slos).slos
-    except ValueError as exc:
-        raise CommandFailed(slos, exc) from exc
-    threshold = next((s.threshold_seconds for s in definitions if s.sli == "check-latency"), None)
+    inputs = load_inputs(catalog=catalog, graph=graph, ledger=ledger, slos=slos)
+    threshold = next((s.threshold_seconds for s in inputs.slos if s.sli == "check-latency"), None)
     if threshold is None:
-        raise CommandFailed(slos, "no check-latency SLO with a threshold_seconds")
-    valid_catalog(catalog)
-    parsed = _load_graph(graph)
-    try:
-        records = load_records(ledger)
-    except (OSError, UnicodeError, ValueError) as exc:
-        raise CommandFailed(ledger, exc) from exc
-    freshness = freshness_point(dependency_statuses(parsed, records, as_of=day_end(day)), day)
+        raise UnusableInput(slos, "no check-latency SLO with a threshold_seconds")
+    freshness = freshness_point(dependency_statuses(inputs.graph, inputs.records, as_of=day_end(day)), day)
     try:
         runs = list_completed_runs(
             repo, WORKFLOW, day, token, os.environ.get("GITHUB_API_URL") or "https://api.github.com"

@@ -3,9 +3,9 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_sql import LedgerSqlError, query_ledger
 from recoverable.cli.errors import CommandFailed
+from recoverable.cli.inputs import load_inputs
 
 QUERIES = Path("sql/queries")
 
@@ -23,10 +23,7 @@ def sql(name: str, ledger: Path, as_of: datetime, controls: Path, graph: Path) -
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise CommandFailed(path, exc) from exc
-    try:
-        control_map = load_control_map(controls)
-    except (OSError, UnicodeError, ValueError) as exc:
-        raise CommandFailed(controls, exc) from exc
+    control_map = load_inputs(controls=controls).control_map
     allowlisted = [control for framework in control_map.frameworks for control in framework.allowlist]
     try:
         columns, rows = query_ledger(ledger, text, as_of=as_of, controls=allowlisted, graph=graph)

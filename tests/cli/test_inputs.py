@@ -239,3 +239,35 @@ def test_the_first_unusable_input_in_the_fixed_order_is_the_one_reported(tmp_pat
         tmp_path / "sli/x.jsonl",
         tmp_path / "templates",
     ]
+
+
+@pytest.mark.parametrize(
+    ("argv", "bad_file", "directory"),
+    [
+        (["runbooks", "--ledger", "{tmp}/ledger"], "ledger/2026/bad.jsonl", "ledger"),
+        (["report", "--sli", "{tmp}/sli"], "sli/2026-12-01.jsonl", "sli"),
+    ],
+)
+def test_main_prints_the_exact_path_once_and_exits_1(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    argv: list[str],
+    bad_file: str,
+    directory: str,
+) -> None:
+    from recoverable.cli.main import main
+
+    bad = _file(tmp_path / bad_file, "{not json\n")
+    monkeypatch.chdir(ROOT)
+    command = [part.replace("{tmp}", str(tmp_path)) for part in argv]
+    monkeypatch.setattr("sys.argv", ["recoverable", *command, "--out", str(tmp_path / "out")])
+
+    with pytest.raises(SystemExit) as exit_:
+        main()
+
+    err = capsys.readouterr().err
+    assert exit_.value.code == 1
+    assert err.startswith(f"{bad}: ")
+    assert err.count(str(tmp_path / directory)) == 1  # not `<dir>: <dir>/<file>: ...`
+    assert not (tmp_path / "out").exists()

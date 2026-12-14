@@ -10,10 +10,12 @@ the first unusable one is reported (the catalog reports every one of its own err
 Reading an input that was not asked for raises NotRequested, a programming error.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import ValidationError
@@ -27,9 +29,11 @@ from recoverable.cli.errors import UnusableInput
 from recoverable.core.catalog import lenient_errors, validate_catalog
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.graph import Graph
-from recoverable.core.model.record import Record
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import Record
 
 
 class NotRequested(LookupError):

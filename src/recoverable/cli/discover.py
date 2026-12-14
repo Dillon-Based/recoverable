@@ -3,18 +3,15 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import yaml
-
-from recoverable.adapters.catalog import load_catalog
-from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.exclusions import ExclusionError, load_exclusions
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.otel_s3 import read_traces
 from recoverable.adapters.resource_explorer import ResourceExplorerError, list_live, read_listing, resource_exists
 from recoverable.adapters.terraform import PEER_OUTPUT, TerraformStateError, read_plan, read_state
 from recoverable.cli.errors import CommandFailed
+from recoverable.cli.inputs import load_inputs
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import business_services, validate_catalog
+from recoverable.core.catalog import business_services
 from recoverable.core.evidence import build_discovery_record
 from recoverable.core.graph import (
     EntryPointNotFound,
@@ -32,18 +29,6 @@ GRAPH = Path("state/graph.json")
 OBSERVED = Path("state/observed.json")
 LEDGER = Path("evidence/ledger")
 EXCLUSIONS = Path("unmanaged-exclusions.yaml")
-
-
-def valid_catalog(path: Path) -> dict:
-    """The parsed catalog at `path`; otherwise say why on stderr and exit 1."""
-    try:
-        data = load_catalog(path)
-    except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
-        raise CommandFailed(path, exc) from exc
-    errors = validate_catalog(data)
-    if errors or not isinstance(data, dict):  # every non-mapping has an error
-        raise CommandFailed(path, *errors or ["not a mapping"])
-    return data
 
 
 def discover(
@@ -66,7 +51,7 @@ def discover(
     """
     # The run's start time (AD-5), taken before any input is read.
     as_of = as_of or datetime.now(UTC).replace(microsecond=0)
-    services = business_services(valid_catalog(catalog))
+    services = business_services(load_inputs(catalog=catalog).catalog)
     try:
         snapshot = read_plan(plan) if state is None else read_state(state, plan)
     except TerraformStateError as exc:
@@ -138,13 +123,14 @@ def discover(
     graph_json = _canonical(graph)
     record = None
     if state is not None:
+        control_map = load_inputs(controls=controls).control_map
         try:
             record = build_discovery_record(
                 graph_json,
                 record_id=mint_ulid(),
                 run_id=mint_ulid(),
                 as_of=graph.as_of,
-                control_map=load_control_map(controls),
+                control_map=control_map,
             )
         except (OSError, ValueError) as exc:
             raise CommandFailed(controls, exc) from exc
