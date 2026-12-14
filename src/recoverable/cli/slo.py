@@ -1,11 +1,13 @@
 """`recoverable slo harvest`: the day's completed check runs become `slo/sli/<day>.jsonl`."""
 
+import argparse
 import datetime
 import os
 from pathlib import Path
 
 from recoverable.adapters.github import GithubError, list_completed_runs
 from recoverable.adapters.ledger_store import write_sli_file
+from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.slo import day_end, freshness_point, harvest_points, points_to_bytes
@@ -19,9 +21,9 @@ def harvest(
     repo: str | None,
     slos: Path,
     out: Path,
-    graph: Path = Path("state/graph.json"),
-    catalog: Path = Path("services.yaml"),
-    ledger: Path = Path("evidence/ledger"),
+    graph: Path,
+    catalog: Path,
+    ledger: Path,
 ) -> None:
     """Write the day's file create-only, with its freshness point; exit 1 with a message, before any API call if the file exists."""
     target = out / f"{day.isoformat()}.jsonl"
@@ -50,3 +52,23 @@ def harvest(
     except OSError as exc:
         raise CommandFailed(target, exc) from exc
     print(f"{path}: {data.count(10)} points written")
+
+
+def register(commands: flags.Commands) -> None:
+    slo = commands.add_parser("slo", help="pipeline SLO commands")
+    slo_commands = slo.add_subparsers(dest="slo_command", required=True)
+    harvest = slo_commands.add_parser(
+        "harvest", help="write slo/sli/DAY.jsonl from the day's completed resilience-check runs"
+    )
+    harvest.add_argument("--day", required=True, type=flags.day, help="the UTC day, YYYY-MM-DD")
+    harvest.add_argument("--repo", help="OWNER/REPO (default: GITHUB_REPOSITORY)")
+    flags.add_slos(harvest)
+    harvest.add_argument("--out", type=Path, default=flags.SLI, help="output directory (default: slo/sli)")
+    flags.add_graph(harvest)
+    flags.add_catalog(harvest)
+    flags.add_ledger(harvest)
+    harvest.set_defaults(run=_run)
+
+
+def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    harvest(args.day, args.repo, args.slos, args.out, args.graph, args.catalog, args.ledger)

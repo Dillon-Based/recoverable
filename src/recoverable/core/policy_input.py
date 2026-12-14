@@ -70,8 +70,8 @@ def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[
 
 def _risks(graph: Graph) -> dict[str, list[str]]:
     """Each Concentration Risk from `core.graph` with the Business Services that critically depend on it."""
-    radius = critical_blast_radius(graph)
-    return {component: list(radius[component]) for component in concentration_risks(graph)}
+    services = critical_blast_radius(graph)
+    return {component: list(services[component]) for component in concentration_risks(graph)}
 
 
 PlannedValues = Mapping[str, Mapping[str, Any]]

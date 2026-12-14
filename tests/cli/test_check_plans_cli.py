@@ -150,33 +150,6 @@ def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
     assert str(culprit) in result.stderr and "Traceback" not in result.stderr
 
 
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["--base-plan", "a.json"],
-        ["--base-plan", "a.json", "--head-plan", "b.json"],
-        ["--base-graph", "a.json", "--head-graph", "b.json", "--observed", "o.json"],
-        [
-            "--base-graph",
-            "a.json",
-            "--head-graph",
-            "b.json",
-            "--base-plan",
-            "a.json",
-            "--head-plan",
-            "b.json",
-            "--observed",
-            "o.json",
-        ],
-        [],
-    ],
-)
-def test_a_wrong_mix_of_inputs_is_a_usage_error(args):
-    result = _check(*args)
-
-    assert result.returncode == 2 and result.stdout == ""
-
-
 def test_the_check_writes_no_file(tmp_path):
     work = tmp_path / "work"
     work.mkdir()

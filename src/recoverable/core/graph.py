@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import datetime, timedelta
 
@@ -179,18 +178,20 @@ def blast_radius(graph: Graph, component: str) -> tuple[str, ...]:
 
 
 def critical_blast_radius(graph: Graph) -> dict[str, tuple[str, ...]]:
-    """Each Component that any Business Service critically depends on, with those Business Services, sorted."""
-    radius: dict[str, set[str]] = {}
+    """Each Component with a Critical Dependency, in id order, and the Business Services that critically depend on it.
+
+    A Component no Business Service critically depends on is absent.
+    """
+    services: dict[str, set[str]] = {}
     for d in graph.dependencies:
         if d.critical:
-            radius.setdefault(d.component, set()).add(d.business_service)
-    return {component: tuple(sorted(radius[component])) for component in sorted(radius)}
+            services.setdefault(d.component, set()).add(d.business_service)
+    return {component: tuple(sorted(services[component])) for component in sorted(services)}
 
 
 def concentration_risks(graph: Graph) -> tuple[str, ...]:
-    """The Components that two or more Business Services critically depend on."""
-    critical = Counter(d.component for d in graph.dependencies if d.critical)
-    return tuple(sorted(component for component, count in critical.items() if count >= 2))
+    """The Components that two or more Business Services critically depend on: a critical Blast Radius of two or more."""
+    return tuple(component for component, services in critical_blast_radius(graph).items() if len(services) >= 2)
 
 
 def graph_schema() -> dict[str, object]:

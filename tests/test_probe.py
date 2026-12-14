@@ -8,7 +8,8 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from recoverable.adapters.probes.http import NoRedirect, payment_probe_once, probe_once, run_probe
-from recoverable.cli import main as cli
+from recoverable.cli import probe as cli
+from recoverable.cli.main import main
 from tests import builders
 
 # Catalog probes fire once per second.
@@ -119,9 +120,7 @@ def test_probe_command_stamps_each_line_with_the_request_start(flags, used, meth
 
     monkeypatch.setattr(cli, "run_probe", one_pass)
     monkeypatch.setattr(cli, used, lambda target: (True, method))
-    monkeypatch.setattr("sys.argv", ["recoverable", "probe", *flags, "http://example.invalid"])
-
-    cli.main()
+    main(["probe", *flags, "http://example.invalid"])
 
     line = capsys.readouterr().out
     assert re.fullmatch(
