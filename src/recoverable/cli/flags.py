@@ -86,8 +86,12 @@ def add_sli(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_as_of(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--as-of", type=rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
+def add_as_of(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
+    """`--as-of`; required where AD-5 fixes it to a commit time, else defaulting to now through `now_or`."""
+    if required:
+        parser.add_argument("--as-of", type=rfc_3339, required=True, help="UTC RFC 3339 time with Z")
+    else:
+        parser.add_argument("--as-of", type=rfc_3339, help="UTC RFC 3339 time with Z (default: now)")
 
 
 Commands = argparse._SubParsersAction  # what `add_subparsers` returns; each command module's `register` takes it

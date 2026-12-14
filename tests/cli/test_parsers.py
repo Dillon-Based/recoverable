@@ -82,19 +82,47 @@ def calls(monkeypatch) -> list[tuple]:
     ids=["one-plan", "plans-without-observed", "graphs-with-observed", "both-pairs", "neither"],
 )
 def test_a_wrong_mix_of_check_inputs_is_a_usage_error_that_runs_nothing(args, message, calls, capsys):
-    assert _usage_error(["check", *args], capsys).endswith(f"recoverable: error: {message}\n")
+    argv = ["check", *args, "--as-of", "2026-12-07T12:00:00Z"]
+    assert _usage_error(argv, capsys).endswith(f"recoverable: error: {message}\n")
     assert calls == []
 
 
 def test_a_malformed_post_target_is_a_usage_error(calls, capsys):
-    err = _usage_error(["check", "--base-graph", "a", "--head-graph", "b", "--post-to", "octo/demo"], capsys)
+    err = _usage_error(
+        [
+            "check",
+            "--base-graph",
+            "a",
+            "--head-graph",
+            "b",
+            "--post-to",
+            "octo/demo",
+            "--as-of",
+            "2026-12-07T12:00:00Z",
+        ],
+        capsys,
+    )
     assert "OWNER/REPO#NUMBER" in err
     assert calls == []
 
 
 def test_check_gets_graphs_or_plans_with_the_shared_defaults(calls):
     main(["check", "--base-graph", "a.json", "--head-graph", "b.json", "--as-of", "2026-12-07T12:00:00Z"])
-    main(["check", "--base-plan", "a", "--head-plan", "b", "--observed", "o", "--post-to", "octo/demo#7"])
+    main(
+        [
+            "check",
+            "--base-plan",
+            "a",
+            "--head-plan",
+            "b",
+            "--observed",
+            "o",
+            "--post-to",
+            "octo/demo#7",
+            "--as-of",
+            "2026-12-07T12:00:00Z",
+        ]
+    )
 
     (graphs, graphs_kw), (plans, plans_kw) = calls
     assert graphs == (
@@ -108,6 +136,17 @@ def test_check_gets_graphs_or_plans_with_the_shared_defaults(calls):
     assert graphs_kw == plans_kw == {"slos": flags.SLOS, "sli": flags.SLI}
     assert plans[0] == check.Plans(Path("a"), Path("b"), Path("o"))
     assert plans[4] == ("octo/demo", 7)
+
+
+@pytest.mark.parametrize(
+    "argv", [["check", "--base-graph", "a", "--head-graph", "b"], ["report"]], ids=["check", "report"]
+)
+def test_check_and_report_require_as_of_because_ad_5_fixes_it_to_a_commit_time(argv, calls, monkeypatch, capsys):
+    from recoverable.cli import report
+
+    monkeypatch.setattr(report, "report", lambda *a, **k: pytest.fail("report ran"))
+    assert "the following arguments are required: --as-of" in _usage_error(argv, capsys)
+    assert calls == []
 
 
 def test_no_as_of_is_now_to_the_second():
@@ -139,7 +178,7 @@ def test_probe_flag_rules_are_usage_errors(argv, message, monkeypatch, capsys):
             {"graph": flags.GRAPH, "catalog": flags.CATALOG, "ledger": flags.LEDGER, "out": flags.RUNBOOKS},
         ),
         (
-            ["report"],
+            ["report", "--as-of", "2026-12-07T12:00:00Z"],
             {
                 "graph": flags.GRAPH,
                 "catalog": flags.CATALOG,

@@ -74,7 +74,7 @@ def register(commands: flags.Commands) -> None:
     flags.add_controls(report)
     flags.add_slos(report)
     flags.add_sli(report)
-    flags.add_as_of(report)
+    flags.add_as_of(report, required=True)
     report.add_argument(
         "--templates",
         type=Path,
@@ -89,7 +89,7 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     report(
         args.graph,
         args.catalog,
-        flags.now_or(args.as_of),
+        args.as_of,
         args.out,
         templates=args.templates,
         ledger=args.ledger,

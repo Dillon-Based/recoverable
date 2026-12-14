@@ -154,7 +154,7 @@ def register(commands: flags.Commands) -> None:
     )
     flags.add_slos(check)
     flags.add_sli(check)
-    flags.add_as_of(check)
+    flags.add_as_of(check, required=True)
     check.add_argument(
         "--post-to",
         type=flags.pull_request,
@@ -182,7 +182,7 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         change,
         args.catalog,
         args.ledger,
-        flags.now_or(args.as_of),
+        args.as_of,
         args.post_to,
         args.policies,
         slos=args.slos,
