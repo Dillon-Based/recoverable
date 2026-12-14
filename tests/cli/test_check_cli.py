@@ -120,28 +120,22 @@ def test_missing_ledger_means_everything_is_untested(tmp_path):
     assert result.returncode == 0 and "## Untested Dependencies" in result.stdout
 
 
-@pytest.mark.parametrize("which", ["missing-base", "bad-head", "missing-catalog", "bad-ledger", "service-absent"])
+@pytest.mark.parametrize("which", ["missing-base", "service-absent"])
 def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
-    bad = tmp_path / "bad.json"
-    bad.write_text("{not valid", encoding="utf-8")
-    broken_ledger = tmp_path / "ledger"
-    (broken_ledger / "2026").mkdir(parents=True)
-    (broken_ledger / "2026/x.jsonl").write_text("{not valid", encoding="utf-8")
+    # Every input and fault is covered in-process by tests/cli/test_inputs.py; this proves the command wiring
+    # and the catalog-against-graph rule, which stays in the command.
     thin = tmp_path / "thin.json"
     data = json.loads(GRAPH.read_text(encoding="utf-8"))
     data["dependencies"] = [d for d in data["dependencies"] if d["business_service"] != "view-balance"]
     thin.write_text(json.dumps(data), encoding="utf-8")
     kwargs, culprit = {
         "missing-base": ({"base": tmp_path / "nope.json"}, tmp_path / "nope.json"),
-        "bad-head": ({"head": bad}, bad),
-        "missing-catalog": ({"catalog": tmp_path / "nope.yaml"}, tmp_path / "nope.yaml"),
-        "bad-ledger": ({"ledger": broken_ledger}, broken_ledger),
         "service-absent": ({"head": thin}, thin),
     }[which]
     result = _run(**kwargs)
     assert result.returncode == 1
     assert result.stdout == ""
-    assert str(culprit) in result.stderr and "Traceback" not in result.stderr
+    assert result.stderr.startswith(f"{culprit}: ") and "Traceback" not in result.stderr
 
 
 def _third_party_head(tmp_path: Path) -> Path:
@@ -280,18 +274,6 @@ def test_exhausted_check_latency_adds_the_error_budget_section_and_exits_0(tmp_p
     )
     assert "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md" in result.stdout
     assert _status() == before
-
-
-@pytest.mark.covers("13.1:verify")
-@pytest.mark.parametrize("which", ["missing", "invalid"])
-def test_unusable_slo_file_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
-    slos = tmp_path / "slos.yaml"
-    if which == "invalid":
-        slos.write_text("schema_version: 1\nslos: [{id: check-latency}]\n", encoding="utf-8")
-    result = _run(slos=slos, sli=_exhausting_sli(tmp_path))
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert str(slos) in result.stderr and "Traceback" not in result.stderr
 
 
 @pytest.mark.covers("13.1:verify")

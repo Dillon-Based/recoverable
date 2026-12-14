@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from ulid import ULID
 
+from recoverable.adapters.errors import InputFileError
 from recoverable.core import evidence
 
 # Private alias: only this module may reach the ledger format.
@@ -43,7 +44,7 @@ def load_records(ledger_root: Path) -> list[Record]:
         try:
             records.append(evidence.parse_record(path.read_bytes()))
         except ValueError as error:
-            raise ValueError(f"{path}: {error}") from error
+            raise InputFileError(path, error) from error
     return records
 
 
