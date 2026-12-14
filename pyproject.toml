@@ -234,6 +234,7 @@ source_modules = [
   "recoverable.cli.report",
   "recoverable.cli.runbooks",
   "recoverable.cli.check",
+  "recoverable.cli.inputs",
 ]
 forbidden_modules = ["recoverable.adapters.neo4j_graph", "recoverable.cli.graphdb", "neo4j"]
 
@@ -249,6 +250,7 @@ source_modules = [
   "recoverable.cli.experiment",
   "recoverable.cli.discover",
   "recoverable.cli.slo",
+  "recoverable.cli.inputs",
 ]
 forbidden_modules = ["recoverable.adapters.ledger_sql", "recoverable.cli.sql", "duckdb"]
 

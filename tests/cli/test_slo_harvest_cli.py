@@ -123,8 +123,3 @@ def test_a_missing_token_writes_nothing(tmp_path):
     result = _run(tmp_path, "http://127.0.0.1:9", token=None)
     assert result.returncode == 1 and "GITHUB_TOKEN" in result.stderr and "Traceback" not in result.stderr
     assert list(tmp_path.iterdir()) == []
-
-
-def test_an_unusable_slo_file_names_the_file(tmp_path):
-    result = _run(tmp_path, "http://127.0.0.1:9", slos=tmp_path / "nope.yaml")
-    assert result.returncode == 1 and "nope.yaml" in result.stderr and "Traceback" not in result.stderr

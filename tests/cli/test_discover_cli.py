@@ -15,6 +15,7 @@ from botocore.exceptions import NoCredentialsError
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.cli import discover
+from recoverable.cli.errors import CommandFailed
 from tests.builders import PROBE_TIMEOUT_S, STARTING_IMPACT_TOLERANCE_S
 from tests.support import otlp, plans
 
@@ -329,7 +330,7 @@ def test_a_bucket_error_names_the_source_and_writes_nothing(
     monkeypatch.setattr("boto3.client", denied)
     monkeypatch.chdir(tmp_path)
 
-    with pytest.raises(SystemExit) as exit_:
+    with pytest.raises(CommandFailed) as exit_:
         discover.discover(
             FIXTURES / "plan.json",
             COMMITTED_CATALOG,
@@ -339,8 +340,7 @@ def test_a_bucket_error_names_the_source_and_writes_nothing(
             15,
         )
 
-    assert exit_.value.code == 1
-    assert capsys.readouterr().err == "s3://bucket/traces: Unable to locate credentials\n"
+    assert str(exit_.value) == "s3://bucket/traces: Unable to locate credentials"
     assert not (tmp_path / "state").exists()
 
 
@@ -615,7 +615,7 @@ def test_a_search_failure_names_resource_explorer_and_writes_nothing(
     monkeypatch.setattr("boto3.client", denied)
     monkeypatch.chdir(tmp_path)
 
-    with pytest.raises(SystemExit) as exit_:
+    with pytest.raises(CommandFailed) as exit_:
         discover.discover(
             FIXTURES / "plan.json",
             COMMITTED_CATALOG,
@@ -629,6 +629,5 @@ def test_a_search_failure_names_resource_explorer_and_writes_nothing(
             None,
         )
 
-    assert exit_.value.code == 1
-    assert capsys.readouterr().err == "Resource Explorer: Unable to locate credentials\n"
+    assert str(exit_.value) == "Resource Explorer: Unable to locate credentials"
     assert _wrote_nothing(tmp_path)

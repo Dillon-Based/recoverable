@@ -74,22 +74,15 @@ def test_changed_as_of_changes_only_the_as_of_line(tmp_path):
         assert old_text.replace("- As of: 2026-12-08T00:00:00Z", "- As of: 2026-12-09T01:02:03Z") == new_text
 
 
-@pytest.mark.parametrize("which", ["missing-graph", "bad-graph", "missing-catalog", "bad-catalog"])
 @pytest.mark.covers("4.1:AC-3")
-def test_bad_input_exits_1_and_writes_nothing(tmp_path, which):
+def test_an_unusable_input_exits_1_naming_it_and_writes_nothing(tmp_path):
+    # Every input and fault is covered in-process by tests/cli/test_inputs.py; this proves the command wiring.
     out = tmp_path / "out"
-    bad = tmp_path / "bad"
+    bad = tmp_path / "bad.json"
     bad.write_text("{not valid", encoding="utf-8")
-    kwargs = {
-        "missing-graph": {"graph": tmp_path / "nope.json"},
-        "bad-graph": {"graph": bad},
-        "missing-catalog": {"catalog": tmp_path / "nope.yaml"},
-        "bad-catalog": {"catalog": bad},
-    }[which]
-    result = _run("--as-of", AS_OF, "--out", str(out), **kwargs)
+    result = _run("--as-of", AS_OF, "--out", str(out), graph=bad)
     assert result.returncode == 1
-    assert "Traceback" not in result.stderr
-    assert result.stderr.count("\n") >= 1 and (str(bad) in result.stderr or "nope" in result.stderr)
+    assert result.stderr.startswith(f"{bad}: not a valid graph") and "Traceback" not in result.stderr
     assert not out.exists()
 
 
@@ -121,17 +114,6 @@ def test_catalog_service_missing_from_graph_exits_1_and_writes_nothing(tmp_path)
     assert not out.exists()
 
 
-@pytest.mark.covers("4.1:AC-3")
-def test_missing_template_directory_exits_1_and_writes_nothing(tmp_path):
-    cwd = tmp_path / "cwd"
-    cwd.mkdir()
-    out = tmp_path / "out"
-    result = _run("--as-of", AS_OF, "--out", str(out), cwd=cwd)
-    assert result.returncode == 1
-    assert "templates" in result.stderr and "Traceback" not in result.stderr
-    assert not out.exists()
-
-
 def test_missing_ledger_means_all_untested(tmp_path):
     out = tmp_path / "out"
     result = _run("--as-of", AS_OF, "--ledger", str(tmp_path / "no-ledger"), "--out", str(out))
@@ -150,32 +132,6 @@ def test_ledger_with_a_failed_result_is_shown(tmp_path):
     text = _files(out)["make-a-payment.md"].decode()
     assert "Dependency Status: Failing" in text
     assert "2026-12-06, Disruption Duration 190.0 s, record `01M95KKAG0F1XT0RE00000000B`" in text
-
-
-@pytest.mark.covers("4.1:AC-3")
-def test_invalid_ledger_exits_1_and_writes_nothing(tmp_path):
-    ledger = tmp_path / "ledger" / "2026"
-    ledger.mkdir(parents=True)
-    (ledger / "bad.jsonl").write_text("{not a record", encoding="utf-8")
-    out = tmp_path / "out"
-    result = _run("--as-of", AS_OF, "--ledger", str(tmp_path / "ledger"), "--out", str(out))
-    assert result.returncode == 1
-    assert "bad.jsonl" in result.stderr and "Traceback" not in result.stderr
-    assert not out.exists()
-
-
-@pytest.mark.covers("4.1:AC-3")
-def test_missing_generic_recovery_template_exits_1_and_writes_nothing(tmp_path):
-    import shutil
-
-    templates = tmp_path / "cwd/templates/runbook"
-    shutil.copytree(ROOT / "templates/runbook", templates)
-    (templates / "recovery/generic.md.j2").unlink()
-    out = tmp_path / "out"
-    result = _run("--as-of", AS_OF, "--out", str(out), cwd=tmp_path / "cwd")
-    assert result.returncode == 1
-    assert "generic.md.j2" in result.stderr and "Traceback" not in result.stderr
-    assert not out.exists()
 
 
 @pytest.mark.covers("4.3:verify")

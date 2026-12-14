@@ -111,24 +111,14 @@ def test_site_is_gitignored():
     assert subprocess.run(["git", "check-ignore", "site/"], cwd=ROOT).returncode == 0
 
 
-@pytest.mark.parametrize("which", ["missing-graph", "bad-graph", "missing-catalog", "bad-catalog", "bad-ledger"])
-def test_bad_input_exits_1_and_writes_nothing(tmp_path, which):
+def test_an_unusable_input_exits_1_naming_it_and_writes_nothing(tmp_path):
+    # Every input and fault is covered in-process by tests/cli/test_inputs.py; this proves the command wiring.
     out = tmp_path / "out"
-    bad = tmp_path / "bad"
+    bad = tmp_path / "bad.json"
     bad.write_text("{not valid", encoding="utf-8")
-    ledger = tmp_path / "ledger"
-    (ledger / "2026").mkdir(parents=True)
-    (ledger / "2026/x-experiment-01M95KKAG0F1XT0RE00000000F.jsonl").write_text("{not valid", encoding="utf-8")
-    kwargs = {
-        "missing-graph": {"graph": tmp_path / "nope.json"},
-        "bad-graph": {"graph": bad},
-        "missing-catalog": {"catalog": tmp_path / "nope.yaml"},
-        "bad-catalog": {"catalog": bad},
-        "bad-ledger": {"ledger": ledger},
-    }[which]
-    result = _run("--out", str(out), **kwargs)
+    result = _run("--out", str(out), graph=bad)
     assert result.returncode == 1
-    assert "Traceback" not in result.stderr and result.stderr.strip()
+    assert result.stderr.startswith(f"{bad}: not a valid graph") and "Traceback" not in result.stderr
     assert not out.exists()
 
 
@@ -229,21 +219,3 @@ def test_report_writes_slos_from_the_committed_files(tmp_path):
     assert result.returncode == 0, result.stderr
     data = json.loads((tmp_path / "data/site-data.json").read_text(encoding="utf-8"))
     assert [s["id"] for s in data["slos"]] == ["check-latency", "check-success", "evidence-freshness"]
-
-
-def test_bad_sli_file_exits_1_naming_file_and_line_and_writes_nothing(tmp_path):
-    sli = tmp_path / "sli"
-    sli.mkdir()
-    (sli / "2026-12-01.jsonl").write_text("{not json}\n", encoding="utf-8")
-    result = _run("--sli", str(sli), "--out", str(tmp_path / "out"))
-    assert result.returncode == 1
-    assert "2026-12-01.jsonl" in result.stderr and "line 1" in result.stderr
-    assert not (tmp_path / "out").exists()
-
-
-def test_bad_slos_file_exits_1_naming_file_and_field(tmp_path):
-    bad = ROOT / "tests/fixtures/slo/bad-target.yaml"
-    result = _run("--slos", str(bad), "--out", str(tmp_path / "out"))
-    assert result.returncode == 1
-    assert "bad-target.yaml" in result.stderr and "slos.0.target" in result.stderr
-    assert not (tmp_path / "out").exists()
