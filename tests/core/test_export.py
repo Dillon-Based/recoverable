@@ -201,12 +201,14 @@ def test_slos_are_additive_and_schema_version_stays_one():
 
 
 def test_seeded_files_are_28_consecutive_canonical_seeded_days():
+    seeded_days = [str(date(2026, 11, 15) + timedelta(days=n)) for n in range(28)]
     paths = sorted((ROOT / "slo/sli").glob("*.jsonl"))
-    assert [p.stem for p in paths] == [str(date(2026, 11, 15) + timedelta(days=n)) for n in range(28)]
+    # The sli workflow adds a file a day after the seeded ones; those are real harvests.
+    assert [p.stem for p in paths if p.stem <= seeded_days[-1]] == seeded_days
     for path in paths:
         data = path.read_bytes()
         points = parse_points(data)
-        assert points and all(p.seeded and str(p.day) == path.stem for p in points)
+        assert points and all(p.seeded == (path.stem in seeded_days) and str(p.day) == path.stem for p in points)
         assert points_to_bytes(points) == data
 
 
