@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.graph import concentration_risks
@@ -25,6 +25,15 @@ class PolicyFinding:
     version: str
     severity: str
     message: str
+
+
+class PolicyEvaluator(Protocol):
+    """Evaluates every Policy against one policy input (the dict `build` returns) and gives their Policy Findings.
+
+    `adapters.conftest.ConftestEvaluator` runs the shipped Rego; tests pass an in-memory one.
+    """
+
+    def __call__(self, policy_input: dict, /) -> tuple[PolicyFinding, ...]: ...
 
 
 def _coverage(graph: Graph, records: Iterable[Record], as_of: datetime) -> dict[str, dict[str, int]]:

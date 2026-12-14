@@ -1,14 +1,21 @@
-"""Pure text of the Resilience Check comment (AD-1): graphs, catalog, templates, records, SLOs and `as_of` in."""
+"""The Resilience Check's Assessment of one proposed change (AD-1): the comment, its Policy Findings and whether it gates.
+
+Graphs, catalog, templates, records, SLOs and `as_of` come in; Policies are evaluated through a PolicyEvaluator port,
+so this module stays pure.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from recoverable.core.graph import concentration_risks
-from recoverable.core.model.catalog import Catalog
+from recoverable.core.model.catalog import Catalog, MissingDependencies
 from recoverable.core.model.graph import Graph
+from recoverable.core.policy_input import PolicyEvaluator, PolicyFinding
+from recoverable.core.policy_input import build as build_policy_input
 from recoverable.core.runbook import diff
 from recoverable.core.slo import evaluate
 from recoverable.core.status import DependencyStatus, dependency_statuses
@@ -16,7 +23,6 @@ from recoverable.core.status import DependencyStatus, dependency_statuses
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
     from recoverable.core.model.slo import SliPoint, SloDefinition
-    from recoverable.core.policy_input import PolicyFinding
 
 MARKER = "<!-- recoverable:resilience-check -->"
 GATING = "gating"
@@ -24,6 +30,28 @@ NO_CHANGE = "No change to the resilience of any Business Service."
 POLICY_URL = "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md"
 
 Section = tuple[str, str]
+Side = Literal["base", "head"]
+
+
+class InvalidGraph(ValueError):
+    """The base or head graph does not fit the catalog; `side` says which, and the cause says why."""
+
+    def __init__(self, side: Side, cause: MissingDependencies) -> None:
+        super().__init__(str(cause))
+        self.side: Side = side
+
+
+@dataclass(frozen=True)
+class Assessment:
+    """The Resilience Check's result for one proposed change: the comment and the Policy Findings in it."""
+
+    comment: str
+    findings: tuple[PolicyFinding, ...]
+
+    @property
+    def gates(self) -> bool:
+        """Whether the check fails: any Policy Finding is gating."""
+        return _gating(self.findings)
 
 
 def _runbook_diffs(
@@ -58,7 +86,7 @@ def _concentration(base: Graph, head: Graph) -> Section | None:
     return ("Concentration Risks", "\n".join(lines)) if lines else None
 
 
-def gating(findings: Iterable[PolicyFinding]) -> bool:
+def _gating(findings: Iterable[PolicyFinding]) -> bool:
     """Whether any Policy Finding is gating: it adds the comment's failed line and fails the check."""
     return any(f.severity == GATING for f in findings)
 
@@ -69,7 +97,7 @@ def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
         f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}"
         for f in findings
     ]
-    if gating(findings):
+    if _gating(findings):
         lines += ["", "**The check failed because of the gating Policy Findings above.**"]
     return ("Policy Findings", "\n".join(lines)) if findings else None
 
@@ -92,7 +120,7 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
     return "Error budget", "\n".join(lines)
 
 
-def build(
+def _comment(
     base: Graph,
     head: Graph,
     catalog: Catalog,
@@ -125,3 +153,34 @@ def build(
     body = "\n\n".join(f"## {title}\n\n{text}" for title, text in sections)
     lead = f"{NO_CHANGE}\n\n" if sections == [budget] else "\n"
     return f"{MARKER}\n{lead}{body}\n"
+
+
+def assess(
+    base: Graph,
+    head: Graph,
+    catalog: Catalog,
+    evaluate: PolicyEvaluator,
+    *,
+    as_of: datetime,
+    templates: dict[str, str],
+    records: Iterable[Record] = (),
+    slos: Sequence[SloDefinition] = (),
+    points: Iterable[SliPoint] = (),
+    planned_resources: Iterable[dict] = (),
+) -> Assessment:
+    """Assess the change from `base` to `head`; the same arguments and Policies give the same Assessment.
+
+    Raises InvalidGraph when either graph lacks a Dependency the catalog declares, before any Policy runs.
+    `planned_resources` are the head plan's taggable resources; a check from graphs has none.
+    Errors from `evaluate` and from rendering the templates pass through unchanged.
+    """
+    sides: tuple[tuple[Side, Graph], ...] = (("base", base), ("head", head))
+    for side, graph in sides:
+        try:
+            catalog.require_dependencies(graph)
+        except MissingDependencies as exc:
+            raise InvalidGraph(side, exc) from exc
+    records = tuple(records)
+    findings = tuple(evaluate(build_policy_input(base, head, catalog, as_of, records, planned_resources)))
+    comment = _comment(base, head, catalog, templates, as_of, records, findings, slos=slos, points=points)
+    return Assessment(comment, findings)

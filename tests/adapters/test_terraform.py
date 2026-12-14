@@ -325,3 +325,15 @@ def test_the_committed_plan_has_no_untagged_taggable_resource() -> None:
 
     found = planned_resources(plans.COMMITTED_PLAN)
     assert found and all(r["tags_all"].get("recoverable:demo") == "true" for r in found)
+
+
+def test_one_read_gives_the_snapshot_and_the_resources_of_the_two_separate_reads(tmp_path: Path) -> None:
+    from recoverable.adapters.terraform import planned_resources, read_plan_with_resources
+
+    snapshot, resources = read_plan_with_resources(plans.COMMITTED_PLAN)
+    assert snapshot == read_plan(plans.COMMITTED_PLAN)
+    assert resources == planned_resources(plans.COMMITTED_PLAN)
+    nested = tmp_path / "nested.json"
+    nested.write_text(json.dumps({**plan([], []), "planned_values": {"root_module": {"child_modules": [{}]}}}))
+    with pytest.raises(TerraformPlanError, match="child modules"):
+        read_plan_with_resources(nested)

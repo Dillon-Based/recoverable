@@ -146,6 +146,10 @@ _Avoid_: Rule (unqualified), lint
 One Policy's result for one proposed change; it inherits the Policy's severity.
 _Avoid_: Violation, warning
 
+**Assessment**:
+The Resilience Check's result for one proposed change: the comment, its Policy Findings, and whether it gates (fails the check because a Policy Finding is gating). Recoverable assesses a change in `core.check.assess`; the command only prints, posts and exits.
+_Avoid_: Check result, verdict
+
 ## Recoverable's own reliability
 
 **Pipeline SLO**:

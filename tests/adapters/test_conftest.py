@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters import conftest as adapter
-from recoverable.adapters.conftest import ConftestError, ConftestMissing, evaluate
+from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing, evaluate
 from recoverable.core.policy_input import PolicyFinding
 from tests.builders import component
 
@@ -19,11 +19,15 @@ GRAPH = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(enco
 pytestmark = pytest.mark.p1
 
 
-def _input(added_third_party: bool) -> bytes:
+def _document(added_third_party: bool) -> dict:
     proposed = json.loads(json.dumps(GRAPH))
     if added_third_party:
         proposed["components"].append(component("ledger-api", third_party=True))
-    return json.dumps({"as_of": "2026-12-07T12:00:00Z", "base": GRAPH, "proposed": proposed, "catalog": {}}).encode()
+    return {"as_of": "2026-12-07T12:00:00Z", "base": GRAPH, "proposed": proposed, "catalog": {}}
+
+
+def _input(added_third_party: bool) -> bytes:
+    return json.dumps(_document(added_third_party)).encode()
 
 
 @pytest.mark.covers("11.1:verify")
@@ -36,6 +40,13 @@ def test_added_third_party_is_a_finding_and_the_exit_code_is_ignored():
 @pytest.mark.covers("11.1:verify")
 def test_nothing_added_is_no_finding():
     assert evaluate(_input(False), POLICIES) == ()
+
+
+@pytest.mark.covers("11.1:verify")
+def test_the_evaluator_runs_the_policies_it_was_given_over_the_policy_input_document():
+    assert ConftestEvaluator(POLICIES)(_document(True)) == evaluate(_input(True), POLICIES)
+    with pytest.raises(ConftestError):
+        ConftestEvaluator(ROOT / "no-such-policies")(_document(True))
 
 
 @pytest.mark.covers("11.1:verify")

@@ -91,8 +91,8 @@ The recorder preserves the command's exit status and keeps other producers' rows
 tests/
   conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
   builders.py         test-data builders with overrides (Catalog models; graph.json shapes, Control links, Results) and shared domain values
-  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, otlp.py, ledger_sql.py
-  fakes/              Experiment port doubles (fake injector, clock, scripted Probes, tag reader); B-2
+  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, policies.py, otlp.py, ledger_sql.py
+  fakes/              port doubles: Experiment (fake injector, clock, scripted Probes, tag reader; B-2) and the Resilience Check's PolicyEvaluator
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
     controls/         an extra Framework file, to show that adding one is data only
     discovery/        hand-written plan with its peer table, OTLP traces and the expected graph.json
@@ -101,6 +101,7 @@ tests/
     ledgers/          hand-written fixture ledgers, one root per case; see fixtures/ledgers/README.md
   test_experiment_script.py  `scripts/experiment.sh` with git and uv stubbed (`make experiment`)
   core/ adapters/ cli/   tests for the matching src/recoverable/ packages
+  policies/           the shipped Rego in policies/ judging real changes, through core.check.assess and Conftest in-process
   sql/                saved queries in sql/queries/ against the ledger owners' own parsing; conftest.py holds their `run` and `merged` fixtures
   test_repo_guards.py P0-002 ledger append-only history; P1-024 fixture scrub
   test_ledger_envelope.py  every ledger file against schemas/record.schema.json and the model
