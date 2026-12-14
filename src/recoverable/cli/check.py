@@ -36,7 +36,7 @@ def _catalog(path: Path) -> dict:
     except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
         _fail(path, exc)
     errors = lenient_errors(data)
-    if errors:
+    if errors or not isinstance(data, dict):  # every non-mapping has an error
         for error in errors:
             print(f"{path}: {error}", file=sys.stderr)
         raise SystemExit(1)
@@ -80,12 +80,14 @@ def check(
     The Pipeline SLOs in `slos` are evaluated over the points in `sli` (a missing directory has none); an exhausted budget
     adds the advisory Error budget section and never changes the exit code.
     """
-    token = os.environ.get("GITHUB_TOKEN")
+    token = os.environ.get("GITHUB_TOKEN") or ""
     if post_to is not None and not token:
         print("GITHUB_TOKEN is not set; nothing was posted", file=sys.stderr)
         raise SystemExit(1)
     data = _catalog(catalog)
     if base_plan is not None:
+        if head_plan is None or observed is None:
+            raise TypeError("check: base_plan needs head_plan and observed")
         try:
             edges = Observed.model_validate_json(observed.read_bytes())
         except (OSError, ValueError) as exc:
@@ -100,6 +102,8 @@ def check(
             _fail(head_plan, exc)
         base_graph, head_graph = base_plan, head_plan
     else:
+        if base_graph is None or head_graph is None:
+            raise TypeError("check: needs base_graph and head_graph, or base_plan, head_plan and observed")
         resources = []
         base = _load_graph(base_graph)
         head = _load_graph(head_graph)

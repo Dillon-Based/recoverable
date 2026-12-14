@@ -11,6 +11,8 @@ except ImportError:  # Local fixtures can run without the runtime dependencies.
 
 
 def initialize(component):
+    if trace is None:  # OpenTelemetry is not installed
+        return
     try:
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.sdk.resources import Resource

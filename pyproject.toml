@@ -93,7 +93,8 @@ extend-exclude = [".claude"]
 
 [tool.ruff.lint]
 # Rules that find bugs, security faults and dead code, plus the style rules the code
-# already follows. Annotation and docstring coverage (ANN, D) are left to ty and review.
+# already follows. Annotation and docstring coverage (ANN, D) are not required: ty infers
+# types, and review judges where a docstring helps.
 select = [
   "F",    # Pyflakes: undefined names, unused imports and variables
   "E",    # pycodestyle errors
@@ -119,30 +120,44 @@ select = [
   "RUF",  # Ruff-specific
 ]
 ignore = [
-  "E501",   # the formatter sets line length; long strings and comments stay whole
-  "S603",   # every subprocess call with an argument list; shell=True (S602) stays on
-  "S607",   # git, terraform and conftest come from PATH by design
-  "PT018",  # composite assertions: 185 sites, a separate change
-  "SIM108", # a ternary is not always clearer than if/else
+  "E501",    # the formatter sets line length; long strings and comments stay whole
+  "S603",    # every subprocess call with an argument list; shell=True (S602) stays on
+  "S607",    # git, terraform and conftest come from PATH by design
+  "PT018",   # composite assertions: 185 sites, a separate change
+  "SIM108",  # a ternary is not always clearer than if/else
   "PERF401", # a nested append loop often reads better than a comprehension
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
-  "S101",  # pytest asserts
-  "S105",  # fixtures hold fake secrets
+  "S101",    # pytest asserts
+  "S105",    # fixtures hold fake secrets
   "S106",
   "S107",
-  "S108",  # literal /tmp paths in fixtures
-  "S310",  # urlopen against the tests' own local servers
-  "PLW1510",  # tests read the returncode themselves
+  "S108",    # literal /tmp paths in fixtures
+  "S310",    # urlopen against the tests' own local servers
+  "PLW1510", # tests read the returncode themselves
 ]
 
 # ---------------------------------------------------------------------------
 # ty — type checker. `make typecheck`; warnings fail too.
+# tests/ is not checked yet: most of its ~140 diagnostics come from helpers that
+# return `str | None` or `object` (parsed YAML), and fixing those is a change of its own.
 # ---------------------------------------------------------------------------
 [tool.ty.src]
-exclude = [".claude"]
+include = ["src", "scripts", "sample-app"]
+
+[tool.ty.analysis]
+# The sample app's image installs these (sample-app/requirements.txt); the dev environment does not.
+allowed-unresolved-imports = ["psycopg", "psycopg.**", "redis"]
+
+[tool.ty.rules]
+# Off by default. The code already avoids each, so they cost nothing to keep on.
+possibly-unresolved-reference = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+division-by-zero = "error"
+blanket-ignore-comment = "error"  # every `ty: ignore` names its rule
 
 [tool.ty.terminal]
 error-on-warning = true

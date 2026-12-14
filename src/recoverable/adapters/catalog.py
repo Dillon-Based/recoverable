@@ -3,6 +3,8 @@
 from pathlib import Path
 
 import yaml
+from yaml.constructor import ConstructorError
+from yaml.resolver import BaseResolver
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -17,14 +19,14 @@ def _construct_mapping(loader, node, deep=False):
         try:
             duplicate = key in result
         except TypeError as exc:
-            raise yaml.constructor.ConstructorError(
+            raise ConstructorError(
                 "while constructing a mapping",
                 node.start_mark,
                 "mapping key must be scalar and hashable",
                 key_node.start_mark,
             ) from exc
         if duplicate:
-            raise yaml.constructor.ConstructorError(
+            raise ConstructorError(
                 "while constructing a mapping",
                 node.start_mark,
                 f"duplicate field or id {key!r}",
@@ -34,7 +36,7 @@ def _construct_mapping(loader, node, deep=False):
     return result
 
 
-UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
+UniqueKeyLoader.add_constructor(BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
 
 
 def load_catalog(path: Path) -> object:

@@ -83,7 +83,7 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
         f"- `{status.id}`: attainment {_percent(status.attainment)} against a target of {_percent(status.target)}; "
         f"budget exhausted{' (seeded)' if status.seeded else ''}"
         for status in evaluate(slos, points, as_of)
-        if status.remaining_budget == 0
+        if status.remaining_budget == 0 and status.attainment is not None
     ]
     if not lines:
         return None

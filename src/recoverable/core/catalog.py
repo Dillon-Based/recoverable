@@ -2,6 +2,7 @@
 
 import math
 import re
+from typing import TypeGuard
 
 from recoverable.core.model.graph import BusinessService
 
@@ -24,7 +25,7 @@ def validate_catalog(data: object) -> list[str]:
                 error(f"{path}.{key}", "unknown field")
         return value
 
-    def string(value: object, path: str) -> bool:
+    def string(value: object, path: str) -> TypeGuard[str]:
         if not isinstance(value, str) or not value.strip():
             error(path, "must be a non-empty string")
             return False

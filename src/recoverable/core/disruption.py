@@ -31,7 +31,7 @@ def disruption_duration(timeline: Sequence[Mapping[str, object]], ended_at_s: fl
     run_start: float | None = None
     run_length = 0
     for sample in timeline:
-        offset = float(sample["offset_s"])  # type: ignore[arg-type]
+        offset = float(sample["offset_s"])  # ty: ignore[invalid-argument-type]
         if sample["ok"]:
             if outage_start is None:
                 continue
