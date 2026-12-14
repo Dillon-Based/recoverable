@@ -124,8 +124,7 @@ Mirror the source tree: a test for `recoverable.core.graph` goes in
   runs must be byte-identical.
 - **Isolation.** Write only under `tmp_path`. That is what makes `-n auto` safe.
   Never write into the repo from a test.
-- **No hard waits.** Poll a condition with a deadline; never `time.sleep`
-  (enforced, see below).
+- **No hard waits.** Poll a condition with a deadline; never `time.sleep`.
 - **Name domain literals.** Use `builders.STARTING_IMPACT_TOLERANCE_S`, not a
   bare `180`, so a decision change touches one line.
 
