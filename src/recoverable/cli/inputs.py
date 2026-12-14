@@ -1,0 +1,179 @@
+"""The inputs a command reads: load the ones it names, in one fixed order, or raise UnusableInput naming the exact path.
+
+A command asks for what it needs in one call, so either every input is usable or nothing has been done yet:
+
+    inputs = load_inputs(catalog=catalog, graph=graph, ledger=ledger)
+    render(inputs.graph, inputs.catalog, inputs.records, ...)
+
+The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates;
+the first unusable one is reported (the catalog reports every one of its own errors).
+Reading an input that was not asked for raises NotRequested, a programming error.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import ValidationError
+
+from recoverable.adapters.catalog import load_catalog
+from recoverable.adapters.control_map import load_control_map
+from recoverable.adapters.errors import InputFileError
+from recoverable.adapters.ledger_store import load_records
+from recoverable.adapters.slo_file import load_sli_points, load_slos
+from recoverable.cli.errors import UnusableInput
+from recoverable.core.catalog import lenient_errors, validate_catalog
+from recoverable.core.model.control_map import ControlMap
+from recoverable.core.model.graph import Graph
+from recoverable.core.model.record import Record
+from recoverable.core.model.slo import SliPoint, SloDefinition
+from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
+
+
+class NotRequested(LookupError):
+    """An input was read from `Inputs` without being named to `load_inputs`."""
+
+
+@dataclass(frozen=True)
+class Inputs:
+    """The loaded inputs; each property is there only if `load_inputs` was given its path."""
+
+    _values: Mapping[str, Any]
+
+    def _get(self, name: str) -> Any:
+        try:
+            return self._values[name]
+        except KeyError:
+            raise NotRequested(f"{name} was not requested from load_inputs") from None
+
+    @property
+    def catalog(self) -> dict:
+        """The parsed catalog, valid strictly or, with `lenient_catalog`, leniently."""
+        return self._get("catalog")
+
+    @property
+    def graph(self) -> Graph:
+        return self._get("graph")
+
+    @property
+    def graph_bytes(self) -> bytes:
+        """The graph file's exact bytes, from the same read as `graph`."""
+        return self._get("graph_bytes")
+
+    @property
+    def base_graph(self) -> Graph:
+        return self._get("base_graph")
+
+    @property
+    def records(self) -> list[Record]:
+        """Every Evidence Ledger record; a missing ledger has none."""
+        return self._get("records")
+
+    @property
+    def control_map(self) -> ControlMap:
+        return self._get("control_map")
+
+    @property
+    def slos(self) -> tuple[SloDefinition, ...]:
+        return self._get("slos")
+
+    @property
+    def sli_points(self) -> tuple[SliPoint, ...]:
+        """Every SLI point; a missing directory has none."""
+        return self._get("sli_points")
+
+    @property
+    def runbook_templates(self) -> dict[str, str]:
+        """Every `*.j2` under the directory and its `recovery/`, keyed by relative name."""
+        return self._get("runbook_templates")
+
+
+def load_inputs(
+    *,
+    catalog: Path | None = None,
+    lenient_catalog: bool = False,
+    graph: Path | None = None,
+    base_graph: Path | None = None,
+    ledger: Path | None = None,
+    controls: Path | None = None,
+    slos: Path | None = None,
+    sli: Path | None = None,
+    runbook_templates: Path | None = None,
+) -> Inputs:
+    """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
+
+    `lenient_catalog` accepts a Business Service without a Probe or Impact Tolerance, as the Resilience Check does.
+    """
+    values: dict[str, Any] = {}
+    if catalog is not None:
+        values["catalog"] = _catalog(catalog, lenient=lenient_catalog)
+    if graph is not None:
+        values["graph"], values["graph_bytes"] = _graph(graph)
+    if base_graph is not None:
+        values["base_graph"], _ = _graph(base_graph)
+    if ledger is not None:
+        values["records"] = _adapter(ledger, load_records)
+    if controls is not None:
+        values["control_map"] = _adapter(controls, load_control_map)
+    if slos is not None:
+        values["slos"] = _adapter(slos, load_slos).slos
+    if sli is not None:
+        values["sli_points"] = _adapter(sli, load_sli_points)
+    if runbook_templates is not None:
+        values["runbook_templates"] = _runbook_templates(runbook_templates)
+    return Inputs(values)
+
+
+def _catalog(path: Path, *, lenient: bool) -> dict:
+    try:
+        data = load_catalog(path)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
+        raise UnusableInput(path, exc) from exc
+    errors = lenient_errors(data) if lenient else validate_catalog(data)
+    if errors or not isinstance(data, dict):  # every non-mapping has an error
+        raise UnusableInput(path, *errors or ["not a mapping"])
+    return data
+
+
+def _graph(path: Path) -> tuple[Graph, bytes]:
+    try:
+        data = path.read_bytes()
+        text = data.decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise UnusableInput(path, exc) from exc
+    try:
+        return Graph.model_validate_json(text), data
+    except ValidationError as exc:
+        raise UnusableInput(
+            path, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}"
+        ) from exc
+
+
+def _adapter[T](path: Path, load: Callable[[Path], T]) -> T:
+    """`load(path)`; a fault in one file below `path` is reported at that file."""
+    try:
+        return load(path)
+    except InputFileError as exc:
+        raise UnusableInput(exc.path, exc.reason) from exc
+    except (OSError, ValueError) as exc:
+        raise UnusableInput(path, exc) from exc
+
+
+def _runbook_templates(directory: Path) -> dict[str, str]:
+    try:
+        sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(directory.glob("*.j2"))}
+        sources.update(
+            {
+                f"{RECOVERY_DIR}/{path.name}": path.read_text(encoding="utf-8")
+                for path in sorted((directory / RECOVERY_DIR).glob("*.j2"))
+            }
+        )
+    except (OSError, UnicodeError) as exc:
+        raise UnusableInput(directory, exc) from exc
+    if "runbook.md.j2" not in sources:
+        raise UnusableInput(directory, "no runbook.md.j2 template")
+    if GENERIC_RECOVERY not in sources:
+        raise UnusableInput(directory, f"no {GENERIC_RECOVERY} template")
+    return sources

@@ -12,6 +12,8 @@ from recoverable.adapters.errors import InputFileError
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_sli_points, load_slos
 
+pytestmark = pytest.mark.p1
+
 
 @pytest.mark.parametrize(
     ("loader", "bad_file", "content"),
