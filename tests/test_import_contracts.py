@@ -127,7 +127,7 @@ def test_planted_sql_import_in_core_breaks_the_sql_contract(repo_root, tmp_path,
     assert "recoverable.core.planted" in result.stdout
 
 
-@pytest.mark.parametrize("module", ["report", "runbooks", "check", "experiment", "discover", "slo"])
+@pytest.mark.parametrize("module", ["report", "runbooks", "check", "experiment", "discover", "slo", "inputs"])
 @pytest.mark.parametrize(
     "planted",
     ["from recoverable.adapters import ledger_sql", "from recoverable.cli import sql", "import duckdb"],
