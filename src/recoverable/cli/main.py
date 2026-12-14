@@ -19,6 +19,7 @@ from recoverable.adapters.schema_files import schema_drift, write_schemas
 from recoverable.cli.check import check as run_check
 from recoverable.cli.discover import discover as run_discovery
 from recoverable.cli.discover import valid_catalog
+from recoverable.cli.errors import CommandFailed
 from recoverable.cli.report import report as run_report
 from recoverable.cli.runbooks import runbooks as run_runbooks
 from recoverable.core.model.types import UtcDatetime
@@ -331,6 +332,14 @@ def main() -> None:
         help="graph path, for a query that reads it (default: state/graph.json)",
     )
     args = parser.parse_args()
+    try:
+        _dispatch(parser, args)
+    except CommandFailed as exc:
+        print(exc, file=sys.stderr)
+        raise SystemExit(1) from None
+
+
+def _dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if args.command == "sql":
         from recoverable.cli.sql import sql as run_sql
 

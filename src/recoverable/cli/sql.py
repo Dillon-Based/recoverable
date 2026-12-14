@@ -5,7 +5,7 @@ from pathlib import Path
 
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_sql import LedgerSqlError, query_ledger
-from recoverable.cli.discover import _fail
+from recoverable.cli.errors import CommandFailed
 
 QUERIES = Path("sql/queries")
 
@@ -15,21 +15,23 @@ def sql(name: str, ledger: Path, as_of: datetime, controls: Path, graph: Path) -
     # Looked up among the files, so a name with a path in it is just unknown.
     known = {path.stem: path for path in QUERIES.glob("*.sql")}
     if name not in known:
-        _fail("sql", f"unknown query {name!r}; known queries: {', '.join(sorted(known)) or f'none in {QUERIES}'}")
+        raise CommandFailed(
+            "sql", f"unknown query {name!r}; known queries: {', '.join(sorted(known)) or f'none in {QUERIES}'}"
+        )
     path = known[name]
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
-        _fail(path, exc)
+        raise CommandFailed(path, exc) from exc
     try:
         control_map = load_control_map(controls)
     except (OSError, UnicodeError, ValueError) as exc:
-        _fail(controls, exc)
+        raise CommandFailed(controls, exc) from exc
     allowlisted = [control for framework in control_map.frameworks for control in framework.allowlist]
     try:
         columns, rows = query_ledger(ledger, text, as_of=as_of, controls=allowlisted, graph=graph)
     except LedgerSqlError as exc:
-        _fail("sql", exc)
+        raise CommandFailed("sql", exc) from exc
     _print_table(columns, [[_cell(value) for value in row] for row in rows])
 
 

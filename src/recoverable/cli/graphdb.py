@@ -6,7 +6,8 @@ from typing import Any
 
 from recoverable.adapters.neo4j_graph import GraphDatabaseError, run_query
 from recoverable.adapters.neo4j_graph import load as load_graph
-from recoverable.cli.discover import _fail, valid_catalog
+from recoverable.cli.discover import valid_catalog
+from recoverable.cli.errors import CommandFailed
 from recoverable.cli.runbooks import _load_graph
 from recoverable.core.catalog import business_services
 
@@ -18,7 +19,7 @@ def load(graph: Path, catalog: Path, uri: str) -> None:
     try:
         load_graph(uri, parsed, services)
     except GraphDatabaseError as exc:
-        _fail("graphdb", exc)
+        raise CommandFailed("graphdb", exc) from exc
     print(
         f"{uri}: loaded {len(parsed.components)} Components, {len(parsed.edges)} edges, {len(services)} Business Services"
     )
@@ -51,8 +52,8 @@ def _query(path: Path, uri: str, params: dict[str, Any]) -> list[dict[str, Any]]
     try:
         cypher = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
-        _fail(path, exc)
+        raise CommandFailed(path, exc) from exc
     try:
         return run_query(uri, cypher, params)
     except GraphDatabaseError as exc:
-        _fail("graphdb", exc)
+        raise CommandFailed("graphdb", exc) from exc

@@ -7,7 +7,7 @@ import signal
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any
 
 import yaml
 
@@ -18,7 +18,8 @@ from recoverable.adapters.estate import AwsTagReader, EstateError, api_origin
 from recoverable.adapters.injectors import injector_for
 from recoverable.adapters.ledger_store import mint_ulid, write_record
 from recoverable.adapters.probes.source import CatalogProbeSource
-from recoverable.cli.discover import GRAPH, LEDGER, _fail, valid_catalog
+from recoverable.cli.discover import GRAPH, LEDGER, valid_catalog
+from recoverable.cli.errors import CommandFailed
 from recoverable.cli.runbooks import _load_graph, runbooks
 from recoverable.core.catalog import impact_tolerances
 from recoverable.core.experiment import (
@@ -32,11 +33,6 @@ from recoverable.core.graph import blast_radius
 
 REGION = "us-east-1"
 INTERRUPTED = 130
-
-
-def _error(message: object) -> NoReturn:
-    print(message, file=sys.stderr)
-    raise SystemExit(1)
 
 
 def aws_clients(region: str = REGION) -> dict[str, Any]:
@@ -78,12 +74,12 @@ def experiment(
     try:
         specs = parse_experiments(load_catalog(experiments))
     except (OSError, UnicodeError, ValueError, yaml.YAMLError) as exc:
-        _fail(experiments, exc)
+        raise CommandFailed(experiments, exc) from exc
     spec = specs.get(name)
     if spec is None:
-        _error(f"{experiments}: no Experiment named {name!r}")
+        raise CommandFailed(experiments, f"no Experiment named {name!r}")
     if spec.target_component != component:
-        _error(f"{experiments}: {name!r} targets {spec.target_component!r}, not {component!r}")
+        raise CommandFailed(experiments, f"{name!r} targets {spec.target_component!r}, not {component!r}")
 
     data = valid_catalog(catalog)
     tolerances = impact_tolerances(data)
@@ -91,11 +87,11 @@ def experiment(
     try:
         graph_json = graph.read_bytes()
     except OSError as exc:
-        _fail(graph, exc)
+        raise CommandFailed(graph, exc) from exc
     try:
         control_map = load_control_map(controls)
     except (OSError, ValueError) as exc:
-        _fail(controls, exc)
+        raise CommandFailed(controls, exc) from exc
     services = frozenset(blast_radius(graph_model, component))
 
     clock = clock or SystemClock()
@@ -106,9 +102,9 @@ def experiment(
         injector = injector_for(spec, clients, sleep or clock.sleep)
         sources = CatalogProbeSource(origin, data, probe) if probe else CatalogProbeSource(origin, data)
     except (EstateError, ValueError) as exc:
-        _error(exc)
-    except Exception as exc:  # noqa: BLE001 - client construction and AWS failures
-        _error(f"AWS: {exc}")
+        raise CommandFailed(None, exc) from exc
+    except Exception as exc:
+        raise CommandFailed(None, f"AWS: {exc}") from exc
 
     written: list[Path] = []
     previous = None
@@ -132,11 +128,12 @@ def experiment(
         print("interrupted: the fault was rolled back and nothing was recorded", file=sys.stderr)
         raise SystemExit(INTERRUPTED) from None
     except (ExperimentRefused, BaselineNotReached, EstateError, ValueError, OSError) as exc:
-        _error(exc)
-    except Exception as exc:  # noqa: BLE001 - AWS errors; rollback was attempted (3 tries)
-        _error(
-            f"AWS: {exc} (if the fault may still be active, set the switch back to ok or stop the FIS experiment by hand)"
-        )
+        raise CommandFailed(None, exc) from exc
+    except Exception as exc:
+        raise CommandFailed(
+            None,
+            f"AWS: {exc} (if the fault may still be active, set the switch back to ok or stop the FIS experiment by hand)",
+        ) from exc
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)
@@ -150,12 +147,14 @@ def experiment(
     print(f"{written[0]}: written")
     try:
         runbooks(graph, catalog, clock.now(), out, templates, ledger, only=services)
-    except (SystemExit, KeyboardInterrupt, Exception) as exc:  # noqa: BLE001 - the record is kept; say so before exiting
-        detail = (
-            exc if isinstance(exc, Exception) else f"exit {exc.code}" if isinstance(exc, SystemExit) else "interrupted"
-        )
+    except KeyboardInterrupt:
         print(
-            f"record kept at {written[0]}, but the Runbooks were not refreshed ({detail}); run `recoverable runbooks`",
+            f"record kept at {written[0]}, but the Runbooks were not refreshed (interrupted); run `recoverable runbooks`",
             file=sys.stderr,
         )
-        raise SystemExit(INTERRUPTED if isinstance(exc, KeyboardInterrupt) else 1) from None
+        raise SystemExit(INTERRUPTED) from None
+    except Exception as exc:  # the record is kept; say so in the failure
+        raise CommandFailed(
+            None,
+            f"record kept at {written[0]}, but the Runbooks were not refreshed ({exc}); run `recoverable runbooks`",
+        ) from exc

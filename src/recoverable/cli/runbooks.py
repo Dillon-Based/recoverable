@@ -7,7 +7,8 @@ from jinja2 import TemplateError
 from pydantic import ValidationError
 
 from recoverable.adapters.ledger_store import load_records
-from recoverable.cli.discover import _fail, valid_catalog
+from recoverable.cli.discover import valid_catalog
+from recoverable.cli.errors import CommandFailed
 from recoverable.core.model.graph import Graph
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR, MissingDependencies, diff, render
 from recoverable.core.status import dependency_statuses
@@ -17,9 +18,11 @@ def _load_graph(path: Path) -> Graph:
     try:
         return Graph.model_validate_json(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError) as exc:
-        _fail(path, exc)
+        raise CommandFailed(path, exc) from exc
     except ValidationError as exc:
-        _fail(path, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}")
+        raise CommandFailed(
+            path, f"not a valid graph: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}"
+        ) from exc
 
 
 def load_templates(templates: Path) -> dict[str, str]:
@@ -33,11 +36,11 @@ def load_templates(templates: Path) -> dict[str, str]:
             }
         )
     except (OSError, UnicodeError) as exc:
-        _fail(templates, exc)
+        raise CommandFailed(templates, exc) from exc
     if "runbook.md.j2" not in sources:
-        _fail(templates, "no runbook.md.j2 template")
+        raise CommandFailed(templates, "no runbook.md.j2 template")
     if GENERIC_RECOVERY not in sources:
-        _fail(templates, f"no {GENERIC_RECOVERY} template")
+        raise CommandFailed(templates, f"no {GENERIC_RECOVERY} template")
     return sources
 
 
@@ -63,7 +66,7 @@ def runbooks(
     try:
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
-        _fail(ledger, exc)
+        raise CommandFailed(ledger, exc) from exc
     sources = load_templates(templates)
     try:
         if base is not None:
@@ -72,9 +75,9 @@ def runbooks(
             return
         rendered = render(parsed, data, sources, as_of, records)
     except MissingDependencies as exc:
-        _fail(graph, exc)
+        raise CommandFailed(graph, exc) from exc
     except TemplateError as exc:
-        _fail(templates, exc)
+        raise CommandFailed(templates, exc) from exc
     try:
         out.mkdir(parents=True, exist_ok=True)
         for service_id, text in rendered.items():
@@ -85,5 +88,5 @@ def runbooks(
                 handle.write(text)
             print(f"{path}: written")
     except OSError as exc:
-        _fail(exc.filename or out, exc)
+        raise CommandFailed(exc.filename or out, exc) from exc
     print(f"overall Coverage: {dependency_statuses(parsed, records, as_of=as_of).overall}")

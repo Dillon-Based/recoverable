@@ -9,7 +9,8 @@ from jinja2 import TemplateError
 from recoverable.adapters.control_map import load_control_map
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_sli_points, load_slos
-from recoverable.cli.discover import _fail, valid_catalog
+from recoverable.cli.discover import valid_catalog
+from recoverable.cli.errors import CommandFailed
 from recoverable.cli.runbooks import _load_graph
 from recoverable.core.export import MissingDependencies, build, to_bytes
 from recoverable.core.report import TEMPLATE, render
@@ -35,24 +36,24 @@ def report(
     try:
         records = load_records(ledger)
     except (OSError, UnicodeError, ValueError) as exc:
-        _fail(ledger, exc)
+        raise CommandFailed(ledger, exc) from exc
     try:
         control_map = load_control_map(controls)
     except (OSError, UnicodeError, ValueError) as exc:
-        _fail(controls, exc)
+        raise CommandFailed(controls, exc) from exc
     try:
         definitions = load_slos(slos).slos
     except ValueError as exc:
-        _fail(slos, exc)
+        raise CommandFailed(slos, exc) from exc
     try:
         points = load_sli_points(sli)
     except (OSError, UnicodeError, ValueError) as exc:
-        _fail(sli, exc)
+        raise CommandFailed(sli, exc) from exc
     template = templates / TEMPLATE
     try:
         sources = {TEMPLATE: template.read_text(encoding="utf-8")}
     except (OSError, UnicodeError) as exc:
-        _fail(template, exc)
+        raise CommandFailed(template, exc) from exc
     try:
         exported = to_bytes(
             build(parsed, data, records, as_of, control_map=control_map, slos=definitions, points=points)
@@ -60,9 +61,9 @@ def report(
         # The page is a function of the written file, so render from it re-parsed.
         html = render(json.loads(exported), sources)
     except MissingDependencies as exc:
-        _fail(graph, exc)
+        raise CommandFailed(graph, exc) from exc
     except TemplateError as exc:
-        _fail(template, exc)
+        raise CommandFailed(template, exc) from exc
     json_path, html_path = out / "data" / "site-data.json", out / "index.html"
     try:
         json_path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,6 +71,6 @@ def report(
         with html_path.open("w", encoding="utf-8", newline="\n") as handle:
             handle.write(html)
     except OSError as exc:
-        _fail(exc.filename or out, exc)
+        raise CommandFailed(exc.filename or out, exc) from exc
     print(f"{json_path}: written")
     print(f"{html_path}: written")

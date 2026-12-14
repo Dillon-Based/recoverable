@@ -15,6 +15,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from recoverable.adapters.ledger_store import load_records
+from recoverable.cli.errors import CommandFailed
 from recoverable.cli.experiment import experiment
 from tests.fakes import FakeClock
 
@@ -208,11 +209,10 @@ def test_interrupt_mid_fault_restores_the_switch_and_records_nothing(estate):
 
 def test_failing_start_writes_ok_and_exits_1(estate, capsys):
     root, switch, _ = estate
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed) as exc:
         _run(estate, put_error="fail")
-    assert exc.value.code == 1
     assert switch.mode == "ok"
-    assert "Throttling" in capsys.readouterr().err
+    assert "Throttling" in str(exc.value)
     assert not (root / "ledger").exists()
 
 
@@ -224,10 +224,9 @@ def test_stop_that_raises_once_is_retried(estate):
 @pytest.mark.covers("5.4:AC-3")
 def test_untagged_makes_no_fault_call(estate, capsys):
     root, switch, _ = estate
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed) as exc:
         _run(estate, tags=[])
-    assert exc.value.code == 1
-    assert "recoverable:demo" in capsys.readouterr().err
+    assert "recoverable:demo" in str(exc.value)
     assert not (root / "ledger").exists()
     # P0-001 through the real adapters: no fault call reached either mechanism client.
     assert _run.ssm.history == []  # no PutParameter, so the switch was never written
@@ -247,7 +246,7 @@ def test_mismatch_or_unknown_entry_calls_nothing(estate, component, variant, cap
             accessed.append(key)
             raise AssertionError("AWS was called")
 
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed) as exc:
         experiment(
             component,
             variant,
@@ -256,10 +255,9 @@ def test_mismatch_or_unknown_entry_calls_nothing(estate, component, variant, cap
             graph=estate[0] / "state/graph.json",
             clients=Clients(),
         )
-    assert exc.value.code == 1
     assert accessed == []
-    err = capsys.readouterr().err
-    assert "targets" in err or "no Experiment named" in err
+    assert exc.value.source == ROOT / "experiments.yaml"
+    assert "targets" in str(exc.value) or "no Experiment named" in str(exc.value)
 
 
 def test_a_probe_that_stays_down_after_recovery_is_a_recorded_failure(estate, capsys):
@@ -284,9 +282,8 @@ def test_a_probe_that_stays_down_after_recovery_is_a_recorded_failure(estate, ca
 @pytest.mark.covers("5.1:AC-2")
 def test_a_probe_that_never_succeeds_misses_the_baseline(estate, capsys):
     root, switch, _ = estate
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed):
         _run(estate, probe=lambda url, spec: (False, 503))
-    assert exc.value.code == 1
     assert switch.mode == "ok"
     assert not (root / "ledger").exists()
 
@@ -322,17 +319,15 @@ def test_main_dispatches_experiment(monkeypatch):
 
 def test_missing_graph_writes_nothing(estate):
     root = estate[0]
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed) as exc:
         _run(estate, graph=root / "state/none.json")
-    assert exc.value.code == 1
+    assert exc.value.source == root / "state/none.json"
     assert not (root / "ledger").exists() and estate[1].mode == "ok"
 
 
 def test_runbook_failure_keeps_the_record(estate, capsys):
     root = estate[0]
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(CommandFailed) as exc:
         _run(estate, templates=root / "no-templates")
-    assert exc.value.code == 1
-    err = capsys.readouterr().err
-    assert "recoverable runbooks" in err and "ledger" in err
+    assert "recoverable runbooks" in str(exc.value) and "ledger" in str(exc.value)
     assert len(load_records(root / "ledger")) == 1
