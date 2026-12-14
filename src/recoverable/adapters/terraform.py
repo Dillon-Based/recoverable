@@ -91,12 +91,7 @@ def read_plan(path: Path) -> Snapshot:
 
     Raises OSError if the file cannot be read and TerraformPlanError if it cannot be used.
     """
-    plan = _plan(path)
-    planned = plan.planned_values.root_module
-    if planned.child_modules:
-        raise TerraformPlanError(_CHILD_MODULES)
-    flags, owners = _components(planned.resources, TerraformPlanError)
-    return _snapshot(flags, owners, plan, _peers(plan.planned_values.outputs, TerraformPlanError))
+    return _plan_snapshot(_plan(path))
 
 
 def planned_resources(path: Path) -> list[dict[str, Any]]:
@@ -104,9 +99,27 @@ def planned_resources(path: Path) -> list[dict[str, Any]]:
 
     A resource without that key cannot carry tags, so it is left out. Raises OSError and TerraformPlanError as `read_plan` does.
     """
+    return _taggable(_plan(path))
+
+
+def read_plan_with_resources(path: Path) -> tuple[Snapshot, list[dict[str, Any]]]:
+    """`read_plan` and `planned_resources` of the plan at `path`, from one read; raises as `read_plan` does."""
+    plan = _plan(path)
+    return _plan_snapshot(plan), _taggable(plan)
+
+
+def _plan_snapshot(plan: _Plan) -> Snapshot:
+    planned = plan.planned_values.root_module
+    if planned.child_modules:
+        raise TerraformPlanError(_CHILD_MODULES)
+    flags, owners = _components(planned.resources, TerraformPlanError)
+    return _snapshot(flags, owners, plan, _peers(plan.planned_values.outputs, TerraformPlanError))
+
+
+def _taggable(plan: _Plan) -> list[dict[str, Any]]:
     return [
         {"address": r.address or f"{r.type}.{r.name}", "type": r.type, "tags_all": r.values["tags_all"] or {}}
-        for r in _plan(path).planned_values.root_module.resources
+        for r in plan.planned_values.root_module.resources
         if r.mode == "managed" and "tags_all" in r.values
     ]
 

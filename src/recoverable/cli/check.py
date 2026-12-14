@@ -4,6 +4,7 @@ Reads two graphs, or two plans and the observed edges, plus the catalog, the led
 """
 
 import os
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -11,25 +12,30 @@ from jinja2 import TemplateError
 
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing
 from recoverable.adapters.github import GithubError, upsert_comment
-from recoverable.adapters.terraform import planned_resources, read_plan
+from recoverable.adapters.terraform import read_plan, read_plan_with_resources
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import load_inputs
 from recoverable.core.check import InvalidGraph, assess
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
 from recoverable.core.model.catalog import Catalog
-from recoverable.core.model.graph import Graph, Observed
+from recoverable.core.model.graph import Graph, Observed, Snapshot
 
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 
 
-def _plan_graph(plan: Path, data: Catalog, observed: Observed, as_of: datetime, catalog: Path) -> Graph:
+def _read[T](plan: Path, read: Callable[[Path], T]) -> T:
     try:
-        snapshot = read_plan(plan)
+        return read(plan)
     except OSError as exc:
         raise UnusableInput(exc.filename or plan, exc) from exc
     except ValueError as exc:
         raise UnusableInput(plan, exc) from exc
+
+
+def _plan_graph(
+    snapshot: Snapshot, plan: Path, data: Catalog, observed: Observed, as_of: datetime, catalog: Path
+) -> Graph:
     try:
         return build_graph(snapshot, "plan", as_of, data.services.values(), observed)
     except EntryPointNotFound as exc:
@@ -76,14 +82,9 @@ def check(
             edges = Observed.model_validate_json(observed.read_bytes())
         except (OSError, ValueError) as exc:
             raise UnusableInput(observed, exc) from exc
-        base = _plan_graph(base_plan, data, edges, as_of, catalog)
-        head = _plan_graph(head_plan, data, edges, as_of, catalog)
-        try:
-            resources = planned_resources(head_plan)
-        except OSError as exc:
-            raise UnusableInput(exc.filename or head_plan, exc) from exc
-        except ValueError as exc:
-            raise UnusableInput(head_plan, exc) from exc
+        base = _plan_graph(_read(base_plan, read_plan), base_plan, data, edges, as_of, catalog)
+        head_snapshot, resources = _read(head_plan, read_plan_with_resources)
+        head = _plan_graph(head_snapshot, head_plan, data, edges, as_of, catalog)
         base_graph, head_graph = base_plan, head_plan
     inputs = load_inputs(ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES)
     try:
