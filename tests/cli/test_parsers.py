@@ -136,7 +136,7 @@ def test_probe_flag_rules_are_usage_errors(argv, message, monkeypatch, capsys):
     [
         (
             ["runbooks"],
-            {"graph": flags.GRAPH, "catalog": flags.CATALOG, "ledger": flags.LEDGER, "out": Path("runbooks")},
+            {"graph": flags.GRAPH, "catalog": flags.CATALOG, "ledger": flags.LEDGER, "out": flags.RUNBOOKS},
         ),
         (
             ["report"],

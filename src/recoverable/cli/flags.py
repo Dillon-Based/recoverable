@@ -20,6 +20,7 @@ CONTROLS = Path("controls")
 SLOS = Path("slo/slos.yaml")
 SLI = Path("slo/sli")
 RUNBOOK_TEMPLATES = Path("templates/runbook")
+RUNBOOKS = Path("runbooks")
 
 _MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 _UNTESTED = "Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)"

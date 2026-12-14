@@ -68,7 +68,7 @@ def register(commands: flags.Commands) -> None:
     runbooks.add_argument(
         "--base-graph", type=Path, help="print each Runbook's diff from this graph to --graph and write no files"
     )
-    runbooks.add_argument("--out", type=Path, default=Path("runbooks"), help="output directory (default: runbooks)")
+    runbooks.add_argument("--out", type=Path, default=flags.RUNBOOKS, help="output directory (default: runbooks)")
     runbooks.set_defaults(run=_run)
 
 

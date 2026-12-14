@@ -62,7 +62,7 @@ def experiment(
     graph: Path = flags.GRAPH,
     controls: Path = flags.CONTROLS,
     ledger: Path = flags.LEDGER,
-    out: Path = Path("runbooks"),
+    out: Path = flags.RUNBOOKS,
     templates: Path = flags.RUNBOOK_TEMPLATES,
     clients: Mapping[str, Any] | None = None,
     clock: Clock | None = None,
