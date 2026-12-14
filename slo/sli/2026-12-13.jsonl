@@ -1,0 +1,9 @@
+{"as_of":"2026-12-13T13:42:07Z","day":"2026-12-13","good":true,"run_id":49116780884,"schema_version":1,"seeded":false,"sli":"check-latency","value":50.0}
+{"as_of":"2026-12-13T13:47:12Z","day":"2026-12-13","good":true,"run_id":49117302263,"schema_version":1,"seeded":false,"sli":"check-latency","value":41.0}
+{"as_of":"2026-12-13T13:50:40Z","day":"2026-12-13","good":true,"run_id":49117638706,"schema_version":1,"seeded":false,"sli":"check-latency","value":42.0}
+{"as_of":"2026-12-13T20:56:11Z","day":"2026-12-13","good":true,"run_id":49162670449,"schema_version":1,"seeded":false,"sli":"check-latency","value":46.0}
+{"as_of":"2026-12-13T13:42:07Z","day":"2026-12-13","good":true,"run_id":49116780884,"schema_version":1,"seeded":false,"sli":"check-success","value":1.0}
+{"as_of":"2026-12-13T13:47:12Z","day":"2026-12-13","good":true,"run_id":49117302263,"schema_version":1,"seeded":false,"sli":"check-success","value":1.0}
+{"as_of":"2026-12-13T13:50:40Z","day":"2026-12-13","good":true,"run_id":49117638706,"schema_version":1,"seeded":false,"sli":"check-success","value":1.0}
+{"as_of":"2026-12-13T20:56:11Z","day":"2026-12-13","good":true,"run_id":49162670449,"schema_version":1,"seeded":false,"sli":"check-success","value":1.0}
+{"as_of":"2026-12-13T23:59:59.999999Z","day":"2026-12-13","good":true,"run_id":null,"schema_version":1,"seeded":false,"sli":"evidence-freshness","value":0.0}
