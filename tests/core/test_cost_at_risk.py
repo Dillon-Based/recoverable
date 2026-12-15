@@ -10,15 +10,16 @@ import jsonschema
 import pytest
 import yaml
 
-from recoverable.core import check
+from recoverable.core import forecast_section
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.forecast import forecast
-from recoverable.core.model.forecast import CostModel, Forecast, SecondsRange
+from recoverable.core.model.forecast import SCENARIOS, CostModel, Forecast, SecondsRange
 from recoverable.core.policy_input import TierResult
+from tests.builders import config_svc_graph
 from tests.conftest import FIXED_AS_OF
-from tests.core.test_check import CATALOG
-from tests.core.test_check import _forecast as _assess_priced
-from tests.core.test_forecast import (
+from tests.support import forecast_oracle
+from tests.support.forecast import (
+    CATALOG,
     COST_MODEL,
     COST_MODEL_DOC,
     MIXED,
@@ -26,14 +27,12 @@ from tests.core.test_forecast import (
     MIXED_RECORDS,
     ROOT,
     TOLERANCES,
-    _graph,
-    _input,
+    assess_forecast,
+    forecast_input,
 )
-from tests.support import forecast_oracle
 
 pytestmark = pytest.mark.p1
 
-SCENARIOS = ("contained", "likely", "bad")
 FIGURES = (*SCENARIOS, "expected", "worst_case")
 SHIPPED = yaml.safe_load((ROOT / "cost-model.yaml").read_text(encoding="utf-8"))
 
@@ -100,7 +99,7 @@ def _priced(
     tolerances=TOLERANCES,
 ) -> Forecast:
     result = forecast(
-        _input(*components, records=records, head=head),
+        forecast_input(*components, records=records, head=head),
         TierResult("1.0.0", tier, signals),
         records=records,
         cost_model=_model(edit, doc),
@@ -133,7 +132,7 @@ def test_the_oracle_recomputes_every_money_figure_from_its_records_and_cost_mode
     for components, tolerance in ((MIXED, TOLERANCES), (MIXED, tolerances), (("postgres",), tolerances)):
         result = _priced(*components, doc=doc, tier=tier, signals=signals, tolerances=tolerance)
         by_id = {record.record_id: record for record in MIXED_RECORDS}
-        policy_input = _input(*components, records=MIXED_RECORDS, head=MIXED_HEAD)
+        policy_input = forecast_input(*components, records=MIXED_RECORDS, head=MIXED_HEAD)
         radius = {c["component"]: c["blast_radius"] for c in policy_input["changed_components"]}
         for entry in result.model_dump(mode="json")["durations"]:
             fallback = [tolerance[s] for s in radius[entry["component"]] if s in tolerance]
@@ -152,7 +151,7 @@ def test_the_oracle_recomputes_every_money_figure_from_its_records_and_cost_mode
 @pytest.mark.covers("14.5:verify")
 def test_one_unmeasured_pair_prices_from_the_cost_model_by_hand():
     # config-svc, make-a-payment only, no tolerance; contained 45-700 s from the unmeasured default.
-    result = _priced("config-svc", head=_graph(("make-a-payment",)), tolerances={})
+    result = _priced("config-svc", head=config_svc_graph("make-a-payment"), tolerances={})
     assert result.cost is not None
     low_min, high_min = 45 / 60, 700 / 60
     low = 100 * 1 * (1 - 0.75) * low_min + 1000 * 0.002 * 3 * low_min
@@ -242,7 +241,7 @@ def test_the_credit_is_the_highest_step_strictly_below_the_minutes_beyond_tolera
         doc["durations"]["unmeasured_default_s"] = _r(seconds, seconds)
         cost = _priced(
             "config-svc",
-            head=_graph(("make-a-payment",)),
+            head=config_svc_graph("make-a-payment"),
             tolerances={"make-a-payment": 60.0},
             doc=doc,
             edit=edit,
@@ -303,7 +302,7 @@ def test_an_unmeasured_contained_scenario_with_no_weight_does_not_make_the_expec
     def edit(pricing):
         pricing["scenario_weights"]["high"] = {"contained": 0, "likely": 0.5, "bad": 0.5, "label": "x"}
 
-    cost = _priced("config-svc", edit=edit, head=_graph(("make-a-payment",))).cost
+    cost = _priced("config-svc", edit=edit, head=config_svc_graph("make-a-payment")).cost
     assert cost is not None
     assert (cost.contained.label, cost.expected.label) == ("unmeasured", "assumed")
     assert not any(key.startswith("infra.contained") for key in cost.expected.keys)
@@ -320,7 +319,7 @@ def test_a_service_with_no_pricing_entry_or_no_tolerance_is_named_and_not_priced
     assert not any("make-a-payment" in key for key in cost.bad.keys)
     assert not any(key.endswith("sla_credits") for key in cost.bad.keys)
     assert [s.impact_tolerance_s for s in cost.services] == [50.0, None]
-    text = "\n".join(check._cost_text(cost, "high"))
+    text = "\n".join(forecast_section._cost_text(cost, "high"))
     assert "`make-a-payment` has no `pricing.business_services` entry" in text
     assert "`view-balance` has no base Impact Tolerance, so no SLA credits" in text
 
@@ -328,7 +327,7 @@ def test_a_service_with_no_pricing_entry_or_no_tolerance_is_named_and_not_priced
 @pytest.mark.covers("14.5:verify")
 def test_no_pricing_or_no_pair_has_no_cost():
     unpriced = forecast(
-        _input("postgres"),
+        forecast_input("postgres"),
         TierResult("1.0.0", "high", ()),
         records=MIXED_RECORDS,
         cost_model=COST_MODEL,
@@ -336,7 +335,7 @@ def test_no_pricing_or_no_pair_has_no_cost():
         base_tolerances=TOLERANCES,
     )
     assert unpriced is not None and unpriced.cost is None
-    nothing = _priced("config-svc", head=_graph(config_svc=True))
+    nothing = _priced("config-svc", head=config_svc_graph())
     assert nothing.durations == () and nothing.cost is None
 
 
@@ -357,8 +356,8 @@ def test_every_money_figure_is_printed_as_a_labelled_range_beside_each_breach():
     result = _priced(*MIXED, signals=IRREVERSIBLE, tolerances={"make-a-payment": 50.0})
     cost = result.cost
     assert cost is not None
-    text = check._forecast_text(result, graph_unchanged=False)
-    block = text.split(check.COST_LEAD)[1].split(check.UNPRICED_LEAD)[0]
+    text = forecast_section.render(result, graph_unchanged=False)
+    block = text.split(forecast_section.COST_LEAD)[1].split(forecast_section.UNPRICED_LEAD)[0]
     rows = [line for line in block.splitlines() if line.startswith("| ") and "GBP" in line]
     assert [row.split(" | ")[0] for row in rows] == [
         "| Contained",
@@ -371,17 +370,17 @@ def test_every_money_figure_is_printed_as_a_labelled_range_beside_each_breach():
         money = getattr(cost, name)
         _, _, figure, payment, balance = [cell.strip() for cell in row.strip("|").split("|")]
         assert figure == f"GBP {money.low:,.2f}\u2013{money.high:,.2f} ({money.label})"
-        assert payment.endswith(" min") and balance == check.NO_BASE_TOLERANCE
+        assert payment.endswith(" min") and balance == forecast_section.NO_BASE_TOLERANCE
     # Irreversible: the likely weight is 0, so the expected row spans contained and bad alone.
     payment_cells = [row.strip("|").split("|")[3].strip() for row in rows]
     contained, bad, expected = cost.services[0].contained, cost.services[0].bad, payment_cells[3]
     assert contained is not None and bad is not None
     span = SecondsRange(low_s=min(contained.low_s, bad.low_s), high_s=max(contained.high_s, bad.high_s))
-    assert expected == check._beyond_minutes(span)
+    assert expected == forecast_section._beyond_minutes(span)
     assert payment_cells[4] == payment_cells[2]
     assert "| Likely | 0.0% |" in block
     assert "whole likely weight moves to bad" in block
-    assert check.INVENTED in block
+    assert forecast_section.INVENTED in block
     band = cost.failure_probability
     assert (
         f"Failure probability at tier High: 20.0%\u201340.0% ({band.label}). Scenario weights: {cost.weights.label}."
@@ -394,15 +393,15 @@ def test_equal_ends_are_both_printed_and_the_section_renders_from_the_json_alone
     result = _priced("postgres", records=tuple(r for r in MIXED_RECORDS if r.record_id.endswith("00J")))
     assert result.cost is not None
     money = result.cost.contained.model_copy(update={"low": 3.0, "high": 3.0})
-    assert check._money(money, "USD") == "USD 3.00\u20133.00 (assumed)"
+    assert forecast_section._money(money, "USD") == "USD 3.00\u20133.00 (assumed)"
     raw = canonical_json_bytes(result.model_dump(mode="json"))
-    assert check._forecast_text(Forecast.model_validate_json(raw), False) == check._forecast_text(result, False)
+    assert forecast_section.render(Forecast.model_validate_json(raw), False) == forecast_section.render(result, False)
 
 
 @pytest.mark.covers("14.5:verify")
 def test_the_cost_never_changes_whether_the_check_gates():
-    priced = _assess_priced(cost_model=_model(), base_catalog=CATALOG)
-    unpriced = _assess_priced(cost_model=COST_MODEL, base_catalog=CATALOG)
+    priced = assess_forecast(cost_model=_model(), base_catalog=CATALOG)
+    unpriced = assess_forecast(cost_model=COST_MODEL, base_catalog=CATALOG)
     assert priced.forecast is not None and priced.forecast.cost is not None
     assert unpriced.forecast is not None and unpriced.forecast.cost is None
     assert priced.gates is unpriced.gates is False

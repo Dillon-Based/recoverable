@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from recoverable.core.disruption import ABORT_CEILING_S, PROBE_INTERVAL_S, abort_deadline_s
 from recoverable.core.model.forecast import (
     NO_CUSTOMER_IMPACT,
+    SCENARIOS,
     AppliedWeights,
     BeyondTolerance,
     CostAtRisk,
@@ -41,7 +42,6 @@ MANUAL_ROLLBACK = "manual_rollback_s"
 FIX_FORWARD = "fix_forward_multiplier"
 UNMEASURED_DEFAULT = "unmeasured_default_s"
 UNPRICED = ("churn", "regulatory exposure", "partner impact", "opportunity", "human cost")
-SCENARIOS = ("contained", "likely", "bad")
 IRREVERSIBLE = "irreversible-change"  # the `change-risk-tier` signal id
 
 

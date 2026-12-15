@@ -12,20 +12,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
-from recoverable.core.forecast import SCENARIOS
 from recoverable.core.forecast import forecast as build_forecast
+from recoverable.core.forecast_section import FORECAST_TITLE, percent, render
+from recoverable.core.forecast_section import SCORES_THE_PLAN as SCORES_THE_PLAN
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
-from recoverable.core.model.forecast import (
-    CostAtRisk,
-    CostModel,
-    Duration,
-    Forecast,
-    Money,
-    ScenarioDurations,
-    SecondsRange,
-    ServiceBreach,
-)
+from recoverable.core.model.forecast import CostModel, Forecast
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import (
     CHANGE_RISK_TIER,
@@ -48,18 +40,6 @@ MARKER = "<!-- recoverable:resilience-check -->"
 GATING = "gating"
 NO_CHANGE = "No change to the resilience of any Business Service."
 POLICY_URL = "https://github.com/Dillon-Based/recoverable/blob/main/docs/error-budget-policy.md"
-FORECAST_TITLE = "Change Cost Forecast"
-SCORES_THE_PLAN = (
-    "The Change Risk Tier scores the planned resource changes themselves, not changes to the dependency graph."
-)
-NOTHING_PRICED = "No Business Service is in the Blast Radius of a changed Component, so nothing is priced."
-DURATIONS_LEAD = "Failure Scenario durations, each with its source:"
-BREACH_LEAD = "Minutes beyond Impact Tolerance (from the base Catalog), each with its duration's source:"
-NO_BASE_TOLERANCE = "no base Impact Tolerance"
-UNPRICED_LEAD = "Unpriced, so in no figure here: "
-COST_LEAD = "Cost at Risk, each figure beside the minutes beyond Impact Tolerance:"
-INVENTED = "Every money input is invented for a synthetic estate, not measured."
-CONTROLS_LEAD = "Expected controls (advisory):"
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -143,14 +123,10 @@ def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
     return ("Policy Findings", "\n".join(lines)) if findings else None
 
 
-def _percent(value: float) -> str:
-    return f"{value * 100:.1f}%"
-
-
 def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_of: datetime) -> Section | None:
     """One line per Pipeline SLO whose remaining budget is 0 at `as_of`, then the policy link; advisory only."""
     lines = [
-        f"- `{status.id}`: attainment {_percent(status.attainment)} against a target of {_percent(status.target)}; "
+        f"- `{status.id}`: attainment {percent(status.attainment)} against a target of {percent(status.target)}; "
         f"budget exhausted{' (seeded)' if status.seeded else ''}"
         for status in evaluate(slos, points, as_of)
         if status.remaining_budget == 0 and status.attainment is not None
@@ -159,170 +135,6 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
         return None
     lines += ["", f"See the [error budget policy]({POLICY_URL}) for the response."]
     return "Error budget", "\n".join(lines)
-
-
-_TIER_NAMES = {"low": "Low", "medium": "Medium", "high": "High"}
-
-
-def _seconds(value: float) -> str:
-    return f"{value:.1f}".removesuffix(".0")
-
-
-def _duration(duration: Duration) -> str:
-    """`low-high s` with an en dash (one figure when they are equal), then its label, the anchor record and any note."""
-    figure, high = _seconds(duration.low_s), _seconds(duration.high_s)
-    if high != figure:  # compared as printed, so 359.96-360 shows one figure
-        figure += f"\u2013{high}"
-    source = duration.source
-    details = [source.label]
-    if source.record_id is not None:
-        details.append(f"record `{source.record_id}`")
-    details += [f"`{key}`" for key in source.keys]
-    text = f"{figure} s ({', '.join(details)}"
-    return f"{text}; {source.note})" if source.note else f"{text})"
-
-
-def _minutes(seconds: float) -> str:
-    """`seconds` as minutes to one decimal; a breach too small to print is `<0.1`, never `0`."""
-    if seconds == 0:
-        return "0"
-    minutes = seconds / 60
-    return "<0.1" if minutes < 0.1 else f"{minutes:.1f}".removesuffix(".0")
-
-
-def _beyond_minutes(beyond: SecondsRange) -> str:
-    """`low-high min` with an en dash (one figure when they print alike)."""
-    figure, high = _minutes(beyond.low_s), _minutes(beyond.high_s)
-    if high != figure:
-        figure += f"\u2013{high}"
-    return f"{figure} min"
-
-
-def _breach(beyond: SecondsRange, duration: Duration) -> str:
-    """The minutes beyond Impact Tolerance, then the duration's source label."""
-    return f"{_beyond_minutes(beyond)} ({duration.source.label})"
-
-
-def _breach_row(entry: ScenarioDurations) -> str:
-    beyond = entry.beyond_tolerance
-    if beyond is None or entry.impact_tolerance_s is None:  # set or null together
-        tolerance, cells = "none", [NO_BASE_TOLERANCE] * 3
-    else:
-        tolerance = f"{_seconds(entry.impact_tolerance_s)} s"
-        cells = [
-            _breach(beyond.contained, entry.contained),
-            _breach(beyond.likely, entry.likely),
-            _breach(beyond.bad, entry.bad),
-        ]
-    return f"| `{entry.business_service}` | `{entry.component}` | {tolerance} | {' | '.join(cells)} |"
-
-
-def _money(money: Money, currency: str) -> str:
-    """Both ends of the range, even when equal, then its label."""
-    return f"{currency} {money.low:,.2f}\u2013{money.high:,.2f} ({money.label})"
-
-
-def _service_cell(service: ServiceBreach, scenarios: Sequence[str]) -> str:
-    """The minutes `service` runs beyond Impact Tolerance, over the span of `scenarios`."""
-    spans = [beyond for name in scenarios if (beyond := getattr(service, name)) is not None]
-    if not spans:  # no base Impact Tolerance
-        return NO_BASE_TOLERANCE
-    return _beyond_minutes(SecondsRange(low_s=min(s.low_s for s in spans), high_s=max(s.high_s for s in spans)))
-
-
-def _cost_text(cost: CostAtRisk, tier: str) -> list[str]:
-    """The Cost at Risk table, every money figure beside each Business Service's breach, then its notes."""
-    weighted = [name for name in SCENARIOS if getattr(cost.weights, name) > 0]
-    rows = [
-        (name.capitalize(), _percent(getattr(cost.weights, name)), getattr(cost, name), [name]) for name in SCENARIOS
-    ]
-    rows += [
-        ("Expected cost", "\u2014", cost.expected, weighted),
-        ("Worst case (bad, not weighted)", "\u2014", cost.worst_case, ["bad"]),
-    ]
-    headings = "".join(f" `{service.business_service}` beyond tolerance |" for service in cost.services)
-    band = cost.failure_probability
-    notes = [
-        f"Failure probability at tier {_TIER_NAMES[tier]}: {_percent(band.low)}\u2013{_percent(band.high)} "
-        f"({band.label}). Scenario weights: {cost.weights.label}.",
-        INVENTED,
-    ]
-    if cost.irreversible:
-        notes.append(
-            "The change cannot be rolled back (`irreversible-change`), so the whole likely weight moves to bad."
-        )
-    notes += [
-        f"`{service}` has no `pricing.business_services` entry, so no lost payments, support load or SLA credits "
-        "are priced for it."
-        for service in cost.services_without_pricing
-    ]
-    notes += [
-        f"`{service.business_service}` has {NO_BASE_TOLERANCE}, so no SLA credits are priced for it."
-        for service in cost.services
-        if service.impact_tolerance_s is None
-    ]
-    return [
-        "",
-        COST_LEAD,
-        "",
-        f"| Failure Scenario | Weight | Cost |{headings}",
-        f"| --- | --- | --- |{' --- |' * len(cost.services)}",
-        *(
-            f"| {label} | {weight} | {_money(money, cost.currency)} |"
-            + "".join(f" {_service_cell(service, scenarios)} |" for service in cost.services)
-            for label, weight, money, scenarios in rows
-        ),
-        "",
-        *(f"- {note}" for note in notes),
-    ]
-
-
-def _durations_text(forecast: Forecast) -> list[str]:
-    """The Failure Scenario durations table and the cost model's statement, then the minutes beyond Impact Tolerance,
-    the Cost at Risk (with `pricing`) and the unpriced flags; nothing without a cost model.
-    """
-    if forecast.cost_model_version is None:
-        return []
-    if not forecast.durations:
-        return ["", NOTHING_PRICED]
-    rows = [
-        f"| `{entry.business_service}` | `{entry.component}` | "
-        f"{_duration(entry.contained)} | {_duration(entry.likely)} | {_duration(entry.bad)} |"
-        for entry in forecast.durations
-    ]
-    return [
-        "",
-        DURATIONS_LEAD,
-        "",
-        "| Business Service | Component | Contained | Likely | Bad |",
-        "| --- | --- | --- | --- | --- |",
-        *rows,
-        "",
-        f"`cost-model.yaml` version {forecast.cost_model_version}: {forecast.cost_model_statement}",
-        "",
-        BREACH_LEAD,
-        "",
-        "| Business Service | Component | Impact Tolerance | Contained | Likely | Bad |",
-        "| --- | --- | --- | --- | --- | --- |",
-        *(_breach_row(entry) for entry in forecast.durations),
-        *([] if forecast.cost is None else _cost_text(forecast.cost, forecast.tier)),
-        "",
-        f"{UNPRICED_LEAD}{', '.join(forecast.unpriced)}.",
-    ]
-
-
-def _forecast_text(forecast: Forecast, graph_unchanged: bool, controls: Sequence[PolicyFinding] = ()) -> str:
-    """The section's text, rendered from the Forecast, then the tier-control findings under `CONTROLS_LEAD`."""
-    lines = [SCORES_THE_PLAN, ""] if graph_unchanged else []
-    lines.append(
-        f"Change Risk Tier: **{_TIER_NAMES[forecast.tier]}** (`{CHANGE_RISK_TIER}` {forecast.change_risk_tier_version})"
-    )
-    if forecast.signals:
-        lines += ["", *(f"- `{signal.id}`: {signal.message}" for signal in forecast.signals)]
-    lines += _durations_text(forecast)
-    if controls:
-        lines += ["", CONTROLS_LEAD, "", *(_finding_line(finding) for finding in controls)]
-    return "\n".join(lines)
 
 
 def _comment(
@@ -373,7 +185,7 @@ def _comment(
         comment = f"{MARKER}\n{lead}{body}\n"
     if forecast is None:
         return comment
-    text = _forecast_text(forecast, graph_unchanged=sections in ([], [budget]), controls=controls)
+    text = render(forecast, graph_unchanged=sections in ([], [budget]), controls=[_finding_line(f) for f in controls])
     return f"{comment}\n## {FORECAST_TITLE}\n\n{text}\n"
 
 

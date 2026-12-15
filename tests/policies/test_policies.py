@@ -25,7 +25,7 @@ from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.check import MARKER, NO_CHANGE, SCORES_THE_PLAN, Assessment, TierResultCount, assess
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph
-from tests.builders import component, dependency
+from tests.builders import component, config_svc_graph, graph
 from tests.support import plans
 from tests.support.policies import (
     POLICIES,
@@ -45,24 +45,11 @@ TEMPLATES = {
     str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
     for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
 }
-GRAPH_DATA = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
-BASE = Graph.model_validate_json(json.dumps(GRAPH_DATA))
+BASE = graph()
+CONFIG_SVC_HEAD = config_svc_graph("make-a-payment", "view-balance")
+THIRD_PARTY_HEAD = graph(components=[component("ledger-api", third_party=True)])
 
 pytestmark = pytest.mark.p1
-
-
-def _head(*, components=(), dependencies=()) -> Graph:
-    data = json.loads(json.dumps(GRAPH_DATA))
-    data["components"].extend(components)
-    data["dependencies"].extend(dependencies)
-    return Graph.model_validate_json(json.dumps(data))
-
-
-CONFIG_SVC_HEAD = _head(
-    components=[component("config-svc")],
-    dependencies=[dependency(service, "config-svc") for service in ("make-a-payment", "view-balance")],
-)
-THIRD_PARTY_HEAD = _head(components=[component("ledger-api", third_party=True)])
 
 
 def _assess(head: Graph = BASE, *, catalog: Catalog = CATALOG, policies: Path = POLICIES, resources=()) -> Assessment:
@@ -134,12 +121,7 @@ def test_catalog_entry_missing_a_field_is_an_advisory_finding_while_a_complete_c
 
 def _plan_with(tmp_path: Path, *, tags_all: dict | None) -> Path:
     """The committed plan plus one S3 bucket whose `tags_all` is `tags_all`, or with no such key when None."""
-    document = plans.with_planned_resource(
-        json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8")), "aws_s3_bucket.stray", tags_all
-    )
-    path = tmp_path / "head-plan.json"
-    path.write_text(json.dumps(document), encoding="utf-8")
-    return path
+    return plans.write(tmp_path / "head-plan.json", plans.with_stray_bucket(plans.committed(), tags_all))
 
 
 UNTAGGED = "- `demo-tag-missing` (advisory): planned resource aws_s3_bucket.stray has no recoverable:demo tag"
@@ -229,12 +211,8 @@ def _forecast_assess(
     labels: Iterable[str] = ALL_CONTROLS,
     base: dict | None = None,
 ) -> Assessment:
-    path = tmp_path / "head-plan.json"
-    path.write_text(json.dumps(head), encoding="utf-8")
-    base_path = plans.COMMITTED_PLAN
-    if base is not None:
-        base_path = tmp_path / "base-plan.json"
-        base_path.write_text(json.dumps(base), encoding="utf-8")
+    path = plans.write(tmp_path / "head-plan.json", head)
+    base_path = plans.COMMITTED_PLAN if base is None else plans.write(tmp_path / "base-plan.json", base)
     return assess(
         BASE,
         graph,
