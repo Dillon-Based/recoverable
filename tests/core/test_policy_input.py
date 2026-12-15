@@ -11,13 +11,14 @@ import yaml
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.core.catalog import parse_catalog
-from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import build, planned_changes, to_bytes
 from recoverable.core.status import dependency_statuses
+from tests.builders import graph
+from tests.support import plans
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
-GRAPH = Graph.model_validate_json((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
+GRAPH = graph()
 CATALOG = parse_catalog(yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8")))
 
 pytestmark = pytest.mark.p1
@@ -92,29 +93,31 @@ def test_planned_resources_are_passed_through_and_default_to_none():
     assert build(GRAPH, GRAPH, CATALOG, AS_OF, planned_resources=[resource])["planned_resources"] == [resource]
 
 
-TIER_DATA = {
-    "version": 1,
-    "stateful_types": ["aws_db_instance"],
-    "force_replace": {"aws_db_instance": ["db_name", "storage_encrypted"]},
-}
-
-
-def _values(resource_type: str, component: str | None, **values) -> dict:
-    return {"type": resource_type, "component": component, "values": values}
-
-
-PG = _values("aws_db_instance", "postgres", db_name="ledger", instance_class="db.t4g.micro")
+TIER_DATA = plans.tier_data()
+PG = plans.planned_value("aws_db_instance.postgres", "postgres", db_name="ledger", instance_class="db.t4g.micro")
 
 
 @pytest.mark.parametrize(
     ("head", "action"),
     [
-        (_values("aws_db_instance", "postgres", db_name="other", instance_class="db.t4g.micro"), "replace"),
-        (_values("aws_db_instance", "postgres", db_name="ledger", instance_class="db.t4g.small"), "update"),
+        (
+            plans.planned_value("aws_db_instance.postgres", "postgres", db_name="other", instance_class="db.t4g.micro"),
+            "replace",
+        ),
+        (
+            plans.planned_value(
+                "aws_db_instance.postgres", "postgres", db_name="ledger", instance_class="db.t4g.small"
+            ),
+            "update",
+        ),
         # A force-replace attribute that appears is a change too.
         (
-            _values(
-                "aws_db_instance", "postgres", db_name="ledger", instance_class="db.t4g.micro", storage_encrypted=True
+            plans.planned_value(
+                "aws_db_instance.postgres",
+                "postgres",
+                db_name="ledger",
+                instance_class="db.t4g.micro",
+                storage_encrypted=True,
             ),
             "replace",
         ),
@@ -129,7 +132,7 @@ def test_a_changed_resource_is_a_replace_only_when_a_force_replace_attribute_cha
 
 
 def test_without_tier_data_no_change_is_a_replace():
-    head = _values("aws_db_instance", "postgres", db_name="other", instance_class="db.t4g.micro")
+    head = plans.planned_value("aws_db_instance.postgres", "postgres", db_name="other", instance_class="db.t4g.micro")
     [change] = planned_changes({"aws_db_instance.postgres": PG}, {"aws_db_instance.postgres": head}, None)
     assert change["action"] == "update"
 
@@ -137,14 +140,14 @@ def test_without_tier_data_no_change_is_a_replace():
 def test_creates_deletes_and_unchanged_resources_sorted_by_address():
     base = {
         "aws_db_instance.postgres": PG,
-        "aws_s3_bucket.gone": _values("aws_s3_bucket", "ledger-svc", bucket="b"),
-        "aws_ecs_cluster.demo": _values("aws_ecs_cluster", None, name="demo"),
+        "aws_s3_bucket.gone": plans.planned_value("aws_s3_bucket.gone", "ledger-svc", bucket="b"),
+        "aws_ecs_cluster.demo": plans.planned_value("aws_ecs_cluster.demo", None, name="demo"),
     }
     head = {
         "aws_db_instance.postgres": PG,
-        "aws_ecs_cluster.demo": _values("aws_ecs_cluster", None, name="demo"),
-        "aws_ecs_service.config_svc": _values("aws_ecs_service", "config-svc", name="c"),
-        "aws_iam_role.x": _values("aws_iam_role", None, name="x"),
+        "aws_ecs_cluster.demo": plans.planned_value("aws_ecs_cluster.demo", None, name="demo"),
+        "aws_ecs_service.config_svc": plans.planned_value("aws_ecs_service.config_svc", "config-svc", name="c"),
+        "aws_iam_role.x": plans.planned_value("aws_iam_role.x", None, name="x"),
     }
     assert planned_changes(base, head, TIER_DATA) == [
         {
@@ -159,8 +162,8 @@ def test_creates_deletes_and_unchanged_resources_sorted_by_address():
 
 
 def test_a_delete_takes_the_base_component_and_a_change_the_head_one():
-    base = {"aws_s3_bucket.a": _values("aws_s3_bucket", "ledger-svc", bucket="a")}
-    head = {"aws_s3_bucket.a": _values("aws_s3_bucket", "payments-svc", bucket="a", tags={"x": "y"})}
+    base = {"aws_s3_bucket.a": plans.planned_value("aws_s3_bucket.a", "ledger-svc", bucket="a")}
+    head = {"aws_s3_bucket.a": plans.planned_value("aws_s3_bucket.a", "payments-svc", bucket="a", tags={"x": "y"})}
     assert planned_changes(base, head, None)[0]["component"] == "payments-svc"
     assert planned_changes(base, {}, None)[0]["component"] == "ledger-svc"
 
@@ -172,8 +175,8 @@ def test_identical_or_empty_planned_values_have_no_changes():
 
 def test_changed_components_carry_their_critical_blast_radius_and_dependency_statuses():
     records = load_records(ROOT / "tests/fixtures/ledgers/full-coverage-one-failed")
-    head = {"aws_db_instance.postgres": _values("aws_db_instance", "postgres", db_name="other")}
-    base = {"aws_db_instance.postgres": _values("aws_db_instance", "postgres", db_name="ledger")}
+    head = {"aws_db_instance.postgres": plans.planned_value("aws_db_instance.postgres", "postgres", db_name="other")}
+    base = {"aws_db_instance.postgres": plans.planned_value("aws_db_instance.postgres", "postgres", db_name="ledger")}
     document = build(GRAPH, GRAPH, CATALOG, AS_OF, records, base_planned=base, head_planned=head, tier_data=TIER_DATA)
 
     expected = tuple(
@@ -198,7 +201,9 @@ def test_a_component_gone_from_the_proposed_graph_takes_its_blast_radius_from_th
             "dependencies": tuple(d for d in GRAPH.dependencies if d.component != "postgres"),
         }
     )
-    base_planned = {"aws_db_instance.postgres": _values("aws_db_instance", "postgres", db_name="ledger")}
+    base_planned = {
+        "aws_db_instance.postgres": plans.planned_value("aws_db_instance.postgres", "postgres", db_name="ledger")
+    }
     document = build(GRAPH, proposed, CATALOG, AS_OF, base_planned=base_planned, head_planned={}, tier_data=TIER_DATA)
 
     [changed] = document["changed_components"]
@@ -207,7 +212,7 @@ def test_a_component_gone_from_the_proposed_graph_takes_its_blast_radius_from_th
 
 
 def test_untagged_changes_have_no_changed_component():
-    head = {"aws_iam_role.x": _values("aws_iam_role", None, name="x")}
+    head = {"aws_iam_role.x": plans.planned_value("aws_iam_role.x", None, name="x")}
     document = build(GRAPH, GRAPH, CATALOG, AS_OF, base_planned={}, head_planned=head, tier_data=TIER_DATA)
     assert (
         document["planned_changes"] and document["changed_components"] == [] and document["dependency_statuses"] == []

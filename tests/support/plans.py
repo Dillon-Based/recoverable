@@ -99,6 +99,11 @@ def with_planned_resource(document: dict[str, Any], address: str, tags_all: dict
     return head
 
 
+def with_stray_bucket(document: dict[str, Any], tags_all: dict[str, str] | None) -> dict[str, Any]:
+    """A copy of `document` plus one S3 bucket whose `tags_all` is `tags_all`, or with no such key when None."""
+    return with_planned_resource(document, "aws_s3_bucket.stray", tags_all)
+
+
 def _with_values(document: dict[str, Any], address: str, **values: Any) -> dict[str, Any]:
     head = copy.deepcopy(document)
     for entry in head["planned_values"]["root_module"]["resources"]:
@@ -127,3 +132,23 @@ def with_platform_change(document: dict[str, Any]) -> dict[str, Any]:
 def committed() -> dict[str, Any]:
     """The committed plan, freshly parsed."""
     return json.loads(COMMITTED_PLAN.read_text(encoding="utf-8"))
+
+
+def write(path: Path, document: dict[str, Any]) -> Path:
+    """`document` written to `path` as JSON, for a command or adapter that reads a plan file."""
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def planned_value(address: str, component: str | None, **values: Any) -> dict[str, Any]:
+    """One entry of the planned values by address that `core.policy_input` compares (`type` comes from `address`)."""
+    return {"type": address.split(".")[0], "component": component, "values": values}
+
+
+def tier_data(force_replace: tuple[str, ...] = ("db_name", "storage_encrypted")) -> dict[str, Any]:
+    """Tier data in which `aws_db_instance` is stateful and a change to any of `force_replace` replaces it."""
+    return {
+        "version": 1,
+        "stateful_types": ["aws_db_instance"],
+        "force_replace": {"aws_db_instance": list(force_replace)},
+    }

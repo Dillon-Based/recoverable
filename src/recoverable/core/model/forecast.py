@@ -19,6 +19,9 @@ DurationLabel = Literal["measured", "assumed", "unmeasured", "lower bound (abort
 MoneyLabel = Literal["assumed", "unmeasured"]
 _Fraction = Annotated[float, Strict(), Field(ge=0, le=1, allow_inf_nan=False)]
 NO_CUSTOMER_IMPACT = "no customer impact in the last Experiment"
+# The Failure Scenarios in order: the field names `ScenarioDurations`, `BeyondTolerance`, `ServiceBreach`,
+# `AppliedWeights` and `CostAtRisk` share.
+SCENARIOS = ("contained", "likely", "bad")
 
 
 class _Frozen(BaseModel):

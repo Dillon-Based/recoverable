@@ -13,11 +13,6 @@ version := "1.0.0"
 severity := "advisory"
 
 deny contains result if {
-	some component, services in lib.new_risks
-	result := lib.finding(sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
-}
-
-deny contains result if {
-	some component, services in lib.widened_risks
-	result := lib.finding(sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
+	some message in lib.concentration_risk_messages
+	result := lib.finding(message, policy_id, version, severity)
 }

@@ -11,7 +11,8 @@ import pytest
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.model.forecast import Forecast
 from tests.conftest import FIXED_AS_OF
-from tests.core.test_forecast import (
+from tests.support import forecast_oracle
+from tests.support.forecast import (
     CATALOG,
     COST_MODEL_DOC,
     MIXED,
@@ -19,22 +20,21 @@ from tests.core.test_forecast import (
     MIXED_RECORDS,
     ROOT,
     TOLERANCES,
-    _forecast,
-    _input,
+    forecast,
+    forecast_input,
 )
-from tests.support import forecast_oracle
 
 pytestmark = pytest.mark.p0
 
 
 def _mixed(records=MIXED_RECORDS, tolerances=TOLERANCES) -> Forecast:
-    return _forecast(*MIXED, records=records, head=MIXED_HEAD, tolerances=tolerances)
+    return forecast(*MIXED, records=records, head=MIXED_HEAD, tolerances=tolerances)
 
 
 @pytest.mark.covers("14.3:AC-1")
 def test_the_oracle_recomputes_every_duration_from_its_named_sources():
     result = _mixed()
-    policy_input = _input(*MIXED, records=MIXED_RECORDS, head=MIXED_HEAD)
+    policy_input = forecast_input(*MIXED, records=MIXED_RECORDS, head=MIXED_HEAD)
     labels = {e.contained.source.label for e in result.durations}
     assert labels == {"measured", "lower bound (aborted)", "unmeasured"}
 

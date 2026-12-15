@@ -4,6 +4,7 @@ The Catalog builders (`probe`, `business_service`, `catalog`) return the models 
 `recoverable.core.model.catalog`; their Probes and Impact Tolerance are those of
 `tests/fixtures/services-180.yaml`;
 a test that needs to break a field writes the YAML-shaped dict itself and parses it.
+`graph` and `config_svc_graph` return a `Graph` built from the discovery fixture's `graph.json`.
 The other builders return plain dicts in the `graph.json` and ledger shapes (AD-2, AD-4),
 so a test can change or break any field before a model sees it.
 
@@ -13,6 +14,8 @@ Values are named domain literals, not random data: the core is deterministic
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -24,6 +27,9 @@ from recoverable.core.model.catalog import (
     ImpactTolerance,
     Probe,
 )
+from recoverable.core.model.graph import Graph
+
+DISCOVERY_GRAPH = Path(__file__).resolve().parent / "fixtures/discovery/graph.json"
 
 # Component ids are kebab-case slugs (AD-3). `config-svc` arrives only with the
 # example PR (epic-resilience-check).
@@ -120,6 +126,19 @@ def dependency(
         "critical": critical,
         "noncritical_reason": noncritical_reason,
     }
+
+
+def graph(components: Iterable[dict[str, Any]] = (), dependencies: Iterable[dict[str, Any]] = ()) -> Graph:
+    """The discovery fixture's graph plus `components` and `dependencies` (from `component` and `dependency`)."""
+    data = json.loads(DISCOVERY_GRAPH.read_text(encoding="utf-8"))
+    data["components"].extend(components)
+    data["dependencies"].extend(dependencies)
+    return Graph.model_validate_json(json.dumps(data))
+
+
+def config_svc_graph(*dependents: str) -> Graph:
+    """The discovery fixture's graph plus a `config-svc` Component that each of `dependents` critically depends on."""
+    return graph([component("config-svc")], [dependency(service, "config-svc") for service in dependents])
 
 
 def control_link(control: str, record_kind: str = "discovery", **overrides: Any) -> dict[str, Any]:

@@ -49,3 +49,15 @@ high := {"planned_changes": [{
 
 # One signal: Medium.
 medium := {"dependency_statuses": [{"business_service": "a", "component": "api", "status": "Untested"}]}
+
+# `base` with each key of `overrides` replacing its whole value, not merged into it.
+with_overrides(base, overrides) := object.union(object.remove(base, object.keys(overrides)), overrides)
+
+# The one result in `got`, an advisory finding of `policy_id` at version 1.0.0.
+one(got, policy_id) := r if {
+	count(got) == 1
+	some r in got
+	r.policy_id == policy_id
+	r.version == "1.0.0"
+	r.severity == "advisory"
+}

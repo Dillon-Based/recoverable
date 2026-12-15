@@ -13,6 +13,6 @@ version := "1.0.0"
 severity := "advisory"
 
 deny contains result if {
-	some id in lib.added_third_parties
-	result := lib.finding(sprintf("added Third-Party Component %s", [id]), policy_id, version, severity)
+	some message in lib.added_third_party_messages
+	result := lib.finding(message, policy_id, version, severity)
 }
