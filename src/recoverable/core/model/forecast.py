@@ -6,7 +6,7 @@ and the cost model `core.forecast` reads.
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, Strict, StrictStr, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, Strict, StrictStr, model_validator
 from pydantic.json_schema import GenerateJsonSchema
 
 from recoverable.core.model.types import KebabId, Ulid, VersionOne
@@ -369,11 +369,37 @@ class TierCombine(BaseModel):
     thresholds: TierThresholds | None = None
 
 
+TierControl = Literal["rollback-tested", "canary", "deploy-window"]
+
+
+def _distinct(labels: tuple[str, ...]) -> tuple[str, ...]:
+    repeated = sorted({label for label in labels if labels.count(label) > 1})
+    if repeated:
+        raise ValueError(f"repeated control: {', '.join(repeated)}")
+    return labels
+
+
+_Controls = Annotated[tuple[TierControl, ...], AfterValidator(_distinct)]
+
+
+class TierControls(BaseModel):
+    """Per Change Risk Tier, the PR labels that show the controls it expects; a tier left out expects none.
+
+    The tier-control Policies compare them with the PR's labels; labels never move the tier.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    low: _Controls = ()
+    medium: _Controls = ()
+    high: _Controls = ()
+
+
 class TierData(BaseModel):
     """`policies/change-risk-tier.yaml`: the stateful resource types and, per type, the attributes that force a replace,
-    then the large-change size and the combining rule.
+    then the large-change size, the combining rule and the controls each tier expects.
 
-    The last two are optional, so a base from before them still loads.
+    The last three are optional, so a base from before them still loads.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -383,6 +409,7 @@ class TierData(BaseModel):
     force_replace: dict[_NonEmpty, tuple[_NonEmpty, ...]]
     large_change_resources: Annotated[int, Strict(), Field(ge=1)] | None = None
     combine: TierCombine | None = None
+    controls: TierControls | None = None
 
     @model_validator(mode="after")
     def _force_replace_types_are_stateful(self) -> Self:

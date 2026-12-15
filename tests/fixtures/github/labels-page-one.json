@@ -1,0 +1,24 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<{api}/repos/octo/demo/issues/7/labels?per_page=100&page=2>; rel=\"next\", <{api}/repos/octo/demo/issues/7/labels?per_page=100&page=2>; rel=\"last\""
+  },
+  "body": [
+    {
+      "id": 101,
+      "url": "{api}/repos/octo/demo/labels/rollback-tested",
+      "name": "rollback-tested",
+      "color": "0e8a16",
+      "default": false,
+      "description": "The rollback has been tested"
+    },
+    {
+      "id": 102,
+      "url": "{api}/repos/octo/demo/labels/bug",
+      "name": "bug",
+      "color": "0e8a16",
+      "default": false,
+      "description": "Something isn't working"
+    }
+  ]
+}

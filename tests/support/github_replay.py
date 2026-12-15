@@ -11,6 +11,7 @@ from urllib.error import HTTPError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/github"
 COMMENTS = "/repos/octo/demo/issues/7/comments"
+LABELS = "/repos/octo/demo/issues/7/labels"
 
 
 def recorded(name: str, api: str) -> dict:

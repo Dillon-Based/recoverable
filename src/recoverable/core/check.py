@@ -27,7 +27,14 @@ from recoverable.core.model.forecast import (
     ServiceBreach,
 )
 from recoverable.core.model.graph import Graph
-from recoverable.core.policy_input import CHANGE_RISK_TIER, PlannedValues, PolicyEvaluator, PolicyFinding, TierResult
+from recoverable.core.policy_input import (
+    CHANGE_RISK_TIER,
+    TIER_CONTROL_PREFIX,
+    PlannedValues,
+    PolicyEvaluator,
+    PolicyFinding,
+    TierResult,
+)
 from recoverable.core.policy_input import build as build_policy_input
 from recoverable.core.runbook import diff
 from recoverable.core.slo import evaluate
@@ -52,6 +59,7 @@ NO_BASE_TOLERANCE = "no base Impact Tolerance"
 UNPRICED_LEAD = "Unpriced, so in no figure here: "
 COST_LEAD = "Cost at Risk, each figure beside the minutes beyond Impact Tolerance:"
 INVENTED = "Every money input is invented for a synthetic estate, not measured."
+CONTROLS_LEAD = "Expected controls (advisory):"
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -121,12 +129,15 @@ def _gating(findings: Iterable[PolicyFinding]) -> bool:
     return any(f.severity == GATING for f in findings)
 
 
+def _finding_line(finding: PolicyFinding) -> str:
+    """One Policy Finding as a list line, the same in Policy Findings and under the forecast's expected controls."""
+    gating = "**GATING** " if finding.severity == GATING else ""
+    return f"- {gating}`{finding.policy_id}` ({finding.severity}): {finding.message}"
+
+
 def _policy_findings(findings: Iterable[PolicyFinding]) -> Section | None:
     findings = tuple(findings)
-    lines = [
-        f"- {'**GATING** ' if f.severity == GATING else ''}`{f.policy_id}` ({f.severity}): {f.message}"
-        for f in findings
-    ]
+    lines = [_finding_line(f) for f in findings]
     if _gating(findings):
         lines += ["", "**The check failed because of the gating Policy Findings above.**"]
     return ("Policy Findings", "\n".join(lines)) if findings else None
@@ -300,8 +311,8 @@ def _durations_text(forecast: Forecast) -> list[str]:
     ]
 
 
-def _forecast_text(forecast: Forecast, graph_unchanged: bool) -> str:
-    """The section's text, rendered from the Forecast alone."""
+def _forecast_text(forecast: Forecast, graph_unchanged: bool, controls: Sequence[PolicyFinding] = ()) -> str:
+    """The section's text, rendered from the Forecast, then the tier-control findings under `CONTROLS_LEAD`."""
     lines = [SCORES_THE_PLAN, ""] if graph_unchanged else []
     lines.append(
         f"Change Risk Tier: **{_TIER_NAMES[forecast.tier]}** (`{CHANGE_RISK_TIER}` {forecast.change_risk_tier_version})"
@@ -309,6 +320,8 @@ def _forecast_text(forecast: Forecast, graph_unchanged: bool) -> str:
     if forecast.signals:
         lines += ["", *(f"- `{signal.id}`: {signal.message}" for signal in forecast.signals)]
     lines += _durations_text(forecast)
+    if controls:
+        lines += ["", CONTROLS_LEAD, "", *(_finding_line(finding) for finding in controls)]
     return "\n".join(lines)
 
 
@@ -330,14 +343,23 @@ def _comment(
     The Error budget section says nothing about Business Service resilience, so when it is the only
     section the no-change line still comes first. The Change Cost Forecast section is always last, so the
     comment without it is an exact prefix of the comment with it; when no section before it speaks about
-    Business Service resilience, it opens by saying the tier scores the planned change itself.
+    Business Service resilience, it opens by saying the tier scores the planned change itself. Advisory tier-control
+    findings end the forecast section, so everything before it is the comment without them; a gating one, or any
+    with no forecast, stays in Policy Findings.
     """
     records = tuple(records)
+    findings = tuple(findings)
+    controls = (
+        ()
+        if forecast is None
+        else tuple(f for f in findings if f.policy_id.startswith(TIER_CONTROL_PREFIX) and f.severity != GATING)
+    )
+    others = tuple(f for f in findings if f not in controls)
     candidates = (
         _runbook_diffs(base, head, catalog, templates, as_of, records),
         _untested(head, as_of, records),
         _concentration(base, head),
-        _policy_findings(findings),
+        _policy_findings(others),
     )
     sections = [section for section in candidates if section is not None]
     budget = _error_budget(slos, points, as_of)
@@ -351,7 +373,7 @@ def _comment(
         comment = f"{MARKER}\n{lead}{body}\n"
     if forecast is None:
         return comment
-    text = _forecast_text(forecast, graph_unchanged=sections in ([], [budget]))
+    text = _forecast_text(forecast, graph_unchanged=sections in ([], [budget]), controls=controls)
     return f"{comment}\n## {FORECAST_TITLE}\n\n{text}\n"
 
 
@@ -398,6 +420,7 @@ def assess(
     tier_data: Mapping[str, Any] | None = None,
     cost_model: CostModel | None = None,
     base_catalog: Catalog | None = None,
+    labels: Iterable[str] = (),
 ) -> Assessment:
     """Assess the change from `base` to `head`; the same arguments and Policies give the same Assessment.
 
@@ -407,7 +430,8 @@ def assess(
     `change-risk-tier` data, or None when the base has none (then there is no forecast). `cost_model` is the base's
     `cost-model.yaml`, or None when the base has none (then the forecast holds the tier alone). `base_catalog` is the
     base's `services.yaml`, the only source of the forecast's Impact Tolerances (`catalog` never stands in for it);
-    None means no tolerances.
+    None means no tolerances. `labels` are the pull request's label names: only the tier-control Policies read them,
+    and `core.forecast` never receives them, so they never move the tier or the forecast.
     Raises TierResultCount when the Policies' tier results do not fit the tier data.
     Errors from `evaluate` and from rendering the templates pass through unchanged.
     """
@@ -428,6 +452,7 @@ def assess(
         base_planned=base_planned,
         head_planned=head_planned,
         tier_data=tier_data,
+        labels=labels,
     )
     results = evaluate(policy_input)
     tier = score(policy_input, results.tiers)
@@ -435,7 +460,7 @@ def assess(
         None
         if tier is None
         else build_forecast(
-            policy_input,
+            {key: value for key, value in policy_input.items() if key != "labels"},
             tier,
             records=records,
             cost_model=cost_model,

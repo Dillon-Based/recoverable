@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "id": 102,
+      "url": "{api}/repos/octo/demo/labels/bug",
+      "name": "bug",
+      "color": "0e8a16",
+      "default": false,
+      "description": "Something isn't working"
+    },
+    {
+      "id": 105,
+      "url": "{api}/repos/octo/demo/labels/docs",
+      "name": "docs",
+      "color": "0e8a16",
+      "default": false,
+      "description": "Documentation"
+    }
+  ]
+}

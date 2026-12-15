@@ -7,6 +7,7 @@ contract (paths, exit codes, posting, `--policies`) stays in tests/cli/.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from recoverable.adapters.conftest import ConftestEvaluator
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.terraform import planned_resources, planned_values
 from recoverable.cli.inputs import load_inputs
+from recoverable.core import check as check_module
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.check import MARKER, NO_CHANGE, SCORES_THE_PLAN, Assessment, TierResultCount, assess
@@ -159,7 +161,7 @@ def test_tagged_or_untaggable_resources_and_the_committed_plan_give_no_demo_tag_
     assert "demo-tag-missing" not in _ids(_assess(resources=planned_resources(plan)))
 
 
-@pytest.mark.covers("11.6:verify")
+@pytest.mark.covers("11.6:verify", "14.6:verify")
 def test_every_shipped_policy_declares_advisory():
     policies = sorted(
         rego
@@ -167,7 +169,16 @@ def test_every_shipped_policy_declares_advisory():
         if not rego.name.endswith("_test.rego") and rego.name not in ("lib.rego", "change_risk_tier.rego")
     )
     # A new Policy joins this list, so the check below can never pass by finding nothing.
-    assert [rego.stem for rego in policies] == ["catalog", "concentration", "coverage", "demo_tag", "third_party_added"]
+    assert [rego.stem for rego in policies] == [
+        "catalog",
+        "concentration",
+        "coverage",
+        "demo_tag",
+        "third_party_added",
+        "tier_control_canary",
+        "tier_control_deploy_window",
+        "tier_control_rollback_tested",
+    ]
     for rego in policies:
         text = rego.read_text(encoding="utf-8")
         assert 'severity := "advisory"' in text and "gating" not in text, rego.name
@@ -205,9 +216,25 @@ def _tier_data(policies: Path = POLICIES) -> dict | None:
     return load_inputs(tier_data=policies / "change-risk-tier.yaml").tier_data
 
 
-def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES, graph: Graph = BASE) -> Assessment:
+# Labels that show every control, so the forecast's own tests see no tier-control finding (story 14.6 tests those).
+ALL_CONTROLS = ("rollback-tested", "canary", "deploy-window")
+
+
+def _forecast_assess(
+    tmp_path: Path,
+    head: dict,
+    policies: Path = POLICIES,
+    graph: Graph = BASE,
+    *,
+    labels: Iterable[str] = ALL_CONTROLS,
+    base: dict | None = None,
+) -> Assessment:
     path = tmp_path / "head-plan.json"
     path.write_text(json.dumps(head), encoding="utf-8")
+    base_path = plans.COMMITTED_PLAN
+    if base is not None:
+        base_path = tmp_path / "base-plan.json"
+        base_path.write_text(json.dumps(base), encoding="utf-8")
     return assess(
         BASE,
         graph,
@@ -217,9 +244,10 @@ def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES, grap
         templates=TEMPLATES,
         records=RECORDS,
         planned_resources=planned_resources(path),
-        base_planned=planned_values(plans.COMMITTED_PLAN),
+        base_planned=planned_values(base_path),
         head_planned=planned_values(path),
         tier_data=_tier_data(policies),
+        labels=labels,
     )
 
 
@@ -418,3 +446,135 @@ def test_the_forecast_from_the_shipped_policies_dumps_to_identical_canonical_jso
         "unpriced": [],
         "cost": None,
     }
+
+
+# Tier controls from the pull request's labels (story 14.6).
+
+
+def _control_findings(assessment: Assessment) -> list[str]:
+    return [line for line in assessment.comment.splitlines() if line.startswith("- `tier-control-")]
+
+
+def _control(control: str, tier: str, name: str) -> str:
+    return (
+        f"- `tier-control-{control}` (advisory): Change Risk Tier {tier} expects {name}: "
+        f"add the `{control}` label to the pull request once it has one"
+    )
+
+
+HIGH_FINDINGS = [
+    _control("canary", "high", "a canary"),
+    _control("deploy-window", "high", "a staffed deploy window"),
+    _control("rollback-tested", "high", "a tested rollback"),
+]
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_high_change_without_labels_has_three_advisory_tier_control_findings(tmp_path):
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()), labels=())
+
+    assert not assessment.gates
+    assert _control_findings(assessment) == HIGH_FINDINGS
+    assert {f.severity for f in assessment.findings if f.policy_id.startswith("tier-control-")} == {"advisory"}
+
+
+@pytest.mark.covers("14.6:AC-1", "14.6:verify")
+def test_every_label_clears_the_findings_and_leaves_the_tier_signals_and_forecast_json_unchanged(tmp_path):
+    head = plans.with_postgres_replaced(plans.committed())
+
+    bare = _forecast_assess(tmp_path, head, labels=())
+    labelled = _forecast_assess(tmp_path, head, labels=["deploy-window", "canary", "rollback-tested", "bug"])
+
+    assert _control_findings(labelled) == []
+    assert bare.forecast is not None and labelled.forecast is not None
+    assert canonical_json_bytes(bare.forecast.model_dump(mode="json")) == canonical_json_bytes(
+        labelled.forecast.model_dump(mode="json")
+    )
+    # The findings end the forecast section; everything else, the tier and its signals included, is unchanged.
+    assert bare.comment == labelled.comment + "\nExpected controls (advisory):\n\n" + "\n".join(HIGH_FINDINGS) + "\n"
+    assert NO_CHANGE in bare.comment and SCORES_THE_PLAN in bare.comment
+    assert "## Policy Findings" not in bare.comment
+
+
+@pytest.mark.covers("14.6:verify")
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        ((), HIGH_FINDINGS),
+        (("bug", "docs"), HIGH_FINDINGS),
+        (("canary",), [HIGH_FINDINGS[1], HIGH_FINDINGS[2]]),
+        (("rollback-tested", "deploy-window"), [HIGH_FINDINGS[0]]),
+    ],
+    ids=["none", "unrelated", "canary-only", "all-but-canary"],
+)
+def test_each_missing_control_is_one_finding(tmp_path, labels, expected):
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()), labels=labels)
+    assert _control_findings(assessment) == expected
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_medium_change_expects_only_a_tested_rollback(tmp_path):
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_identifier(plans.committed()), labels=())
+
+    assert assessment.forecast is not None and assessment.forecast.tier == "medium"
+    assert _control_findings(assessment) == [_control("rollback-tested", "medium", "a tested rollback")]
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_low_change_expects_no_control(tmp_path):
+    assessment = _forecast_assess(tmp_path, _with_resources("batch"), labels=())
+
+    assert assessment.forecast is not None and assessment.forecast.tier == "low"
+    assert _control_findings(assessment) == []
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_high_tier_from_an_untagged_stateful_replace_has_no_finding_and_no_section(tmp_path):
+    base = plans.with_planned_resource(plans.committed(), "aws_db_instance.stray", None)
+    head = plans.with_planned_resource(plans.committed(), "aws_db_instance.stray", None)
+    head["planned_values"]["root_module"]["resources"][-1]["values"]["storage_encrypted"] = True
+
+    assessment = _forecast_assess(tmp_path, head, base=base, labels=())
+
+    assert assessment.forecast is None
+    assert assessment.comment == f"{MARKER}\n{NO_CHANGE}\n"
+
+
+@pytest.mark.covers("14.6:verify")
+def test_tier_data_without_controls_gives_no_tier_control_finding(tmp_path):
+    old = policies_with_tier_data(tmp_path, lambda d: d.pop("controls"))
+    assert _tier_data(old)["controls"] is None  # ty: ignore[not-subscriptable]
+
+    assessment = _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()), old, labels=())
+
+    assert assessment.forecast is not None and assessment.forecast.tier == "high"
+    assert _control_findings(assessment) == []
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_base_without_tier_data_gives_no_tier_control_finding(tmp_path):
+    assessment = _forecast_assess(
+        tmp_path, plans.with_postgres_replaced(plans.committed()), policies_before_the_tier(tmp_path), labels=()
+    )
+
+    assert assessment.forecast is None and _control_findings(assessment) == []
+
+
+@pytest.mark.covers("14.6:verify")
+def test_core_forecast_never_receives_labels(tmp_path, monkeypatch):
+    seen: list[dict] = []
+    real = check_module.build_forecast
+
+    def spy(policy_input, *args, **kwargs):
+        seen.append(policy_input)
+        return real(policy_input, *args, **kwargs)
+
+    monkeypatch.setattr(check_module, "build_forecast", spy)
+    _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()), labels=["canary"])
+
+    assert len(seen) == 1 and "labels" not in seen[0]
+
+
+@pytest.mark.covers("14.6:verify")
+def test_the_change_risk_tier_policy_never_reads_labels():
+    assert "labels" not in (POLICIES / "change_risk_tier.rego").read_text(encoding="utf-8")

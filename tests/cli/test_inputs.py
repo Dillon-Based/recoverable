@@ -103,6 +103,18 @@ def test_tier_data_from_before_the_combining_rule_still_loads(tmp_path: Path) ->
 
     assert data is not None and data["stateful_types"] == ["aws_db_instance"]
     assert data["large_change_resources"] is None and data["combine"] is None
+    assert data["controls"] is None
+
+
+@pytest.mark.covers("14.6:verify")
+def test_the_shipped_tier_data_maps_each_tier_to_its_controls() -> None:
+    data = load_inputs(tier_data=ROOT / "policies/change-risk-tier.yaml").tier_data
+
+    assert data is not None and data["controls"] == {
+        "low": [],
+        "medium": ["rollback-tested"],
+        "high": ["rollback-tested", "canary", "deploy-window"],
+    }
 
 
 @pytest.mark.covers("14.3:verify")
@@ -258,6 +270,24 @@ def _tier_data_unknown_combine_key(tmp: Path):
     return _tier_data_with_combine(tmp, "{weights: {}}", "combine.weights: ")
 
 
+def _tier_data_with_controls(tmp: Path, controls: str, problem: str):
+    text = f"version: 1\nstateful_types: []\nforce_replace: {{}}\ncontrols: {controls}\n"
+    path = _file(tmp / "change-risk-tier.yaml", text)
+    return {"tier_data": path}, path, problem
+
+
+def _tier_data_unknown_control(tmp: Path):
+    return _tier_data_with_controls(tmp, "{high: [canary, on-call]}", "controls.high.1: ")
+
+
+def _tier_data_unknown_control_tier(tmp: Path):
+    return _tier_data_with_controls(tmp, "{critical: [canary]}", "controls.critical: ")
+
+
+def _tier_data_repeated_control(tmp: Path):
+    return _tier_data_with_controls(tmp, "{high: [canary, canary]}", "repeated control: canary")
+
+
 def _cost_model_bad_yaml(tmp: Path):
     path = _file(tmp / "cost-model.yaml", "durations: [\n")
     return {"cost_model": path}, path, "while parsing"
@@ -354,6 +384,9 @@ def _templates_without_generic_recovery(tmp: Path):
         _tier_data_medium_below_one,
         _tier_data_high_below_medium,
         _tier_data_unknown_combine_key,
+        _tier_data_unknown_control,
+        _tier_data_unknown_control_tier,
+        _tier_data_repeated_control,
         _cost_model_bad_yaml,
         _cost_model_unknown_key,
         _cost_model_low_above_high,

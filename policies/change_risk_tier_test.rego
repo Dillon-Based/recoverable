@@ -21,6 +21,7 @@ _tier_data := {
 	"force_replace": {},
 	"large_change_resources": 3,
 	"combine": {"points": _points, "thresholds": {"medium": 2, "high": 3}},
+	"controls": {"low": [], "medium": ["rollback-tested"], "high": ["rollback-tested", "canary", "deploy-window"]},
 }
 
 _postgres(action) := {

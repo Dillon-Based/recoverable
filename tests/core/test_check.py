@@ -568,3 +568,53 @@ def test_a_range_that_rounds_to_one_figure_prints_one_figure():
     assert check._duration(duration) == "360 s (lower bound (aborted), record `01M95KKAG0F1XT0RE00000000N`)"
     wider = Duration(low_s=359.9, high_s=360.0, source=source)
     assert check._duration(wider).startswith("359.9\u2013360 s ")
+
+
+# Tier-control findings end the forecast section (story 14.6).
+
+CANARY = PolicyFinding(
+    "tier-control-canary",
+    "1.0.0",
+    "advisory",
+    "Change Risk Tier high expects a canary: add the `canary` label to the pull request once it has one",
+)
+CONTROLS = f"\nExpected controls (advisory):\n\n- `{CANARY.policy_id}` (advisory): {CANARY.message}\n"
+
+
+@pytest.mark.covers("14.6:AC-2", "14.6:verify")
+@pytest.mark.parametrize(
+    ("head", "findings"),
+    [(BASE, ()), (HEAD, (ADVISORY,))],
+    ids=["graph-unchanged", "graph-change-and-findings"],
+)
+def test_tier_control_findings_end_the_forecast_section_and_change_nothing_before_it(head, findings):
+    without = _forecast(head, findings=findings)
+    with_controls = _forecast(head, findings=(*findings, CANARY))
+
+    assert with_controls.comment == without.comment + CONTROLS
+    assert CANARY in with_controls.findings and not with_controls.gates
+    if head is BASE:
+        assert with_controls.comment.startswith(f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n")
+        assert "## Policy Findings" not in with_controls.comment
+
+
+@pytest.mark.covers("14.6:verify")
+def test_without_a_forecast_a_tier_control_finding_falls_back_to_policy_findings():
+    assessment = _forecast(tiers=(), tier_data=None, findings=(CANARY,))
+
+    assert assessment.forecast is None
+    assert (
+        assessment.comment == f"{MARKER}\n\n## Policy Findings\n\n- `{CANARY.policy_id}` (advisory): {CANARY.message}\n"
+    )
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_gating_tier_control_finding_stays_in_policy_findings_and_says_the_check_failed():
+    gating = PolicyFinding(CANARY.policy_id, CANARY.version, "gating", CANARY.message)
+    assessment = _forecast(findings=(gating,))
+
+    assert assessment.gates
+    policy_findings = assessment.comment.split("## Policy Findings\n\n")[1].split("\n## ")[0]
+    assert f"- **GATING** `{gating.policy_id}` (gating): {gating.message}" in policy_findings
+    assert "The check failed because of the gating Policy Findings above." in policy_findings
+    assert "Expected controls (advisory):" not in assessment.comment

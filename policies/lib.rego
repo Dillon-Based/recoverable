@@ -33,3 +33,19 @@ added_third_parties contains c.id if {
 	c.third_party
 	not c.id in {x.id | some x in input.base.components}
 }
+
+# The tier-control Policies: the Change Risk Tier, when the change-risk-tier Policy gave its result for a change to
+# a Component, if that tier expects the control's label and the pull request does not have it. The tier comes from
+# the Policy's result, never from `tier` alone, which is defined for a stateful change even with incomplete tier data.
+missing_control(control) := result.tier if {
+	count(input.changed_components) > 0
+	some result in data.recoverable.change_risk_tier.deny
+	control in input.change_risk_tier.controls[result.tier]
+	not control in {label | some label in input.labels}
+}
+
+# The tier-control finding's message: the tier, the control and the label to add.
+control_message(tier, control, name) := sprintf(
+	"Change Risk Tier %s expects %s: add the `%s` label to the pull request once it has one",
+	[tier, name, control],
+)

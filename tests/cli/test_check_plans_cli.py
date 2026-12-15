@@ -15,7 +15,7 @@ import yaml
 
 from tests.support import plans
 from tests.support.base_dir import base_dir
-from tests.support.github_replay import COMMENTS, Replay
+from tests.support.github_replay import COMMENTS, LABELS, Replay
 from tests.support.policies import (
     policies_before_the_tier,
     policies_with_tier_data,
@@ -30,6 +30,16 @@ OBSERVED = ESTATE / "observed.json"
 CATALOG = ROOT / "tests/fixtures/services-180.yaml"
 AS_OF = "2026-12-07T12:00:00Z"
 MARKER = "<!-- recoverable:resilience-check -->"
+# A run without --post-to has no labels, so a High forecast section ends with every control the tier expects (14.6).
+HIGH_CONTROLS = (
+    "\nExpected controls (advisory):\n\n"
+    "- `tier-control-canary` (advisory): Change Risk Tier high expects a canary: "
+    "add the `canary` label to the pull request once it has one\n"
+    "- `tier-control-deploy-window` (advisory): Change Risk Tier high expects a staffed deploy window: "
+    "add the `deploy-window` label to the pull request once it has one\n"
+    "- `tier-control-rollback-tested` (advisory): Change Risk Tier high expects a tested rollback: "
+    "add the `rollback-tested` label to the pull request once it has one\n"
+)
 
 pytestmark = pytest.mark.p1
 
@@ -242,6 +252,9 @@ def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
     )
 
 
+LABELS_LIST = f"{LABELS}?per_page=100"
+
+
 def _post(head: Path, base: Path, api: str) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL")}
     env.update(GITHUB_TOKEN="tok", GITHUB_API_URL=api)
@@ -276,7 +289,8 @@ def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upser
     head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
     copy = base_dir(tmp_path, policies=promoted_policies(tmp_path))
     list_url = f"{COMMENTS}?per_page=100"
-    replay = Replay("", {("GET", list_url): ["list-empty"], ("POST", COMMENTS): ["create"]})
+    labels = ("GET", LABELS_LIST)
+    replay = Replay("", {labels: ["list-empty"], ("GET", list_url): ["list-empty"], ("POST", COMMENTS): ["create"]})
     server, api = replay.serve()
     try:
         posted = _post(head, copy, api)
@@ -285,7 +299,7 @@ def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upser
     assert posted.returncode == 1 and "GATING" in posted.stdout
     assert replay.requests[-1][:2] == ("POST", COMMENTS) and replay.requests[-1][2] == {"body": posted.stdout}
 
-    replay = Replay("", {("GET", list_url): ["forbidden"]})
+    replay = Replay("", {labels: ["list-empty"], ("GET", list_url): ["forbidden"]})
     server, api = replay.serve()
     try:
         failed = _post(head, copy, api)
@@ -320,7 +334,7 @@ def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comm
     assert section.startswith("\n## Change Cost Forecast\n\n")
     assert "Change Risk Tier: **High**" in section
     assert section.endswith(
-        "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n"
+        "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n" + HIGH_CONTROLS
     )
 
 
@@ -375,8 +389,10 @@ def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_th
     assert tier_only.returncode == 0 and with_durations.returncode == 0, with_durations.stderr
     assert "Failure Scenario durations" not in tier_only.stdout
     assert "Minutes beyond Impact Tolerance" not in tier_only.stdout and "Unpriced" not in tier_only.stdout
-    assert with_durations.stdout.startswith(tier_only.stdout.removesuffix("\n"))
-    added = with_durations.stdout.removeprefix(tier_only.stdout)
+    assert tier_only.stdout.endswith(HIGH_CONTROLS) and with_durations.stdout.endswith(HIGH_CONTROLS)
+    tier = tier_only.stdout.removesuffix(HIGH_CONTROLS)
+    assert with_durations.stdout.startswith(tier.removesuffix("\n"))
+    added = with_durations.stdout.removeprefix(tier)
     assert added.startswith("\nFailure Scenario durations, each with its source:\n")
     durations = added.split("Minutes beyond Impact Tolerance")[0]
     rows = [line for line in durations.splitlines() if line.startswith("| `")]
@@ -448,7 +464,7 @@ def test_a_bad_scenario_beyond_tolerance_shows_the_minutes_for_each_business_ser
         f"| `make-a-payment` | `config-svc` | {cells}",
         f"| `view-balance` | `config-svc` | {cells}",
     ]
-    assert result.stdout.endswith(FLAGS)
+    assert result.stdout.endswith(FLAGS + HIGH_CONTROLS)
 
 
 def _section(result: subprocess.CompletedProcess[str]) -> str:
@@ -520,7 +536,7 @@ def test_the_shipped_cost_model_prints_every_money_figure_labelled_beside_each_b
         assert MONEY.fullmatch(cells[2]), line
         assert len(cells) == 5 and all(cell.endswith(" min") for cell in cells[3:]), line
     assert "whole likely weight moves to bad" in result.stdout
-    assert result.stdout.endswith(FLAGS)
+    assert result.stdout.endswith(FLAGS + HIGH_CONTROLS)
 
 
 @pytest.mark.covers("14.5:verify")
@@ -533,7 +549,7 @@ def test_a_base_without_pricing_gives_the_section_without_the_cost_block(tmp_pat
     assert old.returncode == 0 and priced.returncode == 0, old.stderr + priced.stderr
     assert "USD" not in old.stdout and "Cost at Risk" not in old.stdout
     before, _, after = priced.stdout.partition("\nCost at Risk")
-    assert after and old.stdout == before + "\n" + FLAGS
+    assert after and old.stdout == before + "\n" + FLAGS + HIGH_CONTROLS
 
 
 @pytest.mark.covers("14.5:verify")
@@ -547,3 +563,123 @@ def test_pricing_that_is_invalid_exits_1_naming_the_file_and_prints_nothing(tmp_
 
     assert result.returncode == 1 and result.stdout == ""
     assert f"{cost_model}: not valid cost model" in result.stderr and "Traceback" not in result.stderr
+
+
+# Tier controls from the pull request's labels (story 14.6).
+
+
+def _post_with_labels(tmp_path: Path, labels: list[str]) -> tuple[subprocess.CompletedProcess[str], Replay]:
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    routes = {
+        ("GET", LABELS_LIST): labels,
+        ("GET", f"{LABELS_LIST}&page=2"): ["labels-page-two"],
+        ("GET", f"{COMMENTS}?per_page=100"): ["list-empty"],
+        ("POST", COMMENTS): ["create"],
+    }
+    replay = Replay("", routes)
+    server, api = replay.serve()
+    try:
+        return _post(head, DEFAULT_BASE, api), replay
+    finally:
+        server.shutdown()
+
+
+def _tier_controls(comment: str) -> list[str]:
+    return [line for line in comment.splitlines() if line.startswith("- `tier-control-")]
+
+
+@pytest.mark.covers("14.6:AC-1", "14.6:AC-2", "14.6:verify")
+def test_the_three_labels_clear_the_tier_control_findings_and_change_nothing_in_the_forecast(tmp_path):
+    # labels-page-one and labels-page-two hold rollback-tested, bug, deploy-window and canary.
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    labelled, labelled_replay = _post_with_labels(tmp_path / "a", ["labels-page-one"])
+    bare, _ = _post_with_labels(tmp_path / "b", ["list-empty"])
+
+    assert labelled.returncode == 0, labelled.stderr
+    assert bare.returncode == 0, bare.stderr
+    assert [t for m, t, _ in labelled_replay.requests if m == "GET"][:2] == [LABELS_LIST, f"{LABELS_LIST}&page=2"]
+    assert _tier_controls(labelled.stdout) == []
+    assert [line.split("`")[1] for line in _tier_controls(bare.stdout)] == [
+        "tier-control-canary",
+        "tier-control-deploy-window",
+        "tier-control-rollback-tested",
+    ]
+    assert all("(advisory)" in line and "Change Risk Tier high" in line for line in _tier_controls(bare.stdout))
+    assert "Change Risk Tier: **High**" in labelled.stdout
+    # The findings end the forecast section; the rest of the comment is the labelled one, byte for byte.
+    assert bare.stdout == labelled.stdout + HIGH_CONTROLS
+    assert (
+        f"{MARKER}\nNo change to the resilience of any Business Service.\n\n## Change Cost Forecast\n\n" in bare.stdout
+    )
+    assert "The Change Risk Tier scores the planned resource changes themselves" in bare.stdout
+    assert "## Policy Findings" not in bare.stdout
+
+
+@pytest.mark.covers("14.6:verify")
+def test_unrelated_labels_leave_every_expected_control_missing(tmp_path):
+    result, _ = _post_with_labels(tmp_path, ["labels-unrelated"])
+
+    assert result.returncode == 0, result.stderr
+    assert len(_tier_controls(result.stdout)) == 3
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_local_run_without_post_to_reports_every_expected_control_missing(tmp_path):
+    result = _from_plans(_write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())))
+
+    assert result.returncode == 0, result.stderr
+    assert len(_tier_controls(result.stdout)) == 3
+
+
+@pytest.mark.covers("14.6:verify")
+@pytest.mark.parametrize("answer", ["forbidden", None], ids=["403", "unrecorded-404"])
+def test_a_failed_labels_call_exits_1_naming_the_pull_request_and_prints_and_posts_nothing(tmp_path, answer):
+    routes = {("GET", LABELS_LIST): [answer]} if answer else {}
+    replay = Replay("", routes)
+    server, api = replay.serve()
+    try:
+        result = _post(
+            _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
+        )
+    finally:
+        server.shutdown()
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert "could not read the labels of octo/demo#7" in result.stderr and "Traceback" not in result.stderr
+    assert [m for m, _, _ in replay.requests] == ["GET"]
+
+
+@pytest.mark.covers("14.6:verify")
+def test_an_unreadable_labels_page_exits_1_naming_the_pull_request(tmp_path):
+    replay = Replay("", {("GET", LABELS_LIST): ["runs-empty"]})  # an object, not a list of labels
+    server, api = replay.serve()
+    try:
+        result = _post(
+            _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
+        )
+    finally:
+        server.shutdown()
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert "octo/demo#7" in result.stderr
+
+
+@pytest.mark.covers("14.6:verify")
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: d["controls"].update(high=["rollback-tested", "on-call"]),
+        lambda d: d["controls"].update(critical=["canary"]),
+        lambda d: d["controls"].update(high="canary"),
+    ],
+    ids=["unknown-label", "unknown-tier", "not-a-list"],
+)
+def test_bad_controls_in_the_tier_data_exit_1_naming_the_file_and_print_nothing(tmp_path, edit):
+    policies = policies_with_tier_data(tmp_path, edit)
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    result = _from_plans(head, base=base_dir(tmp_path, policies=policies))
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert "change-risk-tier.yaml" in result.stderr and "Traceback" not in result.stderr
