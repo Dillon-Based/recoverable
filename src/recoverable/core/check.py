@@ -12,12 +12,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
+from recoverable.core.forecast import compare_fallback
 from recoverable.core.forecast import forecast as build_forecast
 from recoverable.core.forecast_section import FORECAST_TITLE, percent, render
 from recoverable.core.forecast_section import SCORES_THE_PLAN as SCORES_THE_PLAN
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
-from recoverable.core.model.forecast import CostModel, Forecast
+from recoverable.core.model.forecast import CostModel, FallbackComparison, Forecast
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import (
     CHANGE_RISK_TIER,
@@ -278,6 +279,16 @@ def score(
         )
     )
     return Scored(tuple(results.findings), forecast)
+
+
+def compare(without: Scored, with_fallback: Scored, *, as_of: datetime, what_if_record_id: str) -> FallbackComparison:
+    """What a fallback would save: one change scored without and with a hypothetical Experiment Record.
+
+    Raises ValueError when either side has no priced Forecast.
+    """
+    if without.forecast is None or with_fallback.forecast is None:
+        raise ValueError("the change has no Forecast to compare")
+    return compare_fallback(without.forecast, with_fallback.forecast, as_of=as_of, what_if_record_id=what_if_record_id)
 
 
 def assess(

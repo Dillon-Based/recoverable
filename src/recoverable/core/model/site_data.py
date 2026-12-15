@@ -4,7 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from recoverable.core.model.forecast import BeyondTolerance, Duration, Money, ServiceBreach, Tier
+from recoverable.core.model.forecast import (
+    BeyondTolerance,
+    CostDifference,
+    Duration,
+    DurationLabel,
+    Money,
+    ServiceBreach,
+    Tier,
+)
 from recoverable.core.model.graph import Basis
 from recoverable.core.model.types import KebabId, UtcDatetime, VersionOne
 
@@ -164,6 +172,54 @@ class ForecastView(_Frozen):
     pairs: tuple[ForecastPairView, ...]
 
 
+class FallbackSource(_Frozen):
+    """A Forecast's DurationSource, except that it may say `hypothetical`: no Experiment measured that duration."""
+
+    label: DurationLabel | Literal["hypothetical"]
+    record_id: str | None
+    keys: tuple[str, ...]
+    note: str | None
+
+
+class FallbackDuration(_Frozen):
+    low_s: float
+    high_s: float
+    source: FallbackSource
+
+
+class FallbackPairView(_Frozen):
+    business_service: KebabId
+    component: KebabId
+    contained: FallbackDuration
+    likely: FallbackDuration
+    bad: FallbackDuration
+
+
+class FallbackSideView(_Frozen):
+    """One side of the comparison: its tier, expected cost, minutes beyond Impact Tolerance and durations."""
+
+    tier: Tier
+    expected: Money
+    services: tuple[ServiceBreach, ...]
+    services_without_pricing: tuple[KebabId, ...]
+    pairs: tuple[FallbackPairView, ...]
+
+
+class FallbackView(_Frozen):
+    """What a fallback would save: one change forecast without and with a hypothetical Experiment Record.
+
+    `what_if_record_id` is not in the Evidence Ledger, and `difference` is the expected cost without the fallback
+    less the expected cost with it.
+    """
+
+    as_of: UtcDatetime
+    what_if_record_id: str
+    currency: str
+    without_fallback: FallbackSideView
+    with_fallback: FallbackSideView
+    difference: CostDifference
+
+
 class SiteData(_Frozen):
     schema_version: VersionOne
     as_of: UtcDatetime
@@ -177,3 +233,4 @@ class SiteData(_Frozen):
     controls: tuple[ControlView, ...]
     slos: tuple[SloView, ...]
     forecasts: tuple[ForecastView, ...]  # by `as_of`, then record id
+    fallback: FallbackView | None  # None when there is no comparison file

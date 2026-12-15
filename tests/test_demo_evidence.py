@@ -25,6 +25,8 @@ def session(tmp_path, monkeypatch):
     Path("state").mkdir()
     Path("state/graph.json").write_text("{}")
     Path("source.py").write_text("# original source\n")
+    Path("what-if").mkdir()
+    Path("what-if/redis-fallback-forecast.json").write_text("{}")
     subprocess.run(["git", "add", "."], check=True)
     subprocess.run(
         ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "baseline"],
@@ -53,6 +55,7 @@ def session(tmp_path, monkeypatch):
             )
             # Real demo output is dirty by design even with a clean source checkout.
             Path("state/graph.json").write_text('{"basis":"state"}')
+            Path("what-if/redis-fallback-forecast.json").write_text('{"changed":true}')
             record = Path("evidence/ledger/new-discovery.jsonl")
             record.parent.mkdir(parents=True, exist_ok=True)
             record.write_text("{}\n")

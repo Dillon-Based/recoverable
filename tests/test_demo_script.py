@@ -152,6 +152,7 @@ DEMO_STUBS = {
     '  "configure get credential_process --profile recoverable-terraform")\n'
     '    [[ -n "${STUB_TF_PROFILE:-}" ]] || exit 1; echo "aws configure export-credentials --profile default" ;;\n'
     "esac\n",
+    "conftest": "exit 0\n",
     "docker": "exit 0\n",
     "git": DEMO_LOG,
     "npm": DEMO_NPM,
@@ -208,12 +209,13 @@ def test_a_full_run_calls_each_step_once_in_order_and_exits_zero(repo_root: Path
         "recoverable discover",
         "recoverable runbooks",
         *(f"recoverable experiment {component}" for component in TARGETS),
+        "recoverable forecast --what-if",
         "recoverable report",
     ]
     seen = [step for call in calls for step in steps if f"uv run {step}" in call and not call.startswith("git")]
     assert seen == steps
     assert "forced-abort" not in " ".join(calls) and "--variant" not in " ".join(calls)
-    assert "make demo-down" in result.stdout and "git add" in result.stdout
+    assert "make demo-down" in result.stdout and "git add evidence/ledger runbooks state what-if" in result.stdout
 
 
 @pytest.mark.p1

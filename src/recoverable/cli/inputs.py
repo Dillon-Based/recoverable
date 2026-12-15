@@ -6,7 +6,7 @@ A command asks for what it needs in one call, so either every input is usable or
     render(inputs.graph, inputs.catalog, inputs.records, ...)
 
 The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates, tier data,
-cost model, then the forecast input set under `base` (Evidence Ledger, tier data, SLOs, SLI points, cost model,
+cost model, fallback comparison, then the forecast input set under `base` (Evidence Ledger, tier data, SLOs, SLI points, cost model,
 observed edges, base Catalog);
 the first unusable one is reported (the catalog reports every one of its own errors).
 Reading an input that was not asked for raises NotRequested, a programming error.
@@ -31,7 +31,7 @@ from recoverable.cli.errors import UnusableInput
 from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.model.catalog import Catalog, CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
-from recoverable.core.model.forecast import CostModel, TierData
+from recoverable.core.model.forecast import CostModel, FallbackComparison, TierData
 from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
@@ -125,6 +125,11 @@ class Inputs:
         return self._get("cost_model")
 
     @property
+    def fallback(self) -> FallbackComparison | None:
+        """The committed with- and without-fallback comparison; None when the file does not exist."""
+        return self._get("fallback")
+
+    @property
     def policies(self) -> Path:
         """The base's Policies directory, which Conftest reads; only its tier data is loaded here."""
         return self._get("policies")
@@ -153,6 +158,7 @@ def load_inputs(
     runbook_templates: Path | None = None,
     tier_data: Path | None = None,
     cost_model: Path | None = None,
+    fallback: Path | None = None,
     base: Path | None = None,
 ) -> Inputs:
     """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
@@ -192,6 +198,8 @@ def load_inputs(
         values["tier_data"] = None if data is None else data.model_dump(mode="json")
     if cost_model is not None:
         values["cost_model"] = _optional_yaml(cost_model, CostModel, "cost model")
+    if fallback is not None:
+        values["fallback"] = _optional_json(fallback, FallbackComparison)
     if base is not None:
         values.update(_forecast_inputs(base))
     return Inputs(values)
@@ -215,8 +223,13 @@ def _forecast_inputs(base: Path) -> dict[str, Any]:
 
 
 def _observed(path: Path) -> Observed | None:
+    return _optional_json(path, Observed)
+
+
+def _optional_json[M: BaseModel](path: Path, model: type[M]) -> M | None:
+    """The JSON file at `path` as `model`; None when it does not exist."""
     try:
-        return Observed.model_validate_json(path.read_bytes())
+        return model.model_validate_json(path.read_bytes())
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:

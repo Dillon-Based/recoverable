@@ -18,10 +18,12 @@ from recoverable.core.model.forecast import (
     AppliedWeights,
     BeyondTolerance,
     CostAtRisk,
+    CostDifference,
     CostModel,
     CreditStep,
     Duration,
     DurationSource,
+    FallbackComparison,
     Forecast,
     Money,
     Pricing,
@@ -85,6 +87,31 @@ def forecast(
             irreversible = any(signal.id == IRREVERSIBLE for signal in fields["signals"])
             fields["cost"] = _cost_at_risk(durations, cost_model.pricing, tier.tier, irreversible)
     return Forecast.model_validate(fields)
+
+
+def compare_fallback(
+    without: Forecast, with_fallback: Forecast, *, as_of: datetime, what_if_record_id: str
+) -> FallbackComparison:
+    """Both Forecasts of one change and the expected cost the fallback saves; ValueError when either is unpriced.
+
+    The difference is taken at the low inputs and at the high inputs, never across opposite ends, which would mix
+    assumptions; either may be the smaller, so they are stored in order.
+    """
+    before, after = without.cost, with_fallback.cost
+    if before is None or after is None:
+        raise ValueError("the change has no Cost at Risk to compare: the cost model needs pricing and a priced pair")
+    low, high = sorted(
+        (round(before.expected.low - after.expected.low, 2), round(before.expected.high - after.expected.high, 2))
+    )
+    unmeasured = "unmeasured" in (before.expected.label, after.expected.label)
+    return FallbackComparison(
+        schema_version=1,
+        as_of=as_of,
+        what_if_record_id=what_if_record_id,
+        without_fallback=without,
+        with_fallback=with_fallback,
+        difference=CostDifference(low=low, high=high, label="unmeasured" if unmeasured else "assumed"),
+    )
 
 
 def _durations(

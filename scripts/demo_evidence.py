@@ -20,7 +20,7 @@ COMBINED = "7.6:verify"
 TEARDOWN = ("1.1:AC-3", "1.10:AC-1")
 TRACE_BUCKET = "1.9:AC-4"
 LEDGER = Path("evidence/ledger")
-GENERATED = ("state/graph.json", "state/observed.json")
+GENERATED = ("state/graph.json", "state/observed.json", "what-if/redis-fallback-forecast.json")
 
 
 def git(*args: str) -> str:

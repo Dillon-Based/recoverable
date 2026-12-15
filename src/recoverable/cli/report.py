@@ -25,12 +25,15 @@ def report(
     controls: Path,
     slos: Path,
     sli: Path,
+    fallback: Path,
 ) -> None:
     """Write `out/data/site-data.json` and `out/index.html`; nothing unless every input is usable.
 
     A missing `ledger` is an empty one: every Critical Dependency is Untested.
     """
-    inputs = load_inputs(catalog=catalog, graph=graph, ledger=ledger, controls=controls, slos=slos, sli=sli)
+    inputs = load_inputs(
+        catalog=catalog, graph=graph, ledger=ledger, controls=controls, slos=slos, sli=sli, fallback=fallback
+    )
     template = templates / TEMPLATE
     try:
         sources = {TEMPLATE: template.read_text(encoding="utf-8")}
@@ -46,6 +49,7 @@ def report(
                 control_map=inputs.control_map,
                 slos=inputs.slos,
                 points=inputs.sli_points,
+                fallback=inputs.fallback,
             )
         )
         # The page is a function of the written file, so render from it re-parsed.
@@ -74,6 +78,7 @@ def register(commands: flags.Commands) -> None:
     flags.add_controls(report)
     flags.add_slos(report)
     flags.add_sli(report)
+    flags.add_fallback(report)
     flags.add_as_of(report, required=True)
     report.add_argument(
         "--templates",
@@ -96,4 +101,5 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         controls=args.controls,
         slos=args.slos,
         sli=args.sli,
+        fallback=args.fallback,
     )

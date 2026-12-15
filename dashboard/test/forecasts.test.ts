@@ -2,7 +2,17 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
-import { NO_COST, NO_DURATIONS, NO_FORECASTS, NO_TOLERANCE, render, STAND_IN, UNMATCHED } from "../src/render";
+import {
+  HYPOTHETICAL,
+  NO_COST,
+  NO_DURATIONS,
+  NO_FALLBACK,
+  NO_FORECASTS,
+  NO_TOLERANCE,
+  render,
+  STAND_IN,
+  UNMATCHED,
+} from "../src/render";
 import { button, currentView, region, views } from "./support/dom";
 
 function fixture(): SiteData {
@@ -125,8 +135,65 @@ describe("forecasts view", () => {
     open();
     const wraps = [...root.querySelectorAll<HTMLElement>(".table-scroll")];
     expect(wraps.map((w) => [w.getAttribute("aria-label"), w.tabIndex])).toEqual([
+      ["Redis fallback cost", 0],
+      ["Redis fallback durations", 0],
       ["PR #41 durations", 0],
       ["PR #41 cost", 0],
     ]);
+  });
+});
+
+describe("redis fallback comparison", () => {
+  const fallbackRows = () => rows("Redis fallback cost");
+
+  it("shows both tiers, expected costs and the difference, each beside its minutes beyond tolerance", () => {
+    open();
+    const [without, withIt, difference] = fallbackRows();
+    expect(cells(without).slice(0, 3)).toEqual(["Without fallback", "Medium", "USD 30.57\u2013927.98 (assumed)"]);
+    expect(cells(withIt).slice(0, 3)).toEqual([
+      "With hypothetical fallback",
+      "Low",
+      "USD 2.21\u2013116.88 (assumed)",
+    ]);
+    expect(cells(difference).slice(0, 3)).toEqual([
+      "Difference (without \u2212 with)",
+      "",
+      "USD 28.36\u2013811.10 (assumed)",
+    ]);
+    const lines = (row: HTMLElement) => [...row.querySelectorAll(".breach div")].map((d) => d.textContent);
+    expect(lines(without)).toEqual(["Contained 0.2 min", "Likely 0.7\u20136.2 min", "Bad 4.2\u20139.2 min"]);
+    expect(lines(withIt)[0]).toBe("Contained 0 min");
+    expect(lines(difference)).toEqual([
+      ...lines(without).map((l) => `Without: ${l}`),
+      ...lines(withIt).map((l) => `With: ${l}`),
+    ]);
+  });
+
+  it("labels only the with-fallback duration hypothetical, and links only the ledger record", () => {
+    open();
+    expect(root.querySelector(".fallback .hypothetical")?.textContent).toBe(HYPOTHETICAL);
+    const [without, withIt] = rows("Redis fallback durations");
+    expect(without.querySelector(".contained")?.textContent).toBe("62.5 s (measured)");
+    expect(withIt.querySelector(".contained")?.textContent).toBe("23 s (hypothetical)");
+    const labelled = [...root.querySelectorAll("td")].filter((c) => c.textContent?.includes("(hypothetical)"));
+    expect(labelled).toHaveLength(1);
+    expect(without.querySelector(".source a.record-link")).not.toBeNull();
+    expect(withIt.querySelector(".source a")).toBeNull();
+    expect(withIt.querySelector(".source")?.textContent).toContain("not in the Evidence Ledger");
+  });
+
+  it("sits above the record tables", () => {
+    open();
+    const first = root.querySelector(".forecasts article")!;
+    expect(first.className).toBe("fallback");
+  });
+
+  it("says there is no comparison when the export has none", () => {
+    const data = fixture();
+    data.fallback = null;
+    open(data);
+    expect(root.querySelector(".no-fallback")?.textContent).toBe(NO_FALLBACK);
+    expect(root.querySelector(".fallback")).toBeNull();
+    expect(blocks()).toHaveLength(2);
   });
 });

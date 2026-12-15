@@ -2,12 +2,14 @@ import type {
   ComponentRisk,
   ControlView,
   DependencyView,
-  Duration,
+  FallbackSideView,
+  FallbackView,
   ForecastCostView,
   ForecastPairView,
   ForecastView,
   MeasuredView,
   Money,
+  ServiceBreach,
   SiteData,
   SloView,
 } from "./generated/site-data";
@@ -342,6 +344,9 @@ export const NO_DURATIONS = "No durations recorded";
 export const NO_COST = "No cost recorded";
 export const UNMATCHED = "Unmatched";
 export const NO_TOLERANCE = "No Impact Tolerance";
+export const NO_FALLBACK = "No with- and without-fallback comparison in the export";
+export const HYPOTHETICAL =
+  "Hypothetical: no Experiment has measured a redis fallback. The with-fallback figures rest on a hand-written record that is not in the Evidence Ledger.";
 
 const SCENARIO_NAMES = { contained: "Contained", likely: "Likely", bad: "Bad" } as const;
 type Scenario = keyof typeof SCENARIO_NAMES;
@@ -367,14 +372,18 @@ function minutes(seconds: number): string {
   return value < 0.1 ? "<0.1" : oneDecimal(value);
 }
 
-function predicted(duration: Duration): string {
+function predicted(duration: {
+  low_s: number;
+  high_s: number;
+  source: { label: string; note?: string | null };
+}): string {
   const { label, note } = duration.source;
   const figure = span(oneDecimal(duration.low_s), oneDecimal(duration.high_s));
   return `${figure} s (${note ? `${label}; ${note}` : label})`;
 }
 
 /** Both ends of the range, even when equal, then its label. */
-function money(value: Money, currency: string): string {
+function money(value: Pick<Money, "low" | "high" | "label">, currency: string): string {
   const format = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${currency} ${format(value.low)}\u2013${format(value.high)} (${value.label})`;
 }
@@ -438,6 +447,34 @@ function pairTable(doc: Document, pr: number, pairs: ForecastPairView[]): HTMLEl
   return table(doc, `PR #${pr} durations`, headings, rows);
 }
 
+/** One line per scenario the service has a figure for: its minutes beyond Impact Tolerance. */
+function breachLines(service: ServiceBreach, scenarios: Scenario[], prefix = ""): string[] {
+  return scenarios.flatMap((scenario) => {
+    const beyond = service[scenario];
+    if (beyond === null) return [];
+    const figure = span(minutes(beyond.low_s), minutes(beyond.high_s));
+    return [`${prefix}${SCENARIO_NAMES[scenario]} ${figure} min`];
+  });
+}
+
+function breachCell(doc: Document, lines: string[]): HTMLTableCellElement {
+  const cell = el(doc, "td", undefined, "breach");
+  if (lines.length === 0) cell.textContent = NO_TOLERANCE;
+  else cell.append(...lines.map((line) => el(doc, "div", line)));
+  return cell;
+}
+
+function unpricedNotes(doc: Document, services: string[]): HTMLElement[] {
+  return services.map((service) =>
+    el(
+      doc,
+      "p",
+      `${service} has no pricing entry, so no lost payments, support load or SLA credits are priced for it.`,
+      "unpriced",
+    ),
+  );
+}
+
 /** Money and the minutes beyond Impact Tolerance, in the same row. */
 function costBlock(doc: Document, pr: number, cost: ForecastCostView): HTMLElement[] {
   // The export carries no scenario weights, so the expected cost shows all three breaches.
@@ -450,30 +487,11 @@ function costBlock(doc: Document, pr: number, cost: ForecastCostView): HTMLEleme
     const heading = el(doc, "th", name);
     heading.scope = "row";
     row.append(heading, el(doc, "td", money(value, cost.currency), "money"));
-    for (const service of cost.services) {
-      const cell = el(doc, "td", undefined, "breach");
-      const lines = scenarios.flatMap((scenario) => {
-        const beyond = service[scenario];
-        if (beyond === null) return [];
-        const figure = span(minutes(beyond.low_s), minutes(beyond.high_s));
-        return [el(doc, "div", `${SCENARIO_NAMES[scenario]} ${figure} min`)];
-      });
-      if (lines.length === 0) cell.textContent = NO_TOLERANCE;
-      else cell.append(...lines);
-      row.append(cell);
-    }
+    for (const service of cost.services) row.append(breachCell(doc, breachLines(service, scenarios)));
     return row;
   });
   const headings = ["Figure", "Cost", ...cost.services.map((s) => `${s.business_service} beyond tolerance`)];
-  const notes = cost.services_without_pricing.map((service) =>
-    el(
-      doc,
-      "p",
-      `${service} has no pricing entry, so no lost payments, support load or SLA credits are priced for it.`,
-      "unpriced",
-    ),
-  );
-  return [table(doc, `PR #${pr} cost`, headings, rows), ...notes];
+  return [table(doc, `PR #${pr} cost`, headings, rows), ...unpricedNotes(doc, cost.services_without_pricing)];
 }
 
 function forecastBlock(doc: Document, forecast: ForecastView): HTMLElement {
@@ -493,10 +511,94 @@ function forecastBlock(doc: Document, forecast: ForecastView): HTMLElement {
   return block;
 }
 
+/** Both sides' expected cost and tier, then the difference, each money figure beside its minutes beyond tolerance. */
+function fallbackCost(doc: Document, fallback: FallbackView): HTMLElement {
+  const { without_fallback: without, with_fallback: withIt, currency } = fallback;
+  const services = without.services.map((s) => s.business_service);
+  const breachesOf = (side: FallbackSideView, id: string, prefix?: string) => {
+    const service = side.services.find((s) => s.business_service === id);
+    return service ? breachLines(service, SCENARIOS, prefix) : [];
+  };
+  const row = (name: string, tier: string, cost: string, lines: (service: string) => string[]) => {
+    const node = el(doc, "tr");
+    const heading = el(doc, "th", name);
+    heading.scope = "row";
+    node.append(heading, el(doc, "td", tier, "tier"), el(doc, "td", cost, "money"));
+    for (const service of services) node.append(breachCell(doc, lines(service)));
+    return node;
+  };
+  const side = (name: string, value: FallbackSideView) =>
+    row(name, TIER_NAMES[value.tier], money(value.expected, currency), (id) => breachesOf(value, id));
+  const rows = [
+    side("Without fallback", without),
+    side("With hypothetical fallback", withIt),
+    row("Difference (without \u2212 with)", "", money(fallback.difference, currency), (id) => [
+      ...breachesOf(without, id, "Without: "),
+      ...breachesOf(withIt, id, "With: "),
+    ]),
+  ];
+  const headings = [
+    "Case",
+    "Change Risk Tier",
+    "Expected cost",
+    ...services.map((s) => `${s} beyond tolerance`),
+  ];
+  return table(doc, "Redis fallback cost", headings, rows);
+}
+
+/** Each side's predicted durations; only a ledger record is linked. */
+function fallbackDurations(doc: Document, fallback: FallbackView): HTMLElement {
+  const sides: [string, FallbackSideView][] = [
+    ["Without fallback", fallback.without_fallback],
+    ["With hypothetical fallback", fallback.with_fallback],
+  ];
+  const rows = sides.flatMap(([name, side]) =>
+    side.pairs.map((pair) => {
+      const row = el(doc, "tr");
+      const heading = el(doc, "th", name);
+      heading.scope = "row";
+      row.append(heading, el(doc, "td", pair.business_service), el(doc, "td", pair.component));
+      for (const scenario of SCENARIOS) row.append(el(doc, "td", predicted(pair[scenario]), scenario));
+      const id = pair.contained.source.record_id;
+      const source = el(doc, "td", undefined, "source");
+      if (id === fallback.what_if_record_id) source.textContent = `${id} (not in the Evidence Ledger)`;
+      else if (id) source.append(recordLink(doc, id));
+      row.append(source);
+      return row;
+    }),
+  );
+  const headings = [
+    "Case",
+    "Business Service",
+    "Component",
+    ...SCENARIOS.map((s) => `Predicted ${s}`),
+    "Contained source",
+  ];
+  return table(doc, "Redis fallback durations", headings, rows);
+}
+
+function fallbackBlock(doc: Document, fallback: FallbackView | null): HTMLElement {
+  if (!fallback) return el(doc, "p", NO_FALLBACK, "no-fallback");
+  const block = el(doc, "article", undefined, "fallback");
+  const unpriced = new Set([
+    ...fallback.without_fallback.services_without_pricing,
+    ...fallback.with_fallback.services_without_pricing,
+  ]);
+  block.append(
+    el(doc, "h2", "What a redis fallback would save"),
+    el(doc, "p", HYPOTHETICAL, "hypothetical"),
+    el(doc, "p", `As of ${day(fallback.as_of)}`, "forecast-meta"),
+    fallbackCost(doc, fallback),
+    ...unpricedNotes(doc, [...unpriced]),
+    fallbackDurations(doc, fallback),
+  );
+  return block;
+}
+
 function forecastsContent(doc: Document, data: SiteData): HTMLElement[] {
   const panel = el(doc, "section", undefined, "forecasts");
   panel.setAttribute("aria-label", "Forecasts");
-  panel.append(el(doc, "p", STAND_IN, "stand-in"));
+  panel.append(el(doc, "p", STAND_IN, "stand-in"), fallbackBlock(doc, data.fallback));
   if (data.forecasts.length === 0) panel.append(el(doc, "p", NO_FORECASTS, "empty"));
   else panel.append(...data.forecasts.map((forecast) => forecastBlock(doc, forecast)));
   return [el(doc, "h1", "Forecasts"), panel];

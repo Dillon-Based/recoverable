@@ -24,6 +24,10 @@ from recoverable.core.model.site_data import (
     DisruptionView,
     EdgeView,
     Evidence,
+    FallbackDuration,
+    FallbackPairView,
+    FallbackSideView,
+    FallbackView,
     ForecastCostView,
     ForecastPairView,
     ForecastView,
@@ -39,7 +43,7 @@ from recoverable.core.status import Coverage as StatusCoverage
 from recoverable.core.status import DependencyState, dependency_statuses
 
 if TYPE_CHECKING:
-    from recoverable.core.model.forecast import CostAtRisk, ScenarioDurations
+    from recoverable.core.model.forecast import CostAtRisk, Duration, FallbackComparison, Forecast, ScenarioDurations
     from recoverable.core.model.record import ExperimentRecord, Record
 
 
@@ -131,6 +135,53 @@ def _forecasts(records: Iterable[Record], as_of: datetime) -> tuple[ForecastView
     )
 
 
+def _fallback_side(forecast: Forecast, what_if_record_id: str | None) -> FallbackSideView:
+    """One side's view; a duration measured by `what_if_record_id` is labelled `hypothetical`.
+
+    Only a `measured` one: the bad scenario also names the record, for its abort ceiling, and stays `assumed`.
+    """
+    cost = forecast.cost
+    assert cost is not None  # noqa: S101 - the comparison model refuses an unpriced side
+
+    def duration(value: Duration) -> FallbackDuration:
+        data = value.model_dump()
+        if value.source.record_id == what_if_record_id and value.source.label == "measured":
+            data["source"]["label"] = "hypothetical"
+        return FallbackDuration.model_validate(data)
+
+    return FallbackSideView(
+        tier=forecast.tier,
+        expected=cost.expected,
+        services=cost.services,
+        services_without_pricing=cost.services_without_pricing,
+        pairs=tuple(
+            FallbackPairView(
+                business_service=pair.business_service,
+                component=pair.component,
+                contained=duration(pair.contained),
+                likely=duration(pair.likely),
+                bad=duration(pair.bad),
+            )
+            for pair in forecast.durations
+        ),
+    )
+
+
+def _fallback(comparison: FallbackComparison | None) -> FallbackView | None:
+    if comparison is None:
+        return None
+    cost = comparison.without_fallback.cost
+    assert cost is not None  # noqa: S101 - the comparison model refuses an unpriced side
+    return FallbackView(
+        as_of=comparison.as_of,
+        what_if_record_id=comparison.what_if_record_id,
+        currency=cost.currency,
+        without_fallback=_fallback_side(comparison.without_fallback, None),
+        with_fallback=_fallback_side(comparison.with_fallback, comparison.what_if_record_id),
+        difference=comparison.difference,
+    )
+
+
 def build(
     graph: Graph,
     catalog: CompleteCatalog,
@@ -140,6 +191,7 @@ def build(
     control_map: ControlMap,
     slos: Sequence[SloDefinition] = (),
     points: Iterable[SliPoint] = (),
+    fallback: FallbackComparison | None = None,
 ) -> SiteData:
     """The export for every Business Service in `catalog` and Control in `control_map`; `as_of` is injected."""
     records = tuple(records)
@@ -214,6 +266,7 @@ def build(
             for definition, status in zip(slos, evaluate(slos, points, as_of), strict=True)
         ),
         forecasts=_forecasts(records, as_of),
+        fallback=_fallback(fallback),
     )
 
 

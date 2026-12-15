@@ -180,6 +180,35 @@
       "title": "ControlView",
       "type": "object"
     },
+    "CostDifference": {
+      "additionalProperties": false,
+      "description": "A low-high money range that may be negative: one expected cost less another, at like ends of their inputs.",
+      "properties": {
+        "high": {
+          "title": "High",
+          "type": "number"
+        },
+        "label": {
+          "enum": [
+            "assumed",
+            "unmeasured"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "title": "Low",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label"
+      ],
+      "title": "CostDifference",
+      "type": "object"
+    },
     "Coverage": {
       "additionalProperties": false,
       "description": "Passing Critical Dependencies out of all of them; `text` is the display form, such as `8/9`.",
@@ -421,6 +450,210 @@
         "recorded_at"
       ],
       "title": "Evidence",
+      "type": "object"
+    },
+    "FallbackDuration": {
+      "additionalProperties": false,
+      "properties": {
+        "high_s": {
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "title": "Low S",
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/FallbackSource"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "source"
+      ],
+      "title": "FallbackDuration",
+      "type": "object"
+    },
+    "FallbackPairView": {
+      "additionalProperties": false,
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/FallbackDuration"
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "contained": {
+          "$ref": "#/$defs/FallbackDuration"
+        },
+        "likely": {
+          "$ref": "#/$defs/FallbackDuration"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "FallbackPairView",
+      "type": "object"
+    },
+    "FallbackSideView": {
+      "additionalProperties": false,
+      "description": "One side of the comparison: its tier, expected cost, minutes beyond Impact Tolerance and durations.",
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/Money"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/FallbackPairView"
+          },
+          "title": "Pairs",
+          "type": "array"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/$defs/ServiceBreach"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "services_without_pricing": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Services Without Pricing",
+          "type": "array"
+        },
+        "tier": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tier",
+        "expected",
+        "services",
+        "services_without_pricing",
+        "pairs"
+      ],
+      "title": "FallbackSideView",
+      "type": "object"
+    },
+    "FallbackSource": {
+      "additionalProperties": false,
+      "description": "A Forecast's DurationSource, except that it may say `hypothetical`: no Experiment measured that duration.",
+      "properties": {
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "enum": [
+                "measured",
+                "assumed",
+                "unmeasured",
+                "lower bound (aborted)"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "hypothetical",
+              "type": "string"
+            }
+          ],
+          "title": "Label"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Record Id"
+        }
+      },
+      "required": [
+        "label",
+        "record_id",
+        "keys",
+        "note"
+      ],
+      "title": "FallbackSource",
+      "type": "object"
+    },
+    "FallbackView": {
+      "additionalProperties": false,
+      "description": "What a fallback would save: one change forecast without and with a hypothetical Experiment Record.\n\n`what_if_record_id` is not in the Evidence Ledger, and `difference` is the expected cost without the fallback\nless the expected cost with it.",
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "difference": {
+          "$ref": "#/$defs/CostDifference"
+        },
+        "what_if_record_id": {
+          "title": "What If Record Id",
+          "type": "string"
+        },
+        "with_fallback": {
+          "$ref": "#/$defs/FallbackSideView"
+        },
+        "without_fallback": {
+          "$ref": "#/$defs/FallbackSideView"
+        }
+      },
+      "required": [
+        "as_of",
+        "what_if_record_id",
+        "currency",
+        "without_fallback",
+        "with_fallback",
+        "difference"
+      ],
+      "title": "FallbackView",
       "type": "object"
     },
     "ForecastCostView": {
@@ -896,6 +1129,16 @@
       "title": "Edges",
       "type": "array"
     },
+    "fallback": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FallbackView"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "forecasts": {
       "items": {
         "$ref": "#/$defs/ForecastView"
@@ -939,7 +1182,8 @@
     "edges",
     "controls",
     "slos",
-    "forecasts"
+    "forecasts",
+    "fallback"
   ],
   "title": "SiteData",
   "type": "object"

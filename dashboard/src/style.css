@@ -185,16 +185,18 @@ section {
 
 .forecasts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .stand-in { border: 1px solid var(--amber); border-radius: 4px; padding: 8px 12px; font-weight: 600; }
-.forecast { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
-.forecast h2 { margin: 0; }
+.forecast, .fallback { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+.forecast h2, .fallback h2 { margin: 0; }
 .forecast-meta { color: var(--muted); overflow-wrap: anywhere; }
 .table-scroll { overflow-x: auto; }
 .table-scroll:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-.forecast table { width: 100%; border-collapse: collapse; }
-.forecast th, .forecast td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
-.forecast thead th { border-top: 0; color: var(--muted); }
-.forecast td { min-width: 8rem; }
+.forecast table, .fallback table { width: 100%; border-collapse: collapse; }
+.forecast th, .forecast td, .fallback th, .fallback td { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-top: 1px solid var(--line); }
+.forecast thead th, .fallback thead th { border-top: 0; color: var(--muted); }
+.forecast td, .fallback td { min-width: 8rem; }
 .forecast td.measured { min-width: 12rem; }
+.fallback .source { overflow-wrap: anywhere; }
+.hypothetical { font-weight: 600; }
 .measured ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .measured .seconds { font-weight: 600; }
 .measured .date, .unmatched { color: var(--muted); }

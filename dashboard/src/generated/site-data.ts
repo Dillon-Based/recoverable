@@ -43,37 +43,55 @@ export type Edges = EdgeView[];
 export type AsOf1 = string;
 export type Currency = string;
 export type High = number;
-export type Keys = string[];
 export type Label1 = "assumed" | "unmeasured";
 export type Low = number;
+export type WhatIfRecordId = string;
+export type High1 = number;
+export type Keys = string[];
+export type Label2 = "assumed" | "unmeasured";
+export type Low1 = number;
 export type RecordIds1 = string[];
 export type HighS = number;
 export type LowS = number;
+export type Keys1 = string[];
+export type Label3 = ("measured" | "assumed" | "unmeasured" | "lower bound (aborted)") | "hypothetical";
+export type Note = string | null;
+export type RecordId2 = string | null;
 export type BusinessService = string;
+export type Component3 = string;
+export type Pairs = FallbackPairView[];
+export type HighS1 = number;
+export type LowS1 = number;
+export type BusinessService1 = string;
 export type ImpactToleranceS = number | null;
 export type Services = ServiceBreach[];
 export type ServicesWithoutPricing = string[];
+export type Tier = "low" | "medium" | "high";
+export type AsOf2 = string;
+export type Currency1 = string;
+export type Services1 = ServiceBreach[];
+export type ServicesWithoutPricing1 = string[];
 export type MergeCommit = string;
-export type HighS1 = number;
-export type LowS1 = number;
-export type Keys1 = string[];
-export type Label2 = "measured" | "assumed" | "unmeasured" | "lower bound (aborted)";
-export type Note = string | null;
-export type RecordId2 = string | null;
-export type BusinessService1 = string;
-export type Component3 = string;
+export type HighS2 = number;
+export type LowS2 = number;
+export type Keys2 = string[];
+export type Label4 = "measured" | "assumed" | "unmeasured" | "lower bound (aborted)";
+export type Note1 = string | null;
+export type RecordId3 = string | null;
+export type BusinessService2 = string;
+export type Component4 = string;
 export type ImpactToleranceS1 = number | null;
 export type LowerBound1 = boolean;
-export type RecordId3 = string;
+export type RecordId4 = string;
 export type Seconds2 = number;
 export type StartedAt = string;
 export type Measured = MeasuredView[];
-export type Pairs = ForecastPairView[];
+export type Pairs1 = ForecastPairView[];
 export type Pr = number;
-export type RecordId4 = string;
-export type Tier = "low" | "medium" | "high";
+export type RecordId5 = string;
+export type Tier1 = "low" | "medium" | "high";
 export type Forecasts = ForecastView[];
-export type AsOf2 = string;
+export type AsOf3 = string;
 export type Basis = "state" | "plan";
 export type SchemaVersion = number;
 export type Attainment = number | null;
@@ -93,6 +111,7 @@ export interface SiteData {
   controls: Controls;
   coverage: Coverage;
   edges: Edges;
+  fallback: FallbackView | null;
   forecasts: Forecasts;
   graph: GraphStamp;
   schema_version: SchemaVersion;
@@ -184,36 +203,67 @@ export interface EdgeView {
   to: To;
 }
 /**
- * One Change Forecast Record; `cost` is null when the recorded Forecast priced nothing.
+ * What a fallback would save: one change forecast without and with a hypothetical Experiment Record.
+ *
+ * `what_if_record_id` is not in the Evidence Ledger, and `difference` is the expected cost without the fallback
+ * less the expected cost with it.
  */
-export interface ForecastView {
+export interface FallbackView {
   as_of: AsOf1;
-  cost: ForecastCostView | null;
-  merge_commit: MergeCommit;
-  pairs: Pairs;
-  pr: Pr;
-  record_id: RecordId4;
-  tier: Tier;
+  currency: Currency;
+  difference: CostDifference;
+  what_if_record_id: WhatIfRecordId;
+  with_fallback: FallbackSideView;
+  without_fallback: FallbackSideView;
 }
 /**
- * The recorded Cost at Risk of the whole change, with the seconds beyond Impact Tolerance beside the money.
+ * A low-high money range that may be negative: one expected cost less another, at like ends of their inputs.
  */
-export interface ForecastCostView {
-  currency: Currency;
+export interface CostDifference {
+  high: High;
+  label: Label1;
+  low: Low;
+}
+/**
+ * One side of the comparison: its tier, expected cost, minutes beyond Impact Tolerance and durations.
+ */
+export interface FallbackSideView {
   expected: Money;
+  pairs: Pairs;
   services: Services;
   services_without_pricing: ServicesWithoutPricing;
-  worst_case: Money;
+  tier: Tier;
 }
 /**
  * A low-high money range in the pricing currency, with its label and what it came from.
  */
 export interface Money {
-  high: High;
+  high: High1;
   keys: Keys;
-  label: Label1;
-  low: Low;
+  label: Label2;
+  low: Low1;
   record_ids: RecordIds1;
+}
+export interface FallbackPairView {
+  bad: FallbackDuration;
+  business_service: BusinessService;
+  component: Component3;
+  contained: FallbackDuration;
+  likely: FallbackDuration;
+}
+export interface FallbackDuration {
+  high_s: HighS;
+  low_s: LowS;
+  source: FallbackSource;
+}
+/**
+ * A Forecast's DurationSource, except that it may say `hypothetical`: no Experiment measured that duration.
+ */
+export interface FallbackSource {
+  keys: Keys1;
+  label: Label3;
+  note: Note;
+  record_id: RecordId2;
 }
 /**
  * The seconds by which the longest duration of one Business Service's pairs runs past its Impact Tolerance.
@@ -222,7 +272,7 @@ export interface Money {
  */
 export interface ServiceBreach {
   bad: SecondsRange | null;
-  business_service: BusinessService;
+  business_service: BusinessService1;
   contained: SecondsRange | null;
   impact_tolerance_s: ImpactToleranceS;
   likely: SecondsRange | null;
@@ -231,8 +281,30 @@ export interface ServiceBreach {
  * A low-high range of seconds.
  */
 export interface SecondsRange {
-  high_s: HighS;
-  low_s: LowS;
+  high_s: HighS1;
+  low_s: LowS1;
+}
+/**
+ * One Change Forecast Record; `cost` is null when the recorded Forecast priced nothing.
+ */
+export interface ForecastView {
+  as_of: AsOf2;
+  cost: ForecastCostView | null;
+  merge_commit: MergeCommit;
+  pairs: Pairs1;
+  pr: Pr;
+  record_id: RecordId5;
+  tier: Tier1;
+}
+/**
+ * The recorded Cost at Risk of the whole change, with the seconds beyond Impact Tolerance beside the money.
+ */
+export interface ForecastCostView {
+  currency: Currency1;
+  expected: Money;
+  services: Services1;
+  services_without_pricing: ServicesWithoutPricing1;
+  worst_case: Money;
 }
 /**
  * A pair's predicted durations as recorded, and what later Experiments measured; empty `measured` is unmatched.
@@ -240,8 +312,8 @@ export interface SecondsRange {
 export interface ForecastPairView {
   bad: Duration;
   beyond_tolerance: BeyondTolerance | null;
-  business_service: BusinessService1;
-  component: Component3;
+  business_service: BusinessService2;
+  component: Component4;
   contained: Duration;
   impact_tolerance_s: ImpactToleranceS1;
   likely: Duration;
@@ -251,18 +323,18 @@ export interface ForecastPairView {
  * A low-high range of seconds, with its source.
  */
 export interface Duration {
-  high_s: HighS1;
-  low_s: LowS1;
+  high_s: HighS2;
+  low_s: LowS2;
   source: DurationSource;
 }
 /**
  * Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used.
  */
 export interface DurationSource {
-  keys: Keys1;
-  label: Label2;
-  note?: Note;
-  record_id: RecordId2;
+  keys: Keys2;
+  label: Label4;
+  note?: Note1;
+  record_id: RecordId3;
 }
 /**
  * The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).
@@ -277,12 +349,12 @@ export interface BeyondTolerance {
  */
 export interface MeasuredView {
   lower_bound: LowerBound1;
-  record_id: RecordId3;
+  record_id: RecordId4;
   seconds: Seconds2;
   started_at: StartedAt;
 }
 export interface GraphStamp {
-  as_of: AsOf2;
+  as_of: AsOf3;
   basis: Basis;
 }
 /**

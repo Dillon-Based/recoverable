@@ -97,5 +97,6 @@
   "edges": [],
   "controls": [],
   "slos": [],
+  "fallback": null,
   "forecasts": []
 }
