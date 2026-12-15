@@ -7,7 +7,8 @@ YAML document, so a wrong rule in `core.forecast` cannot make it agree. The rule
   aborted, up to the abort ceiling; with no record, the `unmeasured_default_s` range;
 - likely: 1 s (one Probe interval) + `alerting_delay_s` + `manual_rollback_s`;
 - bad: the abort ceiling x `fix_forward_multiplier`, where the ceiling is min(2 x the strictest Impact Tolerance,
-  600) over the named record's Results, or over the fallback tolerances when no record is named (600 with none).
+  600) over the named record's Results, or over the fallback tolerances when no record is named (600 with none);
+- beyond Impact Tolerance: max(0, seconds - tolerance) at each end, with the base Catalog's tolerance.
 """
 
 from __future__ import annotations
@@ -63,6 +64,17 @@ def recompute(
         ceiling = _ceiling(r.impact_tolerance_s for r in records_by_id[bad_source["record_id"]].body.results)
     low, high = _range(cost_model, "fix_forward_multiplier")
     return {"contained": contained, "likely": likely, "bad": (ceiling * low, ceiling * high)}
+
+
+def breach(durations: Mapping[str, Range], tolerance: float) -> dict[str, Range]:
+    """Each scenario's (low, high) seconds beyond `tolerance`, from the recomputed `durations`."""
+    return {name: (max(0.0, low - tolerance), max(0.0, high - tolerance)) for name, (low, high) in durations.items()}
+
+
+def breach_figures(entry: Mapping[str, Any]) -> dict[str, Range]:
+    """The (low, high) seconds beyond tolerance of each scenario of one Forecast `durations[]` entry (as JSON)."""
+    beyond = entry["beyond_tolerance"]
+    return {name: (beyond[name]["low_s"], beyond[name]["high_s"]) for name in ("contained", "likely", "bad")}
 
 
 def expected_anchor(records: Iterable[Any], component: str, as_of: datetime) -> str | None:

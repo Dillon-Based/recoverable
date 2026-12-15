@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from tests.support import plans
+from tests.support.base_dir import base_dir
 from tests.support.github_replay import COMMENTS, Replay
 from tests.support.policies import (
     policies_before_the_tier,
@@ -25,12 +26,9 @@ from tests.support.policies import (
 ROOT = Path(__file__).resolve().parents[2]
 ESTATE = ROOT / "tests/fixtures/estate"
 OBSERVED = ESTATE / "observed.json"
-LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
 CATALOG = ROOT / "tests/fixtures/services-180.yaml"
 AS_OF = "2026-12-07T12:00:00Z"
 MARKER = "<!-- recoverable:resilience-check -->"
-# Pinned so a temp working directory still finds the SLO file, and the committed SLI points never add an Error budget section.
-SLO_ARGS = ("--slos", str(ROOT / "slo/slos.yaml"), "--sli", str(ROOT / "tests/fixtures/no-such-sli-dir"))
 
 pytestmark = pytest.mark.p1
 
@@ -44,8 +42,25 @@ def _main(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _check(*args: str, cwd: Path = ROOT, catalog: Path = CATALOG) -> subprocess.CompletedProcess[str]:
-    return _main(cwd, "check", "--ledger", str(LEDGER), "--catalog", str(catalog), "--as-of", AS_OF, *SLO_ARGS, *args)
+DEFAULT_BASE = Path()
+
+
+@pytest.fixture(scope="module")
+def shared_base(tmp_path_factory) -> Path:
+    """The base checkout most runs share; a test that needs another builds its own with `base_dir`."""
+    return base_dir(tmp_path_factory.mktemp("shared"))
+
+
+@pytest.fixture(autouse=True)
+def _default_base(shared_base, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "DEFAULT_BASE", shared_base)
+
+
+def _check(
+    *args: str, cwd: Path = ROOT, catalog: Path = CATALOG, base: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    base_args = ("--base", str(base or DEFAULT_BASE))
+    return _main(cwd, "check", "--catalog", str(catalog), "--as-of", AS_OF, *base_args, *args)
 
 
 def _head_plan(tmp_path: Path) -> Path:
@@ -68,16 +83,8 @@ def _graph(tmp_path: Path, plan: Path, name: str) -> Path:
     return work / "state/graph.json"
 
 
-def _from_plans(
-    head: Path,
-    base: Path = plans.COMMITTED_PLAN,
-    observed: Path = OBSERVED,
-    policies: Path | None = None,
-    extra: tuple[str, ...] = (),
-    **kwargs,
-) -> subprocess.CompletedProcess[str]:
-    extra = (*(("--policies", str(policies)) if policies else ()), *extra)
-    return _check("--base-plan", str(base), "--head-plan", str(head), "--observed", str(observed), *extra, **kwargs)
+def _from_plans(head: Path, plan: Path = plans.COMMITTED_PLAN, **kwargs) -> subprocess.CompletedProcess[str]:
+    return _check("--base-plan", str(plan), "--head-plan", str(head), **kwargs)
 
 
 @pytest.mark.covers("6.2:verify", "6.4:AC-2")
@@ -140,20 +147,39 @@ def test_other_catalog_errors_still_stop_the_check(tmp_path):
 def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
     bad = tmp_path / "bad.json"
     bad.write_text("{not valid", encoding="utf-8")
-    kwargs, culprit = {
-        "missing-plan": ({"head": tmp_path / "nope.json"}, tmp_path / "nope.json"),
-        "bad-plan": ({"head": bad}, bad),
-        "missing-observed": (
-            {"head": _head_plan(tmp_path), "observed": tmp_path / "nope.json"},
-            tmp_path / "nope.json",
-        ),
-        "bad-observed": ({"head": _head_plan(tmp_path), "observed": bad}, bad),
-    }[which]
+    observed = {"missing-observed": None, "bad-observed": bad}.get(which, OBSERVED)
+    base = base_dir(tmp_path, observed=observed)
+    head = {"missing-plan": tmp_path / "nope.json", "bad-plan": bad}.get(which) or _head_plan(tmp_path)
+    culprit = base / "state/observed.json" if which.endswith("observed") else head
 
-    result = _from_plans(**kwargs)
+    result = _from_plans(head, base=base)
 
     assert result.returncode == 1 and result.stdout == ""
-    assert str(culprit) in result.stderr and "Traceback" not in result.stderr
+    assert f"{culprit}: " in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("14.4:verify")
+@pytest.mark.parametrize("missing", ["services.yaml", "slo/slos.yaml"])
+def test_a_base_without_its_catalog_or_slo_file_exits_1_naming_it(tmp_path, missing):
+    base = base_dir(tmp_path)
+    (base / missing).unlink()
+
+    result = _from_plans(_head_plan(tmp_path), base=base)
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert f"{base / missing}: " in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("14.4:verify")
+def test_graphs_need_no_observed_edges_in_the_base(tmp_path):
+    graphs = ("--base-graph", str(_graph(tmp_path, plans.COMMITTED_PLAN, "b")))
+    graphs += ("--head-graph", str(_graph(tmp_path, _head_plan(tmp_path), "h")))
+
+    with_edges = _check(*graphs)
+    without = _check(*graphs, base=base_dir(tmp_path, observed=None))
+
+    assert without.returncode == 0, without.stderr
+    assert without.stdout == with_edges.stdout and "## " in without.stdout
 
 
 def test_the_check_writes_no_file(tmp_path):
@@ -162,9 +188,13 @@ def test_the_check_writes_no_file(tmp_path):
     (work / "templates").symlink_to(ROOT / "templates")
     (work / "policies").symlink_to(ROOT / "policies")
 
-    result = _from_plans(_head_plan(tmp_path), cwd=work)
+    base = base_dir(tmp_path)
+    before = sorted(base.rglob("*"))
+
+    result = _from_plans(_head_plan(tmp_path), cwd=work, base=base)
 
     assert result.returncode == 0, result.stderr
+    assert sorted(base.rglob("*")) == before
     assert sorted(path.name for path in work.iterdir()) == ["policies", "templates"]
 
 
@@ -193,17 +223,15 @@ def _plan_with(tmp_path: Path, name: str, *, tags_all: dict | None) -> Path:
 
 @pytest.mark.covers("11.9:verify")
 def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
-    """The workflow's `--policies ../base/policies`: a head checkout without (d) cannot drop (d)'s finding."""
-    checkout = tmp_path / "head"
+    """The workflow's `--base ../base`: a head checkout without (d) cannot drop (d)'s finding."""
+    checkout = base_dir(tmp_path, name="head")
     shutil.copytree(ROOT / "templates", checkout / "templates")
-    shutil.copytree(ROOT / "policies", checkout / "policies")
     (checkout / "policies/demo_tag.rego").unlink()
     (checkout / "policies/demo_tag_test.rego").unlink()
     plan = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
-    args = ("--base-plan", str(plans.COMMITTED_PLAN), "--head-plan", str(plan), "--observed", str(OBSERVED))
 
-    own = _check(*args, cwd=checkout)
-    base = _check(*args, "--policies", str(ROOT / "policies"), cwd=checkout)
+    own = _from_plans(plan, cwd=checkout, base=Path())
+    base = _from_plans(plan, cwd=checkout)
 
     assert own.returncode == 0 and "demo-tag-missing" not in own.stdout, own.stderr
     assert base.returncode == 0, base.stderr
@@ -213,7 +241,7 @@ def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
     )
 
 
-def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[str]:
+def _post(head: Path, base: Path, api: str) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL")}
     env.update(GITHUB_TOKEN="tok", GITHUB_API_URL=api)
     return subprocess.run(
@@ -222,8 +250,6 @@ def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[s
             "-c",
             "from recoverable.cli.main import main; main()",
             "check",
-            "--ledger",
-            str(LEDGER),
             "--catalog",
             str(CATALOG),
             "--as-of",
@@ -232,13 +258,10 @@ def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[s
             str(plans.COMMITTED_PLAN),
             "--head-plan",
             str(head),
-            "--observed",
-            str(OBSERVED),
-            "--policies",
-            str(policies),
+            "--base",
+            str(base),
             "--post-to",
             "octo/demo#7",
-            *SLO_ARGS,
         ],
         cwd=ROOT,
         capture_output=True,
@@ -250,7 +273,7 @@ def _post(head: Path, policies: Path, api: str) -> subprocess.CompletedProcess[s
 @pytest.mark.covers("11.6:verify")
 def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upsert_still_exits_1(tmp_path):
     head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
-    copy = promoted_policies(tmp_path)
+    copy = base_dir(tmp_path, policies=promoted_policies(tmp_path))
     list_url = f"{COMMENTS}?per_page=100"
     replay = Replay("", {("GET", list_url): ["list-empty"], ("POST", COMMENTS): ["create"]})
     server, api = replay.serve()
@@ -282,10 +305,11 @@ def _write(tmp_path: Path, name: str, document: dict) -> Path:
 @pytest.mark.covers("14.1:AC-1")
 def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comment_of_today(tmp_path):
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
-    no_cost_model = ("--cost-model", str(tmp_path / "no-cost-model.yaml"))  # the tier alone, as in story 14.1
-
-    shipped = _from_plans(head, policies=ROOT / "policies", extra=no_cost_model)
-    old = _from_plans(head, policies=policies_before_the_tier(tmp_path), extra=no_cost_model)
+    # Without a cost model the forecast holds the tier alone, as in story 14.1.
+    shipped = _from_plans(head, base=base_dir(tmp_path, cost_model=None))
+    old = _from_plans(
+        head, base=base_dir(tmp_path, name="old", cost_model=None, policies=policies_before_the_tier(tmp_path))
+    )
 
     assert shipped.returncode == 0, shipped.stderr
     assert old.returncode == 0, old.stderr
@@ -302,24 +326,23 @@ def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comm
 @pytest.mark.covers("14.1:verify")
 @pytest.mark.parametrize("broken", [policies_without_the_tier_policy, policies_with_two_tier_policies])
 def test_policies_that_give_other_than_one_tier_result_exit_1_naming_the_policies_and_print_nothing(tmp_path, broken):
-    policies = broken(tmp_path)
+    base = base_dir(tmp_path, policies=broken(tmp_path))
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
 
-    result = _from_plans(head, policies=policies)
+    result = _from_plans(head, base=base)
 
     assert result.returncode == 1 and result.stdout == ""
-    assert f"{policies}: " in result.stderr and "change-risk-tier" in result.stderr
+    assert f"{base / 'policies'}: " in result.stderr and "change-risk-tier" in result.stderr
     assert "Traceback" not in result.stderr
 
 
 @pytest.mark.covers("14.1:verify")
 def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
-    policies = tmp_path / "policies"
-    shutil.copytree(ROOT / "policies", policies)
-    data = policies / "change-risk-tier.yaml"
+    base = base_dir(tmp_path)
+    data = base / "policies/change-risk-tier.yaml"
     data.write_text("version: 1\nstateful_types: aws_db_instance\n", encoding="utf-8")
 
-    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), policies=policies)
+    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), base=base)
 
     assert result.returncode == 1 and result.stdout == ""
     assert str(data) in result.stderr and "Traceback" not in result.stderr
@@ -328,12 +351,13 @@ def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
 @pytest.mark.covers("14.2:verify")
 def test_tier_data_without_points_for_a_signal_exits_1_naming_the_policies_and_prints_nothing(tmp_path):
     policies = policies_with_tier_data(tmp_path, lambda d: d["combine"]["points"].pop("large-change"))
+    base = base_dir(tmp_path, policies=policies)
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
 
-    result = _from_plans(head, policies=policies)
+    result = _from_plans(head, base=base)
 
     assert result.returncode == 1 and result.stdout == ""
-    assert f"{policies}: " in result.stderr and "change-risk-tier" in result.stderr
+    assert f"{base / 'policies'}: " in result.stderr and "change-risk-tier" in result.stderr
     assert "Traceback" not in result.stderr
 
 
@@ -343,17 +367,18 @@ def test_tier_data_without_points_for_a_signal_exits_1_naming_the_policies_and_p
 @pytest.mark.covers("14.3:AC-3", "14.3:verify")
 def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_the_tier(tmp_path):
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
-    cost_model = ROOT / "cost-model.yaml"
 
-    tier_only = _from_plans(head, extra=("--cost-model", str(tmp_path / "cost-model.yaml")))
-    with_durations = _from_plans(head, extra=("--cost-model", str(cost_model)))
+    tier_only = _from_plans(head, base=base_dir(tmp_path, name="no-cost-model", cost_model=None))
+    with_durations = _from_plans(head)
 
     assert tier_only.returncode == 0 and with_durations.returncode == 0, with_durations.stderr
     assert "Failure Scenario durations" not in tier_only.stdout
+    assert "Minutes beyond Impact Tolerance" not in tier_only.stdout and "Unpriced" not in tier_only.stdout
     assert with_durations.stdout.startswith(tier_only.stdout.removesuffix("\n"))
     added = with_durations.stdout.removeprefix(tier_only.stdout)
     assert added.startswith("\nFailure Scenario durations, each with its source:\n")
-    rows = [line for line in added.splitlines() if line.startswith("| `")]
+    durations = added.split("Minutes beyond Impact Tolerance")[0]
+    rows = [line for line in durations.splitlines() if line.startswith("| `")]
     assert [row.split(" | ")[:2] for row in rows] == [
         ["| `make-a-payment`", "`postgres`"],
         ["| `view-balance`", "`postgres`"],
@@ -361,15 +386,17 @@ def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_th
     # full-coverage-one-failed's postgres record: 12 s, measured; likely and bad are assumed.
     assert all("12 s (measured, record `01M95KKAG0F1XT0RE00000000J`)" in row for row in rows)
     assert all(row.count("(assumed, ") == 2 for row in rows)
-    assert "invented for a synthetic estate" in added.splitlines()[-1]
+    assert "invented for a synthetic estate" in durations
 
 
-@pytest.mark.covers("14.3:verify")
-def test_the_cost_model_flag_defaults_to_the_repo_cost_model(tmp_path):
+@pytest.mark.covers("14.3:verify", "14.4:verify")
+def test_the_base_flag_defaults_to_the_working_directory(tmp_path):
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    args = ("--catalog", str(CATALOG), "--as-of", AS_OF, "--base-plan", str(plans.COMMITTED_PLAN))
+    args += ("--head-plan", str(head))
 
-    by_default = _from_plans(head)
-    named = _from_plans(head, extra=("--cost-model", str(ROOT / "cost-model.yaml")))
+    by_default = _main(ROOT, "check", *args)
+    named = _main(ROOT, "check", *args, "--base", str(ROOT))
 
     assert by_default.returncode == 0, by_default.stderr
     assert "Failure Scenario durations" in by_default.stdout and by_default.stdout == named.stdout
@@ -378,10 +405,89 @@ def test_the_cost_model_flag_defaults_to_the_repo_cost_model(tmp_path):
 @pytest.mark.covers("14.3:verify")
 def test_a_malformed_cost_model_exits_1_naming_it_and_prints_nothing(tmp_path):
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
-    cost_model = tmp_path / "cost-model.yaml"
+    base = base_dir(tmp_path)
+    cost_model = base / "cost-model.yaml"
     cost_model.write_text("version: 1\nstatement: invented\ndurations: {alerting_delay_s: 5}\n", encoding="utf-8")
 
-    result = _from_plans(head, extra=("--cost-model", str(cost_model)))
+    result = _from_plans(head, base=base)
 
     assert result.returncode == 1 and result.stdout == ""
     assert f"{cost_model}: not valid cost model" in result.stderr and "Traceback" not in result.stderr
+
+
+# Minutes beyond Impact Tolerance, from the base `services.yaml` (story 14.4).
+
+FIFTY = ROOT / "services.yaml"  # both Business Services have a 50 s Impact Tolerance
+FLAGS = "Unpriced, so in no figure here: churn, regulatory exposure, partner impact, opportunity, human cost.\n"
+
+
+def _catalog_file(tmp_path: Path, name: str, edit) -> Path:
+    data = yaml.safe_load(FIFTY.read_text(encoding="utf-8"))
+    edit(data["services"])
+    path = tmp_path / name
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+def _breach_rows(result: subprocess.CompletedProcess[str]) -> list[str]:
+    table = result.stdout.split("Minutes beyond Impact Tolerance")[1]
+    return [line for line in table.splitlines() if line.startswith("| `")]
+
+
+@pytest.mark.covers("14.4:AC-1", "14.4:verify")
+def test_a_bad_scenario_beyond_tolerance_shows_the_minutes_for_each_business_service_and_every_flag(tmp_path):
+    base = base_dir(tmp_path, catalog=FIFTY)
+
+    result = _from_plans(_head_plan(tmp_path), base=base, catalog=FIFTY)
+
+    assert result.returncode == 0, result.stderr
+    # config-svc is Untested and unanchored: contained 30-600 s, likely 91-421 s, bad 3-6 x 2 x 50 s.
+    cells = "50 s | 0\u20139.2 min (unmeasured) | 0.7\u20136.2 min (assumed) | 4.2\u20139.2 min (assumed) |"
+    assert _breach_rows(result) == [
+        f"| `make-a-payment` | `config-svc` | {cells}",
+        f"| `view-balance` | `config-svc` | {cells}",
+    ]
+    assert result.stdout.endswith(FLAGS)
+
+
+def _section(result: subprocess.CompletedProcess[str]) -> str:
+    assert result.returncode == 0, result.stderr
+    return result.stdout.split("## Change Cost Forecast")[1]
+
+
+@pytest.mark.covers("14.4:verify")
+def test_a_head_that_raises_its_tolerance_is_still_measured_against_the_base(tmp_path):
+    base = base_dir(tmp_path, catalog=FIFTY)
+
+    def raise_tolerances(services: dict) -> None:
+        for service in services.values():
+            service["impact_tolerance"]["seconds"] = 500
+
+    raised = _catalog_file(tmp_path, "raised.yaml", raise_tolerances)
+    head = _head_plan(tmp_path)
+
+    loose = _section(_from_plans(head, base=base, catalog=raised))
+
+    assert loose == _section(_from_plans(head, base=base, catalog=FIFTY))
+    assert "| 50 s |" in loose and "4.2\u20139.2 min" in loose
+
+
+@pytest.mark.covers("14.4:AC-2", "14.4:verify")
+@pytest.mark.parametrize("how", ["added-by-the-pr", "no-tolerance-in-the-base"])
+def test_a_business_service_with_no_base_tolerance_is_labelled_and_exits_0(tmp_path, how):
+    def add(services: dict) -> None:
+        services["check-credit"] = {**services["view-balance"], "name": "Check credit"}
+
+    if how == "added-by-the-pr":
+        service, base_catalog, head_catalog = "check-credit", FIFTY, _catalog_file(tmp_path, "head.yaml", add)
+    else:
+        service, head_catalog = "view-balance", FIFTY
+        base_catalog = _catalog_file(tmp_path, "old.yaml", lambda s: s["view-balance"].pop("impact_tolerance"))
+
+    result = _from_plans(_head_plan(tmp_path), base=base_dir(tmp_path, catalog=base_catalog), catalog=head_catalog)
+
+    assert result.returncode == 0, result.stderr
+    rows = {row.split("`")[1]: row for row in _breach_rows(result)}
+    none = "no base Impact Tolerance | no base Impact Tolerance | no base Impact Tolerance |"
+    assert rows[service] == f"| `{service}` | `config-svc` | none | {none}"
+    assert "| 50 s |" in rows["make-a-payment"]

@@ -1,5 +1,27 @@
 {
   "$defs": {
+    "BeyondTolerance": {
+      "additionalProperties": false,
+      "description": "The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "contained": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "likely": {
+          "$ref": "#/$defs/SecondsRange"
+        }
+      },
+      "required": [
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "BeyondTolerance",
+      "type": "object"
+    },
     "Duration": {
       "additionalProperties": false,
       "description": "A low-high range of seconds, with its source.",
@@ -84,10 +106,21 @@
     },
     "ScenarioDurations": {
       "additionalProperties": false,
-      "description": "The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.",
+      "description": "The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.\n\n`impact_tolerance_s` is the Business Service's Impact Tolerance in the base Catalog, and `beyond_tolerance` how\nfar each scenario runs past it; both are null when the base Catalog gives none.",
       "properties": {
         "bad": {
           "$ref": "#/$defs/Duration"
+        },
+        "beyond_tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BeyondTolerance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "business_service": {
           "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -102,6 +135,19 @@
         "contained": {
           "$ref": "#/$defs/Duration"
         },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impact Tolerance S"
+        },
         "likely": {
           "$ref": "#/$defs/Duration"
         }
@@ -114,6 +160,28 @@
         "bad"
       ],
       "title": "ScenarioDurations",
+      "type": "object"
+    },
+    "SecondsRange": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s"
+      ],
+      "title": "SecondsRange",
       "type": "object"
     },
     "Signal": {
@@ -141,7 +209,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.",
+  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.\n`unpriced` names the harms no figure covers, and is empty when `durations` is.",
   "properties": {
     "change_risk_tier_version": {
       "minLength": 1,
@@ -197,6 +265,15 @@
       ],
       "title": "Tier",
       "type": "string"
+    },
+    "unpriced": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Unpriced",
+      "type": "array"
     }
   },
   "required": [

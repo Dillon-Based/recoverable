@@ -1,5 +1,5 @@
 # Tier data for the change-risk-tier Policy (spine AD-11). The Resilience Check reads it from the
-# --policies directory (the base checkout in CI), so a pull request cannot loosen its own tier.
+# policies/ directory under --base (the base checkout in CI), so a pull request cannot loosen its own tier.
 # Python puts it in the policy input as `change_risk_tier`; Rego reads it from there.
 version: 1
 

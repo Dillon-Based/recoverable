@@ -5,10 +5,12 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
+from tests.support.base_dir import base_dir
 from tests.support.github_replay import COMMENTS, Replay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,32 +29,31 @@ def _run(api: str | None, token: str | None = "tok", ledger: Path = LEDGER) -> s
         env["GITHUB_TOKEN"] = token
     if api:
         env["GITHUB_API_URL"] = api
-    return subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from recoverable.cli.main import main; main()",
-            "check",
-            "--base-graph",
-            str(GRAPH),
-            "--head-graph",
-            str(GRAPH),
-            "--ledger",
-            str(ledger),
-            "--catalog",
-            str(CATALOG),
-            "--as-of",
-            "2026-12-07T12:00:00Z",
-            "--post-to",
-            "octo/demo#7",
-            "--sli",
-            str(ROOT / "tests/fixtures/no-such-sli-dir"),
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    with tempfile.TemporaryDirectory() as directory:
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from recoverable.cli.main import main; main()",
+                "check",
+                "--base-graph",
+                str(GRAPH),
+                "--head-graph",
+                str(GRAPH),
+                "--catalog",
+                str(CATALOG),
+                "--as-of",
+                "2026-12-07T12:00:00Z",
+                "--post-to",
+                "octo/demo#7",
+                "--base",
+                str(base_dir(Path(directory), ledger=ledger)),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
 
 
 def _serve(routes: dict) -> tuple[Replay, str, object]:

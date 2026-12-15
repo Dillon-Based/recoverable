@@ -53,14 +53,47 @@ class Duration(_Frozen):
         return self
 
 
+class SecondsRange(_Frozen):
+    """A low-high range of seconds."""
+
+    low_s: _Amount
+    high_s: _Amount
+
+    @model_validator(mode="after")
+    def _low_at_most_high(self) -> Self:
+        if self.low_s > self.high_s:
+            raise ValueError(f"low_s {self.low_s} is above high_s {self.high_s}")
+        return self
+
+
+class BeyondTolerance(_Frozen):
+    """The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance)."""
+
+    contained: SecondsRange
+    likely: SecondsRange
+    bad: SecondsRange
+
+
 class ScenarioDurations(_Frozen):
-    """The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair."""
+    """The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.
+
+    `impact_tolerance_s` is the Business Service's Impact Tolerance in the base Catalog, and `beyond_tolerance` how
+    far each scenario runs past it; both are null when the base Catalog gives none.
+    """
 
     business_service: KebabId
     component: KebabId
     contained: Duration
     likely: Duration
     bad: Duration
+    impact_tolerance_s: _Amount | None = None
+    beyond_tolerance: BeyondTolerance | None = None
+
+    @model_validator(mode="after")
+    def _breach_exactly_with_a_tolerance(self) -> Self:
+        if (self.impact_tolerance_s is None) != (self.beyond_tolerance is None):
+            raise ValueError("impact_tolerance_s and beyond_tolerance are both set or both null")
+        return self
 
 
 class Forecast(_Frozen):
@@ -68,6 +101,7 @@ class Forecast(_Frozen):
 
     With a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,
     sorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.
+    `unpriced` names the harms no figure covers, and is empty when `durations` is.
     """
 
     change_risk_tier_version: _NonEmpty
@@ -76,6 +110,7 @@ class Forecast(_Frozen):
     durations: tuple[ScenarioDurations, ...] = ()
     cost_model_version: Annotated[int, Field(ge=1)] | None = None
     cost_model_statement: _NonEmpty | None = None
+    unpriced: tuple[_NonEmpty, ...] = ()
 
 
 class CostRange(BaseModel):

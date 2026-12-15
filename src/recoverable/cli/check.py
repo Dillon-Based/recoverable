@@ -1,6 +1,7 @@
 """The Resilience Check wiring: with the plans, the only module besides `cli.discover` that reads Terraform (AD-2, AD-8).
 
-Reads two graphs, or two plans and the observed edges, plus the catalog, the ledger and the Pipeline SLOs; prints the comment, writes nothing; with `--post-to` it also posts it.
+Reads two graphs, or two plans, plus the head catalog, and from the base checkout the inputs that judge the change
+(`cli.inputs.FORECAST_INPUT_SET`); prints the comment, writes nothing; with `--post-to` it also posts it.
 """
 
 import argparse
@@ -17,7 +18,7 @@ from recoverable.adapters.github import GithubError, upsert_comment
 from recoverable.adapters.terraform import read_plan_with_resources
 from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
-from recoverable.cli.inputs import load_inputs
+from recoverable.cli.inputs import OBSERVED, load_inputs
 from recoverable.core.check import InvalidGraph, TierResultCount, assess
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
@@ -25,7 +26,6 @@ from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph, Observed, Snapshot
 
 RUNBOOK_TEMPLATES = flags.RUNBOOK_TEMPLATES
-TIER_DATA = "change-risk-tier.yaml"
 
 
 def _read[T](plan: Path, read: Callable[[Path], T]) -> T:
@@ -58,65 +58,58 @@ class Graphs:
 
 @dataclass(frozen=True)
 class Plans:
-    """A change given as the base and head plans, with the observed edges of the base commit."""
+    """A change given as the base and head plans; their graphs take the base commit's observed edges."""
 
     base: Path
     head: Path
-    observed: Path
 
 
-def check(
-    change: Graphs | Plans,
-    catalog: Path,
-    ledger: Path,
-    as_of: datetime,
-    post_to: tuple[str, int] | None,
-    policies: Path,
-    slos: Path,
-    sli: Path,
-    cost_model: Path,
-) -> None:
+def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, post_to: tuple[str, int] | None) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
-    The graphs come from the `change`'s graph files, or are built from its plans and observed edges; both use `as_of`. With `post_to` (repository, pull request number) the comment is
-    also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A gating Policy Finding also exits 1, after printing and posting. A missing `ledger` means every Dependency is Untested.
-    The Pipeline SLOs in `slos` are evaluated over the points in `sli` (a missing directory has none); an exhausted budget
-    adds the advisory Error budget section and never changes the exit code.
-    The `change-risk-tier` data comes from `policies` (the base checkout in CI); with it and a planned change to a
-    Component, the comment ends with the advisory Change Cost Forecast section. Policies that give other than one
-    tier result with that data exit 1 naming `policies`. With `cost_model` (the base checkout's in CI) the section also
-    gives each Failure Scenario duration and its source; a missing file gives the tier alone, an unusable one exits 1
-    naming it.
+    The graphs come from the `change`'s graph files, or are built from its plans and the base's observed edges; both
+    use `as_of`. With `post_to` (repository, pull request number) the comment is
+    also posted with `GITHUB_TOKEN` at `GITHUB_API_URL`; a missing token exits 1 before anything is read, and a failed post exits 1 after the comment is printed. A gating Policy Finding also exits 1, after printing and posting.
+
+    `catalog` is the head's Catalog, which the sections about the change read. Everything that judges the change
+    comes from `base`, the base checkout in CI (`cli.inputs.FORECAST_INPUT_SET`). A missing Evidence Ledger means
+    every Dependency is Untested. The Pipeline SLOs are evaluated over the SLI points (a missing directory has none);
+    an exhausted budget adds the advisory Error budget section and never changes the exit code. A missing or unusable
+    base `services.yaml` or SLO file exits 1 naming it, and so do missing `state/observed.json` with plans.
+    With the `change-risk-tier` data in the Policies and a planned change to a Component, the comment ends with the
+    advisory Change Cost Forecast section. Policies that give other than one tier result with that data exit 1 naming
+    their directory. With a cost model the section also gives each Failure Scenario duration and its source, the
+    minutes beyond each base Impact Tolerance and the unpriced flags; a missing file gives the tier alone, an unusable
+    one exits 1 naming it.
     """
     token = os.environ.get("GITHUB_TOKEN") or ""
     if post_to is not None and not token:
         raise CommandFailed(None, "GITHUB_TOKEN is not set; nothing was posted")
     if isinstance(change, Graphs):
-        graphs = load_inputs(incomplete_catalog=catalog, graph=change.head, base_graph=change.base)
-        data, base, head, resources = graphs.incomplete_catalog, graphs.base_graph, graphs.graph, []
+        inputs = load_inputs(
+            incomplete_catalog=catalog,
+            graph=change.head,
+            base_graph=change.base,
+            runbook_templates=RUNBOOK_TEMPLATES,
+            base=base,
+        )
+        data, base_graph, head_graph, resources = inputs.incomplete_catalog, inputs.base_graph, inputs.graph, []
         base_values, head_values = {}, {}
     else:
-        data = load_inputs(incomplete_catalog=catalog).incomplete_catalog
-        try:
-            edges = Observed.model_validate_json(change.observed.read_bytes())
-        except (OSError, ValueError) as exc:
-            raise UnusableInput(change.observed, exc) from exc
+        inputs = load_inputs(incomplete_catalog=catalog, runbook_templates=RUNBOOK_TEMPLATES, base=base)
+        data = inputs.incomplete_catalog
+        edges = inputs.observed
+        if edges is None:
+            raise UnusableInput(base / OBSERVED, "No such file or directory")
         base_snapshot, _, base_values = _read(change.base, read_plan_with_resources)
-        base = _plan_graph(base_snapshot, change.base, data, edges, as_of, catalog)
+        base_graph = _plan_graph(base_snapshot, change.base, data, edges, as_of, catalog)
         head_snapshot, resources, head_values = _read(change.head, read_plan_with_resources)
-        head = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
-    inputs = load_inputs(
-        ledger=ledger,
-        slos=slos,
-        sli=sli,
-        runbook_templates=RUNBOOK_TEMPLATES,
-        tier_data=policies / TIER_DATA,
-        cost_model=cost_model,
-    )
+        head_graph = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
+    policies = inputs.policies
     try:
         assessment = assess(
-            base,
-            head,
+            base_graph,
+            head_graph,
             data,
             ConftestEvaluator(policies),
             as_of=as_of,
@@ -129,6 +122,7 @@ def check(
             head_planned=head_values,
             tier_data=inputs.tier_data,
             cost_model=inputs.cost_model,
+            base_catalog=inputs.base_catalog,
         )
     except InvalidGraph as exc:
         raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
@@ -165,18 +159,8 @@ def register(commands: flags.Commands) -> None:
     check.add_argument(
         "--head-plan", type=Path, help="`terraform show -json` of the head plan, instead of --head-graph"
     )
-    check.add_argument("--observed", type=Path, help="observed.json of the base commit; needed with the plans")
     flags.add_catalog(check)
-    flags.add_ledger(check)
-    check.add_argument(
-        "--policies",
-        type=Path,
-        default=Path("policies"),
-        help="directory of Rego Policies run with Conftest (default: policies)",
-    )
-    flags.add_slos(check)
-    flags.add_sli(check)
-    flags.add_cost_model(check)
+    flags.add_base(check)
     flags.add_as_of(check, required=True)
     check.add_argument(
         "--post-to",
@@ -192,23 +176,7 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         parser.error("give both --base-graph and --head-graph, or both --base-plan and --head-plan")
     if (args.base_graph is None) == (args.base_plan is None):
         parser.error("give the graphs or the plans, one pair only")
-    if args.base_plan is not None and args.observed is None:
-        parser.error("--base-plan and --head-plan need --observed")
-    if args.base_plan is None and args.observed is not None:
-        parser.error("--observed needs --base-plan and --head-plan")
     change = (
-        Graphs(args.base_graph, args.head_graph)
-        if args.base_plan is None
-        else Plans(args.base_plan, args.head_plan, args.observed)
+        Graphs(args.base_graph, args.head_graph) if args.base_plan is None else Plans(args.base_plan, args.head_plan)
     )
-    check(
-        change,
-        args.catalog,
-        args.ledger,
-        args.as_of,
-        args.post_to,
-        args.policies,
-        slos=args.slos,
-        sli=args.sli,
-        cost_model=args.cost_model,
-    )
+    check(change, args.catalog, args.base, args.as_of, args.post_to)

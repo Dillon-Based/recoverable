@@ -1,5 +1,5 @@
 # Cost model for the Change Cost Forecast (epic-change-forecast R4; spine AD-6). `core.forecast` reads it
-# through `recoverable check --cost-model`, from the base checkout in CI, so a pull request cannot change
+# from the checkout `recoverable check --base` names (the base commit's in CI), so a pull request cannot change
 # the figures it is forecast with (AD-8). A base without this file gives a forecast of the tier alone.
 #
 # Every figure here is invented for a synthetic estate: it is a labelled low–high range, never a measurement.

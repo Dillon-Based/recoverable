@@ -68,22 +68,25 @@ def calls(monkeypatch) -> list[tuple]:
     ("args", "message"),
     [
         (["--base-plan", "a.json"], "give both --base-graph and --head-graph, or both --base-plan and --head-plan"),
-        (["--base-plan", "a.json", "--head-plan", "b.json"], "--base-plan and --head-plan need --observed"),
         (
-            ["--base-graph", "a.json", "--head-graph", "b.json", "--observed", "o.json"],
-            "--observed needs --base-plan and --head-plan",
-        ),
-        (
-            ["--base-graph", "a", "--head-graph", "b", "--base-plan", "a", "--head-plan", "b", "--observed", "o"],
+            ["--base-graph", "a", "--head-graph", "b", "--base-plan", "a", "--head-plan", "b"],
             "give the graphs or the plans, one pair only",
         ),
         ([], "give the graphs or the plans, one pair only"),
     ],
-    ids=["one-plan", "plans-without-observed", "graphs-with-observed", "both-pairs", "neither"],
+    ids=["one-plan", "both-pairs", "neither"],
 )
 def test_a_wrong_mix_of_check_inputs_is_a_usage_error_that_runs_nothing(args, message, calls, capsys):
     argv = ["check", *args, "--as-of", "2026-12-07T12:00:00Z"]
     assert _usage_error(argv, capsys).endswith(f"recoverable: error: {message}\n")
+    assert calls == []
+
+
+@pytest.mark.covers("14.4:verify")
+@pytest.mark.parametrize("flag", ["--ledger", "--policies", "--slos", "--sli", "--cost-model", "--observed"])
+def test_check_refuses_each_flag_that_could_point_one_input_at_the_wrong_commit(flag, calls, capsys):
+    argv = ["check", "--base-plan", "a", "--head-plan", "b", flag, "x", "--as-of", "2026-12-07T12:00:00Z"]
+    assert _usage_error(argv, capsys).endswith(f"recoverable: error: unrecognized arguments: {flag} x\n")
     assert calls == []
 
 
@@ -115,8 +118,8 @@ def test_check_gets_graphs_or_plans_with_the_shared_defaults(calls):
             "a",
             "--head-plan",
             "b",
-            "--observed",
-            "o",
+            "--base",
+            "../base",
             "--post-to",
             "octo/demo#7",
             "--as-of",
@@ -125,18 +128,10 @@ def test_check_gets_graphs_or_plans_with_the_shared_defaults(calls):
     )
 
     (graphs, graphs_kw), (plans, plans_kw) = calls
-    assert graphs == (
-        check.Graphs(Path("a.json"), Path("b.json")),
-        flags.CATALOG,
-        flags.LEDGER,
-        AS_OF,
-        None,
-        Path("policies"),
-    )
-    assert graphs_kw == plans_kw == {"slos": flags.SLOS, "sli": flags.SLI, "cost_model": flags.COST_MODEL}
-    assert Path("cost-model.yaml") == flags.COST_MODEL
-    assert plans[0] == check.Plans(Path("a"), Path("b"), Path("o"))
-    assert plans[4] == ("octo/demo", 7)
+    assert graphs == (check.Graphs(Path("a.json"), Path("b.json")), flags.CATALOG, flags.BASE, AS_OF, None)
+    assert graphs_kw == plans_kw == {}
+    assert Path() == flags.BASE
+    assert plans == (check.Plans(Path("a"), Path("b")), flags.CATALOG, Path("../base"), AS_OF, ("octo/demo", 7))
 
 
 @pytest.mark.parametrize(

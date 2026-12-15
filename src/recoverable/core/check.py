@@ -1,7 +1,7 @@
 """The Resilience Check's Assessment of one proposed change (AD-1): the comment, its Policy Findings, its Change Cost
 Forecast and whether it gates.
 
-Graphs, catalog, templates, records, SLOs, planned values, tier data, the cost model and `as_of` come in; Policies are evaluated
+Graphs, catalog, templates, records, SLOs, planned values, tier data, the cost model, the base catalog and `as_of` come in; Policies are evaluated
 through a PolicyEvaluator port, so this module stays pure.
 """
 
@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from recoverable.core.forecast import forecast as build_forecast
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
-from recoverable.core.model.forecast import CostModel, Duration, Forecast
+from recoverable.core.model.forecast import CostModel, Duration, Forecast, ScenarioDurations, SecondsRange
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import CHANGE_RISK_TIER, PlannedValues, PolicyEvaluator, PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
@@ -37,6 +37,9 @@ SCORES_THE_PLAN = (
 )
 NOTHING_PRICED = "No Business Service is in the Blast Radius of a changed Component, so nothing is priced."
 DURATIONS_LEAD = "Failure Scenario durations, each with its source:"
+BREACH_LEAD = "Minutes beyond Impact Tolerance (from the base Catalog), each with its duration's source:"
+NO_BASE_TOLERANCE = "no base Impact Tolerance"
+UNPRICED_LEAD = "Unpriced, so in no figure here: "
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -156,8 +159,40 @@ def _duration(duration: Duration) -> str:
     return f"{text}; {source.note})" if source.note else f"{text})"
 
 
+def _minutes(seconds: float) -> str:
+    """`seconds` as minutes to one decimal; a breach too small to print is `<0.1`, never `0`."""
+    if seconds == 0:
+        return "0"
+    minutes = seconds / 60
+    return "<0.1" if minutes < 0.1 else f"{minutes:.1f}".removesuffix(".0")
+
+
+def _breach(beyond: SecondsRange, duration: Duration) -> str:
+    """`low-high min` with an en dash (one figure when they print alike), then the duration's source label."""
+    figure, high = _minutes(beyond.low_s), _minutes(beyond.high_s)
+    if high != figure:
+        figure += f"\u2013{high}"
+    return f"{figure} min ({duration.source.label})"
+
+
+def _breach_row(entry: ScenarioDurations) -> str:
+    beyond = entry.beyond_tolerance
+    if beyond is None or entry.impact_tolerance_s is None:  # set or null together
+        tolerance, cells = "none", [NO_BASE_TOLERANCE] * 3
+    else:
+        tolerance = f"{_seconds(entry.impact_tolerance_s)} s"
+        cells = [
+            _breach(beyond.contained, entry.contained),
+            _breach(beyond.likely, entry.likely),
+            _breach(beyond.bad, entry.bad),
+        ]
+    return f"| `{entry.business_service}` | `{entry.component}` | {tolerance} | {' | '.join(cells)} |"
+
+
 def _durations_text(forecast: Forecast) -> list[str]:
-    """The Failure Scenario durations table and the cost model's statement; nothing without a cost model."""
+    """The Failure Scenario durations table and the cost model's statement, then the minutes beyond Impact Tolerance
+    and the unpriced flags; nothing without a cost model.
+    """
     if forecast.cost_model_version is None:
         return []
     if not forecast.durations:
@@ -176,6 +211,14 @@ def _durations_text(forecast: Forecast) -> list[str]:
         *rows,
         "",
         f"`cost-model.yaml` version {forecast.cost_model_version}: {forecast.cost_model_statement}",
+        "",
+        BREACH_LEAD,
+        "",
+        "| Business Service | Component | Impact Tolerance | Contained | Likely | Bad |",
+        "| --- | --- | --- | --- | --- | --- |",
+        *(_breach_row(entry) for entry in forecast.durations),
+        "",
+        f"{UNPRICED_LEAD}{', '.join(forecast.unpriced)}.",
     ]
 
 
@@ -249,6 +292,17 @@ def score(policy_input: Mapping[str, Any], tiers: Sequence[TierResult]) -> TierR
     return tiers[0]
 
 
+def _tolerances(catalog: Catalog | None) -> dict[str, float]:
+    """Each Business Service's Impact Tolerance in seconds; one the Catalog gives none is left out."""
+    if catalog is None:
+        return {}
+    return {
+        service_id: float(service.impact_tolerance.seconds)
+        for service_id, service in catalog.services.items()
+        if service.impact_tolerance is not None
+    }
+
+
 def assess(
     base: Graph,
     head: Graph,
@@ -265,6 +319,7 @@ def assess(
     head_planned: PlannedValues | None = None,
     tier_data: Mapping[str, Any] | None = None,
     cost_model: CostModel | None = None,
+    base_catalog: Catalog | None = None,
 ) -> Assessment:
     """Assess the change from `base` to `head`; the same arguments and Policies give the same Assessment.
 
@@ -272,7 +327,9 @@ def assess(
     `planned_resources` are the head plan's taggable resources; a check from graphs has none.
     `base_planned` and `head_planned` are the plans' planned values by address and `tier_data` the base's
     `change-risk-tier` data, or None when the base has none (then there is no forecast). `cost_model` is the base's
-    `cost-model.yaml`, or None when the base has none (then the forecast holds the tier alone).
+    `cost-model.yaml`, or None when the base has none (then the forecast holds the tier alone). `base_catalog` is the
+    base's `services.yaml`, the only source of the forecast's Impact Tolerances (`catalog` never stands in for it);
+    None means no tolerances.
     Raises TierResultCount when the Policies' tier results do not fit the tier data.
     Errors from `evaluate` and from rendering the templates pass through unchanged.
     """
@@ -299,7 +356,14 @@ def assess(
     forecast = (
         None
         if tier is None
-        else build_forecast(policy_input, tier, records=records, cost_model=cost_model, as_of=as_of)
+        else build_forecast(
+            policy_input,
+            tier,
+            records=records,
+            cost_model=cost_model,
+            as_of=as_of,
+            base_tolerances=_tolerances(base_catalog),
+        )
     )
     findings = tuple(results.findings)
     comment = _comment(

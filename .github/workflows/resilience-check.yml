@@ -6,12 +6,12 @@
 # `pull_request_target` and no secret: the comment is posted with the run's `github.token`.
 # Fork pull requests are skipped, since a fork's code must not reach the role.
 #
-# The Policies come from the base checkout, so a pull request cannot change the Policies that judge
-# it (DW-5); test.yml still runs `conftest verify` on the pull request's own policies/. The Pipeline
-# SLO file and SLI points (slo/slos.yaml, slo/sli) also come from the base checkout, so a pull request
-# cannot loosen the targets or the history its error budget is judged against (AD-8). The check's
-# code itself runs from the head and is reviewed like any other change. The cost model (cost-model.yaml) also comes
-# from the base checkout, so a pull request cannot shorten the Failure Scenarios it is forecast with (AD-8).
+# Everything that judges the pull request comes from the base checkout, through `--base` (AD-8): the
+# Evidence Ledger, the Policies (DW-5), the Pipeline SLO file and SLI points, the cost model, the
+# observed edges and the Impact Tolerances in services.yaml. So a pull request cannot loosen the
+# Policies, targets, history, prices or tolerances it is judged against; test.yml still runs
+# `conftest verify` on the pull request's own policies/. The check's code itself runs from the head
+# and is reviewed like any other change.
 #
 # Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
 # Advisory findings never fail the run; a gating Policy Finding, an internal error or a failed post does.
@@ -135,11 +135,6 @@ jobs:
           uv run recoverable check \
             --base-plan "$RUNNER_TEMP/plans/base.json" \
             --head-plan "$RUNNER_TEMP/plans/head.json" \
-            --observed ../base/state/observed.json \
-            --ledger ../base/evidence/ledger \
-            --policies ../base/policies \
-            --slos ../base/slo/slos.yaml \
-            --sli ../base/slo/sli \
-            --cost-model ../base/cost-model.yaml \
+            --base ../base \
             --as-of "$as_of" \
             --post-to "$REPOSITORY#$PULL_REQUEST"

@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from recoverable.cli.errors import UnusableInput
-from recoverable.cli.inputs import NotRequested, load_inputs
+from recoverable.cli.inputs import FORECAST_INPUT_SET, NotRequested, load_inputs
+from tests.support.base_dir import base_dir
 
 pytestmark = pytest.mark.p1
 
@@ -38,6 +39,41 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
     assert {"runbook.md.j2", "recovery/generic.md.j2"} <= set(inputs.runbook_templates)
     assert inputs.tier_data is not None and "aws_db_instance" in inputs.tier_data["stateful_types"]
     assert inputs.cost_model is not None and inputs.cost_model.durations.unmeasured_default_s.label
+
+
+@pytest.mark.covers("14.4:verify")
+def test_base_loads_the_whole_forecast_input_set_from_one_checkout(tmp_path: Path) -> None:
+    base = base_dir(tmp_path, sli=ROOT / "slo/sli")
+
+    inputs = load_inputs(base=base)
+
+    assert all((base / name).exists() for name in FORECAST_INPUT_SET)
+    assert inputs.records and inputs.slos and inputs.sli_points and inputs.tier_data and inputs.cost_model
+    assert inputs.observed is not None and inputs.observed.edges
+    assert inputs.policies == base / "policies"
+    assert inputs.base_catalog.services["view-balance"].impact_tolerance is not None
+
+
+@pytest.mark.covers("14.4:verify")
+def test_a_base_without_the_optional_inputs_still_loads(tmp_path: Path) -> None:
+    catalog = _file(tmp_path / "thin.yaml", _without_probe_and_tolerance(CATALOG.read_text(encoding="utf-8")))
+    base = base_dir(tmp_path, ledger=None, policies=None, cost_model=None, observed=None, catalog=catalog)
+
+    inputs = load_inputs(base=base)
+
+    assert (inputs.records, inputs.sli_points, inputs.tier_data, inputs.cost_model, inputs.observed) == (
+        [],
+        (),
+        None,
+        None,
+        None,
+    )
+    assert all(s.impact_tolerance is None for s in inputs.base_catalog.services.values())
+
+
+def test_base_and_a_separate_path_of_one_of_its_inputs_is_a_programming_error(tmp_path: Path) -> None:
+    with pytest.raises(TypeError, match="not both"):
+        load_inputs(base=tmp_path, ledger=tmp_path)
 
 
 def test_an_input_that_was_not_named_is_a_programming_error() -> None:
@@ -239,6 +275,21 @@ def _cost_model_low_above_high(tmp: Path):
     return {"cost_model": path}, path, "is above high"
 
 
+def _base_without_catalog(tmp: Path):
+    base = base_dir(tmp, catalog=None)
+    return {"base": base}, base / "services.yaml", "No such file or directory"
+
+
+def _base_without_slos(tmp: Path):
+    base = base_dir(tmp, slos=None)
+    return {"base": base}, base / "slo/slos.yaml", "No such file or directory"
+
+
+def _base_bad_observed(tmp: Path):
+    base = base_dir(tmp, observed=_file(tmp / "bad.json", "{"))
+    return {"base": base}, base / "state/observed.json", "Invalid JSON"
+
+
 def _templates_without_runbook(tmp: Path):
     path = tmp / "templates"
     path.mkdir()
@@ -280,6 +331,9 @@ def _templates_without_generic_recovery(tmp: Path):
         _cost_model_bad_yaml,
         _cost_model_unknown_key,
         _cost_model_low_above_high,
+        _base_without_catalog,
+        _base_without_slos,
+        _base_bad_observed,
     ],
 )
 def test_an_unusable_input_is_reported_once_at_its_exact_path(tmp_path: Path, fault: Fault) -> None:

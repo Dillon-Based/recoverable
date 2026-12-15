@@ -18,6 +18,7 @@ from tests.core.test_forecast import (
     MIXED_HEAD,
     MIXED_RECORDS,
     ROOT,
+    TOLERANCES,
     _forecast,
     _input,
 )
@@ -26,8 +27,8 @@ from tests.support import forecast_oracle
 pytestmark = pytest.mark.p0
 
 
-def _mixed(records=MIXED_RECORDS) -> Forecast:
-    return _forecast(*MIXED, records=records, head=MIXED_HEAD)
+def _mixed(records=MIXED_RECORDS, tolerances=TOLERANCES) -> Forecast:
+    return _forecast(*MIXED, records=records, head=MIXED_HEAD, tolerances=tolerances)
 
 
 @pytest.mark.covers("14.3:AC-1")
@@ -53,6 +54,22 @@ def test_the_oracle_recomputes_every_duration_from_its_named_sources():
         )
 
 
+@pytest.mark.covers("14.4:verify")
+def test_the_oracle_recomputes_every_breach_from_its_duration_and_the_base_tolerance():
+    tolerances = {"make-a-payment": 50.0}  # view-balance has none in the base
+    result = _mixed(tolerances=tolerances)
+    by_id = {record.record_id: record for record in MIXED_RECORDS}
+    as_json = json.loads(canonical_json_bytes(result.model_dump(mode="json")))
+    for entry in as_json["durations"]:
+        tolerance = tolerances.get(entry["business_service"])
+        assert entry["impact_tolerance_s"] == tolerance
+        if tolerance is None:
+            assert entry["beyond_tolerance"] is None
+            continue
+        durations = forecast_oracle.recompute(entry, by_id, COST_MODEL_DOC, [tolerance])
+        assert forecast_oracle.breach_figures(entry) == forecast_oracle.breach(durations, tolerance)
+
+
 @pytest.mark.covers("14.3:verify")
 def test_the_oracle_imports_nothing_from_core_forecast():
     tree = ast.parse((ROOT / "tests/support/forecast_oracle.py").read_text(encoding="utf-8"))
@@ -71,7 +88,7 @@ def test_the_oracle_imports_nothing_from_core_forecast():
     assert "recoverable.core" not in imported
 
 
-@pytest.mark.covers("14.3:AC-2")
+@pytest.mark.covers("14.3:AC-2", "14.4:AC-3")
 def test_two_runs_and_shuffled_records_give_byte_identical_canonical_json_that_fits_the_schema():
     shuffled = MIXED_RECORDS[4:] + MIXED_RECORDS[:4][::-1]  # a fixed reorder, so the anchor ties cannot hide
     assert shuffled != MIXED_RECORDS and sorted(shuffled, key=id) == sorted(MIXED_RECORDS, key=id)

@@ -415,4 +415,5 @@ def test_the_forecast_from_the_shipped_policies_dumps_to_identical_canonical_jso
         "durations": [],
         "cost_model_version": None,
         "cost_model_statement": None,
+        "unpriced": [],
     }
