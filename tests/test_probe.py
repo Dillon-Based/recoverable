@@ -346,8 +346,9 @@ def test_catalog_http_errors_and_total_header_deadline():
     thread.start()
     try:
         origin = f"http://127.0.0.1:{server.server_port}"
-        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=0.3)) == (False, 503)
-        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=0.3, expect_status=(503,))) == (True, 503)
+        # These check the status, not the deadline, which also has to cover spawning the request process.
+        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=10)) == (False, 503)
+        assert catalog_probe_once(origin + "/error", builders.probe(timeout_s=10, expect_status=(503,))) == (True, 503)
         start = time.monotonic()
         assert catalog_probe_once(origin + "/slow", builders.probe(expect_status=(503,))) == (False, None)
         # The deadline, not the end of the 10 s trickle, ended the request.
