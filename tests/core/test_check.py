@@ -342,7 +342,7 @@ def test_score_gives_the_findings_and_the_forecast_assess_puts_in_its_comment():
     planned = (PG_BASE, PG_HEAD)
     kwargs = {"as_of": AS_OF, "records": RECORDS, "base_planned": planned[0], "head_planned": planned[1]}
     scored = score(BASE, BASE, CATALOG, FakePolicyEvaluator(ADVISORY, tiers=(HIGH,)), tier_data=TIER_DATA, **kwargs)
-    assessment = _forecast(findings=(ADVISORY,))
+    assessment = assess_forecast(findings=(ADVISORY,))
     assert scored.findings == (ADVISORY,)
     assert scored.forecast == assessment.forecast is not None
 
