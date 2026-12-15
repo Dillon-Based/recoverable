@@ -86,38 +86,25 @@ def test_provider_downloads_are_cached(job, text):
     assert "TF_PLUGIN_CACHE_DIR" in text
 
 
-def test_check_gets_head_commit_time_and_the_base_ledger_and_observed(job):
+def test_check_gets_head_commit_time_and_the_base_checkout(job):
     step = next(s for s in _steps(job) if "recoverable check" in s)
     assert "git -C head show -s --format=%cd" in step and "TZ=UTC" in step
     assert '--as-of "$as_of"' in step
-    assert "--ledger ../base/evidence/ledger" in step
-    assert "--observed ../base/state/observed.json" in step
+    assert "--base ../base" in step
     assert '--post-to "$REPOSITORY#$PULL_REQUEST"' in step
     assert "--base-plan" in step and "--head-plan" in step
 
 
-@pytest.mark.covers("11.9:verify")
-def test_the_check_takes_the_policies_from_the_base_never_the_head(job):
+@pytest.mark.covers("11.9:verify", "13.1:verify", "14.3:verify", "14.4:verify")
+def test_everything_that_judges_the_pull_request_comes_from_the_base_never_the_head(job):
     step = next(s for s in _steps(job) if "recoverable check" in s)
-    assert "--policies ../base/policies" in step
+    # The Policies, SLOs, SLI points, cost model, ledger, observed edges and Impact Tolerances all resolve under it.
+    assert re.findall(r"--base (\S+)", step) == ["../base"]
     assert step.index("cd head") < step.index("recoverable check")  # so ../base is the base checkout
-    assert step.count("--policies") == 1 and "head/policies" not in step
-
-
-@pytest.mark.covers("13.1:verify")
-def test_the_check_takes_the_slos_and_sli_points_from_the_base_never_the_head(job):
-    step = next(s for s in _steps(job) if "recoverable check" in s)
-    assert "--slos ../base/slo/slos.yaml" in step and "--sli ../base/slo/sli" in step
-    assert step.index("cd head") < step.index("recoverable check")  # so ../base is the base checkout
-    assert step.count("--slos") == 1 and step.count("--sli ") == 1 and "head/slo" not in step
-
-
-@pytest.mark.covers("14.3:verify")
-def test_the_check_takes_the_cost_model_from_the_base_never_the_head(job):
-    step = next(s for s in _steps(job) if "recoverable check" in s)
-    assert "--cost-model ../base/cost-model.yaml" in step
-    assert step.index("cd head") < step.index("recoverable check")  # so ../base is the base checkout
-    assert step.count("--cost-model") == 1 and "head/cost-model" not in step
+    # No flag can point one of them at another commit; the head's Catalog is the default `services.yaml`.
+    for flag in ("--ledger", "--policies", "--slos", "--sli", "--cost-model", "--observed", "--catalog"):
+        assert flag not in step
+    assert "head/policies" not in step and "head/slo" not in step and "head/cost-model" not in step
 
 
 def test_the_check_writes_nothing_into_the_checkout(text):

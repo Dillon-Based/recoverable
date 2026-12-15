@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from recoverable.cli.errors import UnusableInput
-from recoverable.cli.inputs import NotRequested, load_inputs
+from recoverable.cli.inputs import FORECAST_INPUT_SET, NotRequested, load_inputs
+from tests.support.base_dir import base_dir
 
 pytestmark = pytest.mark.p1
 
@@ -40,6 +41,41 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
     assert inputs.cost_model is not None and inputs.cost_model.durations.unmeasured_default_s.label
 
 
+@pytest.mark.covers("14.4:verify")
+def test_base_loads_the_whole_forecast_input_set_from_one_checkout(tmp_path: Path) -> None:
+    base = base_dir(tmp_path, sli=ROOT / "slo/sli")
+
+    inputs = load_inputs(base=base)
+
+    assert all((base / name).exists() for name in FORECAST_INPUT_SET)
+    assert inputs.records and inputs.slos and inputs.sli_points and inputs.tier_data and inputs.cost_model
+    assert inputs.observed is not None and inputs.observed.edges
+    assert inputs.policies == base / "policies"
+    assert inputs.base_catalog.services["view-balance"].impact_tolerance is not None
+
+
+@pytest.mark.covers("14.4:verify")
+def test_a_base_without_the_optional_inputs_still_loads(tmp_path: Path) -> None:
+    catalog = _file(tmp_path / "thin.yaml", _without_probe_and_tolerance(CATALOG.read_text(encoding="utf-8")))
+    base = base_dir(tmp_path, ledger=None, policies=None, cost_model=None, observed=None, catalog=catalog)
+
+    inputs = load_inputs(base=base)
+
+    assert (inputs.records, inputs.sli_points, inputs.tier_data, inputs.cost_model, inputs.observed) == (
+        [],
+        (),
+        None,
+        None,
+        None,
+    )
+    assert all(s.impact_tolerance is None for s in inputs.base_catalog.services.values())
+
+
+def test_base_and_a_separate_path_of_one_of_its_inputs_is_a_programming_error(tmp_path: Path) -> None:
+    with pytest.raises(TypeError, match="not both"):
+        load_inputs(base=tmp_path, ledger=tmp_path)
+
+
 def test_an_input_that_was_not_named_is_a_programming_error() -> None:
     inputs = load_inputs(catalog=CATALOG)
 
@@ -55,6 +91,18 @@ def test_a_missing_ledger_or_sli_directory_is_empty(tmp_path: Path) -> None:
 
 def test_missing_tier_data_is_none_a_base_from_before_the_forecast(tmp_path: Path) -> None:
     assert load_inputs(tier_data=tmp_path / "change-risk-tier.yaml").tier_data is None
+
+
+@pytest.mark.covers("14.2:verify")
+def test_tier_data_from_before_the_combining_rule_still_loads(tmp_path: Path) -> None:
+    path = _file(
+        tmp_path / "change-risk-tier.yaml", "version: 1\nstateful_types: [aws_db_instance]\nforce_replace: {}\n"
+    )
+
+    data = load_inputs(tier_data=path).tier_data
+
+    assert data is not None and data["stateful_types"] == ["aws_db_instance"]
+    assert data["large_change_resources"] is None and data["combine"] is None
 
 
 @pytest.mark.covers("14.3:verify")
@@ -188,13 +236,36 @@ def _tier_data_not_utf8(tmp: Path):
     return {"tier_data": path}, path, "codec can't decode"
 
 
+def _tier_data_with_combine(tmp: Path, combine: str, problem: str):
+    text = f"version: 1\nstateful_types: []\nforce_replace: {{}}\ncombine: {combine}\n"
+    path = _file(tmp / "change-risk-tier.yaml", text)
+    return {"tier_data": path}, path, problem
+
+
+def _tier_data_negative_points(tmp: Path):
+    return _tier_data_with_combine(tmp, "{points: {large-change: -1}}", "combine.points.large-change: ")
+
+
+def _tier_data_medium_below_one(tmp: Path):
+    return _tier_data_with_combine(tmp, "{thresholds: {medium: 0, high: 3}}", "combine.thresholds.medium: ")
+
+
+def _tier_data_high_below_medium(tmp: Path):
+    return _tier_data_with_combine(tmp, "{thresholds: {medium: 3, high: 2}}", "high 2 is below medium 3")
+
+
+def _tier_data_unknown_combine_key(tmp: Path):
+    return _tier_data_with_combine(tmp, "{weights: {}}", "combine.weights: ")
+
+
 def _cost_model_bad_yaml(tmp: Path):
     path = _file(tmp / "cost-model.yaml", "durations: [\n")
     return {"cost_model": path}, path, "while parsing"
 
 
 def _cost_model_unknown_key(tmp: Path):
-    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8") + "  breach_minutes: {low: 1, high: 2, label: x}\n"
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8")
+    text = text.replace("durations:\n", "durations:\n  breach_minutes: {low: 1, high: 2, label: x}\n")
     path = _file(tmp / "cost-model.yaml", text)
     return {"cost_model": path}, path, "not valid cost model: 1 error(s), first: durations.breach_minutes: "
 
@@ -203,6 +274,46 @@ def _cost_model_low_above_high(tmp: Path):
     text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8").replace("low: 30\n", "low: 3000\n", 1)
     path = _file(tmp / "cost-model.yaml", text)
     return {"cost_model": path}, path, "is above high"
+
+
+def _pricing(tmp: Path, old: str, new: str, message: str):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = _file(tmp / "cost-model.yaml", text.replace(old, new, 1))
+    return {"cost_model": path}, path, message
+
+
+def _cost_model_weights_not_one(tmp: Path):
+    return _pricing(tmp, "bad: 0.05,", "bad: 0.5,", "pricing.scenario_weights.low: ")
+
+
+def _cost_model_rate_above_one(tmp: Path):
+    return _pricing(tmp, "high: 0.8,", "high: 1.8,", "pricing.business_services.make-a-payment.recapture_rate: ")
+
+
+def _cost_model_credits_not_rising(tmp: Path):
+    return _pricing(tmp, "beyond_min: 5,", "beyond_min: 0,", "pricing.business_services.make-a-payment: ")
+
+
+def _cost_model_empty_pricing(tmp: Path):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8").split("\npricing:\n")[0]
+    path = _file(tmp / "cost-model.yaml", text + "\npricing:\n")
+    return {"cost_model": path}, path, "pricing: present but empty"
+
+
+def _base_without_catalog(tmp: Path):
+    base = base_dir(tmp, catalog=None)
+    return {"base": base}, base / "services.yaml", "No such file or directory"
+
+
+def _base_without_slos(tmp: Path):
+    base = base_dir(tmp, slos=None)
+    return {"base": base}, base / "slo/slos.yaml", "No such file or directory"
+
+
+def _base_bad_observed(tmp: Path):
+    base = base_dir(tmp, observed=_file(tmp / "bad.json", "{"))
+    return {"base": base}, base / "state/observed.json", "Invalid JSON"
 
 
 def _templates_without_runbook(tmp: Path):
@@ -239,9 +350,20 @@ def _templates_without_generic_recovery(tmp: Path):
         _tier_data_bad_field,
         _tier_data_force_replace_not_stateful,
         _tier_data_not_utf8,
+        _tier_data_negative_points,
+        _tier_data_medium_below_one,
+        _tier_data_high_below_medium,
+        _tier_data_unknown_combine_key,
         _cost_model_bad_yaml,
         _cost_model_unknown_key,
         _cost_model_low_above_high,
+        _cost_model_weights_not_one,
+        _cost_model_rate_above_one,
+        _cost_model_credits_not_rising,
+        _cost_model_empty_pricing,
+        _base_without_catalog,
+        _base_without_slos,
+        _base_bad_observed,
     ],
 )
 def test_an_unusable_input_is_reported_once_at_its_exact_path(tmp_path: Path, fault: Fault) -> None:

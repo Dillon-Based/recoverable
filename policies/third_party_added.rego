@@ -13,8 +13,6 @@ version := "1.0.0"
 severity := "advisory"
 
 deny contains result if {
-	some c in input.proposed.components
-	c.third_party
-	not c.id in {x.id | some x in input.base.components}
-	result := lib.finding(sprintf("added Third-Party Component %s", [c.id]), policy_id, version, severity)
+	some id in lib.added_third_parties
+	result := lib.finding(sprintf("added Third-Party Component %s", [id]), policy_id, version, severity)
 }

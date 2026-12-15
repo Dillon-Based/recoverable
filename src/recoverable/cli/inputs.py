@@ -6,7 +6,8 @@ A command asks for what it needs in one call, so either every input is usable or
     render(inputs.graph, inputs.catalog, inputs.records, ...)
 
 The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates, tier data,
-cost model;
+cost model, then the forecast input set under `base` (Evidence Ledger, tier data, SLOs, SLI points, cost model,
+observed edges, base Catalog);
 the first unusable one is reported (the catalog reports every one of its own errors).
 Reading an input that was not asked for raises NotRequested, a programming error.
 """
@@ -31,12 +32,24 @@ from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.model.catalog import Catalog, CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
 from recoverable.core.model.forecast import CostModel, TierData
-from recoverable.core.model.graph import Graph
+from recoverable.core.model.graph import Graph, Observed
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
 
 if TYPE_CHECKING:
     from recoverable.core.model.record import Record
+
+TIER_DATA = "change-risk-tier.yaml"
+OBSERVED = "state/observed.json"
+# The inputs that judge a pull request, all read from its base checkout (AD-8). Each path is relative to `base`.
+FORECAST_INPUT_SET = (
+    "evidence/ledger",
+    "policies",
+    "slo",
+    "cost-model.yaml",
+    OBSERVED,
+    "services.yaml",
+)
 
 
 class NotRequested(LookupError):
@@ -111,6 +124,21 @@ class Inputs:
         """The cost model `core.forecast` reads; None when the file does not exist (a base from before it)."""
         return self._get("cost_model")
 
+    @property
+    def policies(self) -> Path:
+        """The base's Policies directory, which Conftest reads; only its tier data is loaded here."""
+        return self._get("policies")
+
+    @property
+    def observed(self) -> Observed | None:
+        """The base's observed edges; None when the file does not exist."""
+        return self._get("observed")
+
+    @property
+    def base_catalog(self) -> Catalog:
+        """The base's Catalog, read incomplete."""
+        return self._get("base_catalog")
+
 
 def load_inputs(
     *,
@@ -125,14 +153,21 @@ def load_inputs(
     runbook_templates: Path | None = None,
     tier_data: Path | None = None,
     cost_model: Path | None = None,
+    base: Path | None = None,
 ) -> Inputs:
     """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
 
     `incomplete_catalog` is the Catalog read so that a Business Service may lack a Probe or Impact Tolerance,
     as only the Resilience Check allows; give it or `catalog`, not both.
+
+    `base` is the base checkout: it loads the whole FORECAST_INPUT_SET (`records`, `tier_data`, `slos`,
+    `sli_points`, `cost_model`, `observed`, `base_catalog`) and names `policies`, so give none of those
+    inputs' own arguments with it.
     """
     if catalog is not None and incomplete_catalog is not None:
         raise TypeError("load_inputs: give catalog or incomplete_catalog, not both")
+    if base is not None and any(path is not None for path in (ledger, slos, sli, tier_data, cost_model)):
+        raise TypeError("load_inputs: give base or the separate paths of its inputs, not both")
     values: dict[str, Any] = {}
     if catalog is not None:
         values["catalog"] = _catalog(catalog, complete=True)
@@ -157,7 +192,35 @@ def load_inputs(
         values["tier_data"] = None if data is None else data.model_dump(mode="json")
     if cost_model is not None:
         values["cost_model"] = _optional_yaml(cost_model, CostModel, "cost model")
+    if base is not None:
+        values.update(_forecast_inputs(base))
     return Inputs(values)
+
+
+def _forecast_inputs(base: Path) -> dict[str, Any]:
+    ledger, policies, slo, cost_model, observed, services = (base / name for name in FORECAST_INPUT_SET)
+    loaded = load_inputs(
+        ledger=ledger,
+        slos=slo / "slos.yaml",
+        sli=slo / "sli",
+        tier_data=policies / TIER_DATA,
+        cost_model=cost_model,
+    )
+    return {
+        **loaded._values,
+        "policies": policies,
+        "observed": _observed(observed),
+        "base_catalog": _catalog(services, complete=False),
+    }
+
+
+def _observed(path: Path) -> Observed | None:
+    try:
+        return Observed.model_validate_json(path.read_bytes())
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise UnusableInput(path, exc) from exc
 
 
 def _optional_yaml[M: BaseModel](path: Path, model: type[M], what: str) -> M | None:

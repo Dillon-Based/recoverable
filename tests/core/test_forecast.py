@@ -40,6 +40,7 @@ COST_MODEL_DOC: dict[str, Any] = {
     },
 }
 COST_MODEL = CostModel.model_validate(COST_MODEL_DOC)
+TOLERANCES = {service_id: float(s.impact_tolerance.seconds) for service_id, s in CATALOG.services.items()}
 
 pytestmark = pytest.mark.p1
 
@@ -73,9 +74,13 @@ def _input(*components: str, records=FULL, head: Graph = BASE, as_of: datetime =
     )
 
 
-def _forecast(*components: str, records=FULL, head: Graph = BASE, cost_model=COST_MODEL, as_of=FIXED_AS_OF):
+def _forecast(
+    *components: str, records=FULL, head: Graph = BASE, cost_model=COST_MODEL, as_of=FIXED_AS_OF, tolerances=TOLERANCES
+):
     policy_input = _input(*components, records=records, head=head, as_of=as_of)
-    result = forecast(policy_input, TIER, records=records, cost_model=cost_model, as_of=as_of)
+    result = forecast(
+        policy_input, TIER, records=records, cost_model=cost_model, as_of=as_of, base_tolerances=tolerances
+    )
     assert result is not None
     return result
 
@@ -184,7 +189,7 @@ def test_an_untested_pair_takes_the_unmeasured_default_exactly():
             "keys": ("unmeasured_default_s",),
             "note": None,
         }
-        # No anchor: the ceiling comes from the Catalog tolerances of the Blast Radius (180 s each), so 360 s.
+        # No anchor: the ceiling comes from the base tolerances of the Blast Radius (180 s each), so 360 s.
         assert (entry.bad.low_s, entry.bad.high_s) == (720.0, 1800.0) and entry.bad.source.record_id is None
 
 
@@ -229,20 +234,45 @@ def test_bad_is_the_anchor_abort_ceiling_times_the_fix_forward_multiplier():
         }
 
 
-@pytest.mark.covers("14.3:verify")
-def test_bad_with_no_anchor_and_no_catalog_tolerance_uses_600_seconds():
-    catalog = CATALOG.model_copy(
-        update={"services": {k: v.model_copy(update={"impact_tolerance": None}) for k, v in CATALOG.services.items()}}
-    )
-    head = _graph(("make-a-payment",))
-    base_planned, head_planned = _planned("config-svc")
-    policy_input = build_policy_input(
-        BASE, head, catalog, FIXED_AS_OF, FULL, base_planned=base_planned, head_planned=head_planned, tier_data=None
-    )
-    result = forecast(policy_input, TIER, records=FULL, cost_model=COST_MODEL, as_of=FIXED_AS_OF)
-    assert result is not None
-    (entry,) = result.durations
+@pytest.mark.covers("14.3:verify", "14.4:verify")
+def test_bad_with_no_anchor_and_no_base_tolerance_uses_600_seconds_never_the_head_value():
+    # The policy input's (head) Catalog gives 180 s; the base gives nothing, so nothing falls back to it.
+    (entry,) = _forecast("config-svc", head=_graph(("make-a-payment",)), tolerances={}).durations
     assert (entry.bad.low_s, entry.bad.high_s) == (1200.0, 3000.0)
+    assert entry.impact_tolerance_s is None and entry.beyond_tolerance is None
+
+
+# Minutes beyond Impact Tolerance and the unpriced flags (story 14.4; 14.4-UNIT-001..003).
+
+
+@pytest.mark.covers("14.4:verify")
+def test_each_scenario_runs_past_the_base_tolerance_by_its_duration_less_the_tolerance():
+    # Unanchored config-svc with a 50 s tolerance: contained 45-700 s, likely 121-491 s, bad 100 x 2-5 = 200-500 s.
+    tolerances = {"make-a-payment": 50.0}
+    (entry,) = _forecast("config-svc", head=_graph(("make-a-payment",)), tolerances=tolerances).durations
+    assert entry.impact_tolerance_s == 50.0
+    assert entry.beyond_tolerance is not None
+    assert entry.beyond_tolerance.model_dump() == {
+        "contained": {"low_s": 0.0, "high_s": 650.0},  # straddles the tolerance
+        "likely": {"low_s": 71.0, "high_s": 441.0},
+        "bad": {"low_s": 150.0, "high_s": 450.0},
+    }
+
+
+@pytest.mark.covers("14.4:verify")
+def test_a_duration_within_tolerance_is_zero_seconds_beyond_it():
+    for entry in _forecast("postgres").durations:  # measured 12 s against 180 s
+        assert entry.beyond_tolerance is not None
+        assert (entry.beyond_tolerance.contained.low_s, entry.beyond_tolerance.contained.high_s) == (0.0, 0.0)
+
+
+@pytest.mark.covers("14.4:verify")
+def test_the_unpriced_flags_are_named_in_order_whenever_a_pair_is_shown():
+    flags = ("churn", "regulatory exposure", "partner impact", "opportunity", "human cost")
+    assert _forecast("postgres").unpriced == flags
+    assert _forecast("postgres", tolerances={}).unpriced == flags
+    assert _forecast("postgres", cost_model=None).unpriced == ()
+    assert _forecast("config-svc", head=_graph(config_svc=True)).unpriced == ()  # no pair, nothing priced
 
 
 @pytest.mark.covers("14.3:verify")

@@ -21,7 +21,7 @@ SLOS = Path("slo/slos.yaml")
 SLI = Path("slo/sli")
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 RUNBOOKS = Path("runbooks")
-COST_MODEL = Path("cost-model.yaml")
+BASE = Path()
 
 _MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 _UNTESTED = "Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)"
@@ -87,12 +87,13 @@ def add_sli(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_cost_model(parser: argparse.ArgumentParser) -> None:
+def add_base(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--cost-model",
+        "--base",
         type=Path,
-        default=COST_MODEL,
-        help="cost model; a missing one means a forecast of the tier alone (default: cost-model.yaml)",
+        default=BASE,
+        help="checkout of the base commit: the Evidence Ledger, Policies, SLOs, SLI points, cost model, observed "
+        "edges and base Catalog that judge the change are read from it (default: .)",
     )
 
 

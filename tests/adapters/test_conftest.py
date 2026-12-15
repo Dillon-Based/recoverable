@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from recoverable.adapters import conftest as adapter
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing, evaluate
@@ -42,7 +43,7 @@ def test_nothing_added_is_no_finding():
     assert evaluate(_input(False), POLICIES) == PolicyResults((), ())
 
 
-TIER_DATA = {"version": 1, "stateful_types": ["aws_db_instance"], "force_replace": {}}
+TIER_DATA = yaml.safe_load((POLICIES / "change-risk-tier.yaml").read_text(encoding="utf-8"))
 POSTGRES_REPLACE = {
     "address": "aws_db_instance.postgres",
     "type": "aws_db_instance",
@@ -61,12 +62,21 @@ def test_the_tier_result_comes_out_of_deny_beside_the_findings_with_its_tier_and
     )
     assert results.tiers == (
         TierResult(
-            "1.0.0",
+            "2.0.0",
             "high",
             (
                 {
+                    "id": "irreversible-change",
+                    "message": "replace of aws_db_instance.postgres on Component postgres destroys its data, "
+                    "so reverting the change does not restore it",
+                },
+                {
                     "id": "stateful-replace",
                     "message": "replace of stateful aws_db_instance.postgres on Component postgres",
+                },
+                {
+                    "id": "third-party-added",
+                    "message": "added Third-Party Component ledger-api",
                 },
             ),
         ),

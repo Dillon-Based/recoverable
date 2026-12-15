@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
 from tests.builders import component, dependency
+from tests.support.base_dir import base_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -21,44 +23,36 @@ MARKER = "<!-- recoverable:resilience-check -->"
 pytestmark = pytest.mark.p1
 
 
-# The committed slo/sli holds real and seeded points that could exhaust a budget one day; pin a missing directory instead.
-NO_SLI = ROOT / "tests/fixtures/no-such-sli-dir"
-
-
 def _run(
     *,
     base: Path = GRAPH,
     head: Path = GRAPH,
     ledger: Path = LEDGER,
     catalog: Path = CATALOG,
-    slos: Path | None = None,
-    sli: Path = NO_SLI,
+    sli: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    extra = ["--slos", str(slos)] if slos is not None else []
-    return subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from recoverable.cli.main import main; main()",
-            "check",
-            "--base-graph",
-            str(base),
-            "--head-graph",
-            str(head),
-            "--ledger",
-            str(ledger),
-            "--catalog",
-            str(catalog),
-            "--as-of",
-            AS_OF,
-            "--sli",
-            str(sli),
-            *extra,
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
+    with tempfile.TemporaryDirectory() as directory:
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from recoverable.cli.main import main; main()",
+                "check",
+                "--base-graph",
+                str(base),
+                "--head-graph",
+                str(head),
+                "--catalog",
+                str(catalog),
+                "--as-of",
+                AS_OF,
+                "--base",
+                str(base_dir(Path(directory), ledger=ledger, sli=sli)),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
 
 
 def _head(tmp_path: Path) -> Path:
@@ -136,7 +130,8 @@ def test_bad_input_names_the_path_exits_1_and_prints_nothing(tmp_path, which):
 
 @pytest.mark.covers("11.1:verify")
 def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_path):
-    missing = tmp_path / "nope"
+    broken = base_dir(tmp_path, name="broken", policies=None)
+    missing = broken / "policies"
     args = [
         sys.executable,
         "-c",
@@ -146,19 +141,18 @@ def test_bad_policies_folder_or_missing_conftest_exits_1_printing_nothing(tmp_pa
         str(GRAPH),
         "--head-graph",
         str(GRAPH),
-        "--ledger",
-        str(LEDGER),
         "--catalog",
         str(CATALOG),
         "--as-of",
         AS_OF,
     ]
-    result = subprocess.run([*args, "--policies", str(missing)], cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run([*args, "--base", str(broken)], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 1 and result.stdout == "" and str(missing) in result.stderr
     import os
 
     env = {**os.environ, "PATH": ""}
-    result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env)
+    whole = str(base_dir(tmp_path))
+    result = subprocess.run([*args, "--base", whole], cwd=ROOT, capture_output=True, text=True, env=env)
     assert result.returncode == 1 and result.stdout == "" and "conftest" in result.stderr
 
 

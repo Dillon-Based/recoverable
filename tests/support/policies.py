@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+
+import yaml
 
 POLICIES = Path(__file__).resolve().parents[2] / "policies"
 
@@ -51,4 +54,14 @@ def policies_with_two_tier_policies(tmp_path: Path) -> Path:
     text = (copy / "change_risk_tier.rego").read_text(encoding="utf-8")
     twin = text.replace("package recoverable.change_risk_tier", "package recoverable.change_risk_tier_twin")
     (copy / "change_risk_tier_twin.rego").write_text(twin, encoding="utf-8")
+    return copy
+
+
+def policies_with_tier_data(tmp_path: Path, edit: Callable[[dict], object]) -> Path:
+    """A copy of `policies/` whose tier data `edit` changed in place; the Rego is the shipped one."""
+    copy = _copy(tmp_path, "edited-tier-data")
+    path = copy / "change-risk-tier.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    edit(data)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return copy

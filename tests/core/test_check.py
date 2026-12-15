@@ -16,6 +16,7 @@ from recoverable.core import check
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import parse_catalog
 from recoverable.core.check import (
+    BREACH_LEAD,
     DURATIONS_LEAD,
     MARKER,
     NO_CHANGE,
@@ -28,6 +29,7 @@ from recoverable.core.check import (
     assess,
     score,
 )
+from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.forecast import NO_CUSTOMER_IMPACT, CostModel, Duration, DurationSource, Forecast, Signal
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
@@ -399,6 +401,8 @@ def test_the_forecast_dumps_to_identical_canonical_json_that_fits_its_schema():
         "durations": [],
         "cost_model_version": None,
         "cost_model_statement": None,
+        "unpriced": [],
+        "cost": None,
     }
 
 
@@ -428,12 +432,13 @@ def _row(service: str, component: str, contained: str, bad: str) -> str:
 
 
 @pytest.mark.covers("14.3:AC-3", "14.3:verify")
-def test_each_duration_is_printed_with_its_label_beside_it_and_the_cost_model_statement_last():
+def test_each_duration_is_printed_with_its_label_beside_it_then_the_cost_model_statement():
     assessment = _forecast(
         HEAD,
         records=[*RECORDS, *ABORTED],
         planned=(PG_BASE, PG_HEAD | CONFIG_SVC),
         cost_model=COST_MODEL,
+        base_catalog=CATALOG,
     )
     aborted, untested = "01M95KKAG0F1XT0RE00000000N", "(unmeasured, `unmeasured_default_s`)"
     rows = (
@@ -462,7 +467,7 @@ def test_each_duration_is_printed_with_its_label_beside_it_and_the_cost_model_st
             f"1080\u20132160 s (assumed, record `{aborted}`, `fix_forward_multiplier`)",
         ),
     )
-    assert assessment.comment.endswith(f"{HIGH_TEXT}\n{DURATIONS_LEAD}\n\n{TABLE_HEAD}{''.join(rows)}\n{STATEMENT}")
+    assert f"{HIGH_TEXT}\n{DURATIONS_LEAD}\n\n{TABLE_HEAD}{''.join(rows)}\n{STATEMENT}\n" in assessment.comment
 
 
 @pytest.mark.covers("14.3:verify")
@@ -474,6 +479,54 @@ def test_a_zero_second_anchor_prints_the_no_impact_note():
     records = [*RECORDS[:3], type(RECORDS[3]).model_validate_json(json.dumps(calm)), *RECORDS[4:]]
     comment = _forecast(records=records, cost_model=COST_MODEL).comment
     assert f"| 0 s (measured, record `{calm['record_id']}`; {NO_CUSTOMER_IMPACT}) |" in comment
+
+
+BREACH_HEAD = (
+    "| Business Service | Component | Impact Tolerance | Contained | Likely | Bad |\n"
+    "| --- | --- | --- | --- | --- | --- |\n"
+)
+
+
+def _with_tolerance(seconds: float | None, service: str = "view-balance") -> Catalog:
+    """CATALOG with `service`'s Impact Tolerance replaced, or removed when `seconds` is None."""
+    changed = CATALOG.services[service]
+    tolerance = None if seconds is None else changed.impact_tolerance.model_copy(update={"seconds": seconds})
+    services = {**CATALOG.services, service: changed.model_copy(update={"impact_tolerance": tolerance})}
+    return CATALOG.model_copy(update={"services": services})
+
+
+@pytest.mark.covers("14.4:AC-1", "14.4:verify")
+def test_the_breach_table_follows_the_statement_and_the_unpriced_flags_come_last():
+    base_catalog = _with_tolerance(None)
+    assessment = _forecast(cost_model=COST_MODEL, base_catalog=base_catalog)
+    # postgres: 12 s measured, 91-421 s likely, bad 360 x 3-6 = 1080-2160 s; 180 s tolerance.
+    rows = (
+        "| `make-a-payment` | `postgres` | 180 s | 0 min (measured) | 0\u20134 min (assumed) "
+        "| 15\u201333 min (assumed) |\n"
+        "| `view-balance` | `postgres` | none | no base Impact Tolerance | no base Impact Tolerance "
+        "| no base Impact Tolerance |\n"
+    )
+    flags = "Unpriced, so in no figure here: churn, regulatory exposure, partner impact, opportunity, human cost.\n"
+    assert assessment.comment.endswith(f"{STATEMENT}\n{BREACH_LEAD}\n\n{BREACH_HEAD}{rows}\n{flags}")
+    assert not assessment.gates
+
+
+@pytest.mark.covers("14.4:verify")
+@pytest.mark.parametrize(
+    ("tolerance", "cell"),
+    [(12.0, "0 min"), (11.0, "<0.1 min"), (6.0, "0.1 min")],
+    ids=["at-tolerance", "one-second-beyond", "six-seconds-beyond"],
+)
+def test_a_breach_too_small_to_round_never_prints_as_zero(tolerance, cell):
+    comment = _forecast(cost_model=COST_MODEL, base_catalog=_with_tolerance(tolerance)).comment
+    assert f"| `view-balance` | `postgres` | {tolerance:.0f} s | {cell} (measured) |" in comment
+
+
+@pytest.mark.covers("14.4:verify")
+def test_without_a_base_catalog_the_head_catalog_never_stands_in():
+    forecast = _forecast(cost_model=COST_MODEL).forecast
+    assert forecast is not None and forecast.durations
+    assert all(e.impact_tolerance_s is None and e.beyond_tolerance is None for e in forecast.durations)
 
 
 @pytest.mark.covers("14.3:verify")
@@ -489,13 +542,18 @@ def test_changed_components_that_reach_no_business_service_say_nothing_is_priced
     assessment = _forecast(head, planned=({}, CONFIG_SVC), cost_model=COST_MODEL)
     assert assessment.forecast is not None and assessment.forecast.durations == ()
     assert assessment.comment.endswith(f"{HIGH_TEXT}\n{NOTHING_PRICED}\n")
+    assert assessment.forecast.unpriced == ()
     assert not assessment.gates
 
 
 @pytest.mark.covers("14.3:AC-2", "14.3:verify")
 def test_the_section_renders_from_the_forecast_canonical_json_alone():
     assessment = _forecast(
-        HEAD, records=[*RECORDS, *ABORTED], planned=(PG_BASE, PG_HEAD | CONFIG_SVC), cost_model=COST_MODEL
+        HEAD,
+        records=[*RECORDS, *ABORTED],
+        planned=(PG_BASE, PG_HEAD | CONFIG_SVC),
+        cost_model=COST_MODEL,
+        base_catalog=CATALOG,
     )
     assert assessment.forecast is not None
     raw = canonical_json_bytes(assessment.forecast.model_dump(mode="json"))

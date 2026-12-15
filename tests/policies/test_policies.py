@@ -28,6 +28,7 @@ from tests.support import plans
 from tests.support.policies import (
     POLICIES,
     policies_before_the_tier,
+    policies_with_tier_data,
     policies_with_two_tier_policies,
     policies_without_the_tier_policy,
     promoted_policies,
@@ -204,12 +205,12 @@ def _tier_data(policies: Path = POLICIES) -> dict | None:
     return load_inputs(tier_data=policies / "change-risk-tier.yaml").tier_data
 
 
-def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES) -> Assessment:
+def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES, graph: Graph = BASE) -> Assessment:
     path = tmp_path / "head-plan.json"
     path.write_text(json.dumps(head), encoding="utf-8")
     return assess(
         BASE,
-        BASE,
+        graph,
         CATALOG,
         ConftestEvaluator(policies),
         as_of=AS_OF,
@@ -224,8 +225,35 @@ def _forecast_assess(tmp_path: Path, head: dict, policies: Path = POLICIES) -> A
 
 FORECAST = "\n## Change Cost Forecast\n\n"
 
+REPLACE_SIGNAL = {
+    "id": "stateful-replace",
+    "message": "replace of stateful aws_db_instance.postgres on Component postgres",
+}
+IRREVERSIBLE_SIGNAL = {
+    "id": "irreversible-change",
+    "message": "replace of aws_db_instance.postgres on Component postgres destroys its data, "
+    "so reverting the change does not restore it",
+}
+ALL_REACHED_SIGNAL = {
+    "id": "all-business-services-reached",
+    "message": "the changed Components reach every Business Service: make-a-payment, view-balance",
+}
 
-@pytest.mark.covers("14.1:AC-1")
+
+def _listed(*signals: dict) -> str:
+    return "".join(f"- `{s['id']}`: {s['message']}\n" for s in signals)
+
+
+def _with_resources(component_id: str, count: int = 1) -> dict:
+    """The committed plan plus `count` new resources of one Component."""
+    head = plans.committed()
+    head["planned_values"]["root_module"]["resources"].extend(
+        plans.resource(f"aws_sqs_queue.extra_{i}", component_id) for i in range(count)
+    )
+    return head
+
+
+@pytest.mark.covers("14.1:AC-1", "14.2:verify")
 def test_a_postgres_replace_scores_high_with_a_signal_naming_the_resource_and_component(tmp_path):
     assessment = _forecast_assess(tmp_path, plans.with_postgres_replaced(plans.committed()))
 
@@ -233,20 +261,105 @@ def test_a_postgres_replace_scores_high_with_a_signal_naming_the_resource_and_co
     assert not assessment.gates
     assert assessment.comment == (
         f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n"
-        "Change Risk Tier: **High** (`change-risk-tier` 1.0.0)\n\n"
-        "- `stateful-replace`: replace of stateful aws_db_instance.postgres on Component postgres\n"
+        "Change Risk Tier: **High** (`change-risk-tier` 2.0.0)\n\n"
+        + _listed(ALL_REACHED_SIGNAL, IRREVERSIBLE_SIGNAL, REPLACE_SIGNAL)
     )
 
 
 @pytest.mark.covers("14.1:verify")
-def test_a_postgres_update_scores_low_with_no_signals(tmp_path):
+def test_a_postgres_update_has_no_stateful_signal_and_is_medium_for_reaching_every_business_service(tmp_path):
     assessment = _forecast_assess(tmp_path, plans.with_postgres_identifier(plans.committed()))
+
+    assert assessment.forecast is not None and assessment.forecast.tier == "medium"
+    assert assessment.comment.endswith(
+        f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Medium** (`change-risk-tier` 2.0.0)\n\n"
+        + _listed(ALL_REACHED_SIGNAL)
+    )
+
+
+@pytest.mark.covers("14.1:verify", "14.2:verify")
+def test_a_change_that_fires_no_signal_scores_low(tmp_path):
+    assessment = _forecast_assess(tmp_path, _with_resources("batch"))
 
     assert assessment.forecast is not None
     assert assessment.forecast.tier == "low" and assessment.forecast.signals == ()
     assert assessment.comment.endswith(
-        f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Low** (`change-risk-tier` 1.0.0)\n"
+        f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Low** (`change-risk-tier` 2.0.0)\n"
     )
+
+
+def _config_svc(tmp_path: Path, policies: Path = POLICIES) -> Assessment:
+    return _forecast_assess(tmp_path, plans.with_config_svc(plans.committed()), policies, CONFIG_SVC_HEAD)
+
+
+@pytest.mark.covers("14.2:verify")
+def test_a_new_shared_untested_component_scores_high_and_the_section_names_each_signal(tmp_path):
+    assessment = _config_svc(tmp_path)
+
+    assert not assessment.gates
+    assert assessment.comment.endswith(
+        "Change Risk Tier: **High** (`change-risk-tier` 2.0.0)\n\n"
+        + _listed(
+            ALL_REACHED_SIGNAL,
+            {
+                "id": "concentration-risk-new-or-widened",
+                "message": "new Concentration Risk config-svc: make-a-payment, view-balance",
+            },
+            *(
+                {
+                    "id": "untested-or-failing-dependency",
+                    "message": f"Untested Dependency of {service} on changed Component config-svc",
+                }
+                for service in ("make-a-payment", "view-balance")
+            ),
+        )
+    )
+
+
+@pytest.mark.covers("14.2:verify")
+def test_an_added_third_party_alone_scores_medium(tmp_path):
+    assessment = _forecast_assess(tmp_path, _with_resources("ledger-api"), graph=THIRD_PARTY_HEAD)
+
+    assert assessment.comment.endswith(
+        "Change Risk Tier: **Medium** (`change-risk-tier` 2.0.0)\n\n"
+        "- `third-party-added`: added Third-Party Component ledger-api\n"
+    )
+
+
+@pytest.mark.covers("14.2:verify")
+def test_a_large_change_alone_scores_low_and_is_listed(tmp_path):
+    assessment = _forecast_assess(tmp_path, _with_resources("batch", 10))
+
+    assert assessment.comment.endswith(
+        "Change Risk Tier: **Low** (`change-risk-tier` 2.0.0)\n\n"
+        "- `large-change`: large change: 10 planned resource changes, at least 10\n"
+    )
+
+
+@pytest.mark.covers("14.2:verify")
+def test_editing_the_combining_rule_in_the_tier_data_moves_a_tier_with_no_rego_change(tmp_path):
+    raised = policies_with_tier_data(tmp_path / "a", lambda d: d["combine"]["thresholds"].update(high=100))
+    heavier = policies_with_tier_data(tmp_path / "b", lambda d: d["combine"]["points"].update({"large-change": 3}))
+    large = _with_resources("batch", 10)
+
+    assert _config_svc(tmp_path, raised).forecast.tier == "medium"  # ty: ignore[unresolved-attribute]
+    assert _forecast_assess(tmp_path, large, heavier).forecast.tier == "high"  # ty: ignore[unresolved-attribute]
+
+
+@pytest.mark.covers("14.2:verify")
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: d.pop("large_change_resources"),
+        lambda d: d.pop("combine"),
+        lambda d: d["combine"].pop("thresholds"),
+        lambda d: d["combine"]["points"].pop("third-party-added"),
+    ],
+    ids=["no-large-change-size", "no-combine", "no-thresholds", "no-points-for-one-signal"],
+)
+def test_incomplete_tier_data_gives_no_tier_result_never_a_low(tmp_path, edit):
+    with pytest.raises(TierResultCount, match=r"^0 change-risk-tier results"):
+        _forecast_assess(tmp_path, _with_resources("batch"), policies_with_tier_data(tmp_path, edit))
 
 
 @pytest.mark.covers("14.1:verify")
@@ -295,16 +408,13 @@ def test_the_forecast_from_the_shipped_policies_dumps_to_identical_canonical_jso
     schema = json.loads((ROOT / "schemas/forecast.schema.json").read_text(encoding="utf-8"))
     jsonschema.validate(json.loads(raw), schema)
     assert json.loads(raw) == {
-        "change_risk_tier_version": "1.0.0",
+        "change_risk_tier_version": "2.0.0",
         "tier": "high",
-        "signals": [
-            {
-                "id": "stateful-replace",
-                "message": "replace of stateful aws_db_instance.postgres on Component postgres",
-            }
-        ],
+        "signals": [ALL_REACHED_SIGNAL, IRREVERSIBLE_SIGNAL, REPLACE_SIGNAL],
         # No cost model was given, so the Forecast holds the tier alone (story 14.3).
         "durations": [],
         "cost_model_version": None,
         "cost_model_statement": None,
+        "unpriced": [],
+        "cost": None,
     }
