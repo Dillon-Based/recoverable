@@ -1,7 +1,7 @@
 """Run SQL over the Evidence Ledger files with an in-memory DuckDB (AD-3). The only module that imports `duckdb`.
 
 The `ledger` view has one row per ledger file, with the record's envelope and a `body` holding the fields of
-both record kinds, NULL where the kind has no such field. `body.probe_timelines` is left out.
+all record kinds, NULL where the kind has no such field. `body.probe_timelines` is left out.
 
 The `controls` table has one row per Control id the caller passes, in its one column `control`. It is separate
 from `ledger.controls`, the ids a record is stamped with.
@@ -29,7 +29,9 @@ _RESULT = (
 _BODY = (
     "STRUCT(basis VARCHAR, as_of TIMESTAMPTZ, graph_sha256 VARCHAR, component_count BIGINT, "
     "unmanaged_resource_count BIGINT, target_component VARCHAR, fault_type VARCHAR, mechanism VARCHAR, "
-    f"started_at TIMESTAMPTZ, ended_at TIMESTAMPTZ, aborted BOOLEAN, results {_RESULT}[])"
+    f"started_at TIMESTAMPTZ, ended_at TIMESTAMPTZ, aborted BOOLEAN, results {_RESULT}[], "
+    "pr BIGINT, base_commit VARCHAR, merge_commit VARCHAR, checked_head VARCHAR, labels VARCHAR[], "
+    "input_versions MAP(VARCHAR, VARCHAR), forecast JSON)"
 )
 _COLUMNS = {
     "schema_version": "INTEGER",

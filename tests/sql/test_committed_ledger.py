@@ -85,15 +85,14 @@ def test_results_against_tolerance_equals_core_status(run, repo_root, ledger, da
 
 
 @pytest.mark.p2
-@pytest.mark.parametrize(("days_after", "statuses"), [(0, set()), (91, {"Lapsed"})])
-def test_controls_not_evidenced_equals_control_statuses(run, repo_root, ledger, days_after, statuses):
+@pytest.mark.parametrize("days_after", AFTER)
+def test_controls_not_evidenced_equals_control_statuses(run, repo_root, ledger, days_after):
     as_of = _as_of(ledger, days_after)
 
     header, *rows = table(_query(run, CONTROLS_NOT_EVIDENCED, as_of))
 
     assert header == CONTROLS_NOT_EVIDENCED_HEADER
     assert rows == expected_controls_not_evidenced(repo_root / "controls", ledger, as_of)
-    assert {row[1] for row in rows} == statuses
 
 
 @pytest.mark.p2

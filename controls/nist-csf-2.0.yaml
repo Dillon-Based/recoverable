@@ -1,6 +1,7 @@
 framework_id: nist-csf-2.0
 allowlist:
   - nist-csf-2.0:ID.AM
+  - nist-csf-2.0:ID.RA-07
   - nist-csf-2.0:RC.RP
 links:
   - record_kind: discovery
@@ -17,3 +18,10 @@ links:
     verified_against:
       source: NIST CSWP 29 (2024-02-26), https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
       date: 2026-12-08
+  - record_kind: forecast
+    control: nist-csf-2.0:ID.RA-07
+    rationale: A Change Forecast Record documents the risk assessment of a merged change and ties its estimated impact to the inputs used.
+    citation: NIST CSWP 29, The NIST Cybersecurity Framework (CSF) 2.0, Appendix A, Risk Assessment (ID.RA-07)
+    verified_against:
+      source: NIST CSWP 29 (2024-02-26), https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf
+      date: 2026-12-15

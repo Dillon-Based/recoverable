@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -198,3 +199,15 @@ def test_missing_sli_directory_has_no_error_budget_section(tmp_path):
     result = _run(sli=tmp_path / "none")
     assert result.returncode == 0, result.stderr
     assert "Error budget" not in result.stdout and "##" not in result.stdout
+
+
+@pytest.mark.covers("15.1:verify")
+def test_forecast_in_base_ledger_preserves_the_check_comment(tmp_path):
+    head = _head(tmp_path)
+    before = _run(head=head)
+    assert before.returncode == 0 and "config-svc" in before.stdout, before.stderr
+    ledger = shutil.copytree(LEDGER, tmp_path / "ledger")
+    shutil.copytree(LEDGER.parent / "one-forecast", ledger, dirs_exist_ok=True)
+    after = _run(head=head, ledger=ledger)
+    assert after.returncode == 0, after.stderr
+    assert after.stdout == before.stdout

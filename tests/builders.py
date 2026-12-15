@@ -14,6 +14,7 @@ Values are named domain literals, not random data: the core is deterministic
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from recoverable.core.model.catalog import (
@@ -41,6 +42,7 @@ FIXTURE_LEDGER_CASES = (
     "two-failed-results",
     "full-coverage-one-failed",
     "one-aborted-result",
+    "one-forecast",
 )
 
 # What the Control Map in `controls/` stamps on a Discovery Record.
@@ -168,3 +170,9 @@ def peer_row(address: str | None = "db.host", component: str = "postgres") -> di
 def payment_request(payer: str = "acct-a", payee: str = "acct-b", cents: int = 1250) -> dict[str, Any]:
     """A well-formed `POST /payments` body. Build malformed bodies inline, so the defect shows."""
     return {"from_account": payer, "to_account": payee, "amount_cents": cents}
+
+
+def forecast_file(repo_root: Path) -> Path:
+    """The single priced Change Forecast Record, as committed."""
+    (path,) = (repo_root / "tests/fixtures/ledgers/one-forecast").rglob("*.jsonl")
+    return path

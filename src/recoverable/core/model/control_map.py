@@ -37,7 +37,7 @@ class Verification(_Frozen):
 
 class ControlLink(_Frozen):
     # A closed set: a misspelt kind would match nothing and leave records unstamped.
-    record_kind: Literal["discovery", "experiment"]
+    record_kind: Literal["discovery", "experiment", "forecast"]
     control: Text
     rationale: Text
     citation: Text

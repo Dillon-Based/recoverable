@@ -167,13 +167,14 @@ uv run recoverable sql controls-not-evidenced --as-of 2026-12-09T12:00:00Z
 ```
 
 ```text
-control               status       latest_recorded_at
-dora:Art.24           No Evidence
-dora:Art.25           No Evidence
-dora:Art.28           No Evidence
-nist-csf-2.0:RC.RP    No Evidence
-pra-fca:PRA-OR-5.1    No Evidence
-pra-fca:SYSC-15A.5.3  No Evidence
+control                status       latest_recorded_at
+dora:Art.24            No Evidence
+dora:Art.25            No Evidence
+dora:Art.28            No Evidence
+nist-csf-2.0:ID.RA-07  No Evidence
+nist-csf-2.0:RC.RP     No Evidence
+pra-fca:PRA-OR-5.1     No Evidence
+pra-fca:SYSC-15A.5.3   No Evidence
 ```
 
 `uv run pytest tests/sql` compares each query with its Python owner (`parse_record`, `core.status` and `core.evidence`) on the fixture ledgers and the committed one, checks that running them leaves the ledger unchanged, and checks that the commands above print exactly the output shown.

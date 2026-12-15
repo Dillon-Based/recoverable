@@ -11,6 +11,7 @@ from pydantic import (
     field_validator,
 )
 
+from recoverable.core.model.forecast import Forecast
 from recoverable.core.model.types import KebabId, Ulid, UtcDatetime, VersionOne
 
 Count = Annotated[int, Field(ge=0)]
@@ -80,13 +81,27 @@ class ExperimentBody(_Frozen):
         return timelines
 
 
+GitId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
+
+
+class ForecastBody(_Frozen):
+    pr: Annotated[int, Field(gt=0, le=2**63 - 1)]  # DuckDB BIGINT
+    base_commit: GitId
+    merge_commit: GitId
+    checked_head: GitId | None
+    as_of: UtcDatetime
+    labels: tuple[NonEmptyStr, ...]
+    input_versions: dict[NonEmptyStr, GitId]
+    forecast: Forecast
+
+
 class _Envelope(_Frozen):
     schema_version: VersionOne
     record_id: Ulid
     recorded_at: UtcDatetime
     run_id: Ulid
     controls: tuple[NonEmptyStr, ...]
-    control_map_version: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
+    control_map_version: GitId
 
     @field_validator("controls")
     @classmethod
@@ -106,4 +121,9 @@ class ExperimentRecord(_Envelope):
     body: ExperimentBody
 
 
-Record = Annotated[DiscoveryRecord | ExperimentRecord, Field(discriminator="kind")]
+class ForecastRecord(_Envelope):
+    kind: Literal["forecast"]
+    body: ForecastBody
+
+
+Record = Annotated[DiscoveryRecord | ExperimentRecord | ForecastRecord, Field(discriminator="kind")]
