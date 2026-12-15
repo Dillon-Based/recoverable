@@ -25,7 +25,7 @@ locals {
   demo_request_tag  = { StringEquals = { "aws:RequestTag/recoverable:demo" = "true" } }
 
   github_trust = {
-    for role, context in { check = "pull_request", experiment = "environment:experiments" } :
+    for role, context in { check = "pull_request", forecast = "ref:refs/heads/main", experiment = "environment:experiments" } :
     role => jsonencode({
       Version = "2012-10-17"
       Statement = [{
@@ -54,9 +54,28 @@ resource "aws_iam_role" "check" {
 # no state access: pull-request code runs under this role, and the estate state
 # holds the database password.
 resource "aws_iam_role_policy" "check" {
-  name = "plan-reads"
-  role = aws_iam_role.check.id
-  policy = jsonencode({
+  name   = "plan-reads"
+  role   = aws_iam_role.check.id
+  policy = local.plan_reads
+}
+
+resource "aws_iam_role" "forecast" {
+  name               = "recoverable-forecast"
+  assume_role_policy = local.github_trust["forecast"]
+}
+
+resource "aws_iam_role_policy" "forecast" {
+  name   = "plan-reads"
+  role   = aws_iam_role.forecast.id
+  policy = local.plan_reads
+}
+
+output "forecast_role_arn" {
+  value = aws_iam_role.forecast.arn
+}
+
+locals {
+  plan_reads = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"

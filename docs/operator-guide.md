@@ -42,7 +42,7 @@ Exporting the profile name is safe: it never goes stale, so the CLI, boto3, raw 
 
 ### Bootstrap (manual, persistent)
 
-Bootstrap holds what outlives the estate: the state bucket, two GitHub Actions roles, a budget alert and the `us-east-1` Resource Explorer index. All are tagged `recoverable:layer = bootstrap`, so `make demo-down` and the teardown check leave them alone.
+Bootstrap holds what outlives the estate: the state bucket, three GitHub Actions roles, a budget alert and the `us-east-1` Resource Explorer index. All are tagged `recoverable:layer = bootstrap`, so `make demo-down` and the teardown check leave them alone.
 
 Choose a globally unique S3 bucket name (reuse it if the bucket already exists). Bootstrap has local Terraform state that lives only in the main checkout: keep `infra/bootstrap/terraform.tfstate` and its backups secure and backed up outside version control. Do not delete or lose this state.
 
@@ -64,7 +64,7 @@ terraform -chdir=infra/bootstrap plan -state="$STATE"
 terraform -chdir=infra/bootstrap apply -state="$STATE"
 ```
 
-Always pass `-state`: a worktree has no state of its own, so without it Terraform tries to create everything again. Read the plan first. Adding the identities to an existing bucket is 7 to add and 0 to destroy. Until the branch is merged, do not apply bootstrap from `main`, which would destroy what the branch added.
+Always pass `-state`: a worktree has no state of its own, so without it Terraform tries to create everything again. Read the plan first. Adding only the forecast role and inline policy should add two resources and destroy none. Until the branch is merged, do not apply bootstrap from `main`, which would destroy what the branch added.
 
 The budget covers the whole account: 50 USD a month by default (`-var=budget_limit_usd=N` to change it), with email at 80% forecast and 100% actual spend.
 
@@ -304,6 +304,14 @@ The import contract that lets only `cli.discover` read Terraform plans and trace
 A merge is recorded when a `forecast` record committed under `evidence/ledger` on `origin/main` has it as `merge_commit`; file names, the working tree and unpushed commits do not count. Just before writing, `forecast` fetches `main` from `origin` into `origin/main` in the `--checkout` directory (default `.`), and writes nothing, exiting 0, when the merge is already recorded there, so a second writer cannot add another permanent record once the first has pushed. A failed fetch, no `origin` remote, a shallow clone or an unreadable ledger file on `origin/main` exits 1 with nothing written.
 
 `uv run recoverable forecast pending [--repo OWNER/REPO] [--checkout DIR]` prints the merges that still need a record: one full SHA per line on stdout, oldest first, and nothing else. It walks the first-parent history of `origin/main` back to, and including, the commit that added `.github/workflows/forecast.yml`, and lists each unrecorded commit that is the `merge_commit_sha` of a merged pull request (squash merges and merge commits; direct pushes are left out, and a multi-commit rebase merge lists its last commit, for which `forecast` warns and writes nothing). It does not fetch, commit or write, so fetch first. A merge with no Forecast stays listed on every run. It needs the same token and repository as `forecast`. A missing one, an API failure, a shallow clone, no `origin/main`, a workflow file that was never added or an unreadable ledger file exits 1 naming the cause, with nothing on stdout.
+
+### Automatic forecast backfill
+
+After applying bootstrap, complete the [forecast checklist](ci-secrets-checklist.md#forecast). No deployed estate is needed. Each push to `main` starts a full reconciliation. To recover a missed push or retry a failure, run `gh workflow run forecast.yml --ref main`. The compute job plans each pending merge and its first parent from empty local state with the PR planner. The merge committer time in UTC supplies `--as-of`. Only candidate records cross into the publication job.
+
+Read the job summaries for counts, failed SHAs and elapsed time. A failed plan leaves that SHA pending and turns the run red even when other records publish. A shared failure such as a failed API call stops publication. Fix the cause and dispatch again. A CLI warning or a merge without a Forecast needs no repair. Publication checks fresh main for duplicates before committing and after each rebase. After a conflict or five lost pushes, inspect main before retrying. Pages rebuilds only after a push.
+
+Only publication joins `repo-writer`. Another writer can replace a queued job even with cancellation of running jobs disabled. Check Actions for canceled runs. For a missing SLI day, run `gh workflow run sli.yml --ref main -f day=YYYY-MM-DD` with that completed UTC day. For a displaced Experiment, confirm it never ran and the estate is still up, then dispatch `experiment` on main with the original inputs. If it started, inspect the run and verify rollback before deciding whether to repeat it.
 
 ### Run an Experiment
 

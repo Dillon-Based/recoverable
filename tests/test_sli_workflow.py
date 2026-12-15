@@ -152,10 +152,12 @@ def test_pages_is_called_only_after_a_push_with_the_experiment_permissions(text:
 
 @pytest.mark.p1
 def test_no_other_workflow_gains_a_schedule_or_push_trigger(repo_root: Path) -> None:
-    for path in (repo_root / ".github/workflows").glob("*.y*ml"):
-        if path.name in (NAME, "pages.yml", "test.yml"):
-            continue
-        assert not re.search(r"^\s+(schedule|push):", path.read_text(), re.MULTILINE), path.name
+    found = {
+        (path.name, trigger)
+        for path in (repo_root / ".github/workflows").glob("*.y*ml")
+        for trigger in re.findall(r"^\s+(schedule|push):", path.read_text(), re.MULTILINE)
+    }
+    assert found == {(NAME, "schedule"), ("pages.yml", "push"), ("test.yml", "push"), ("forecast.yml", "push")}
 
 
 @pytest.mark.p1

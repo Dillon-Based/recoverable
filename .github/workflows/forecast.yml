@@ -1,0 +1,116 @@
+name: forecast
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  compute:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      id-token: write
+    outputs:
+      count: ${{ steps.compute.outputs.count }}
+      failed: ${{ steps.compute.outputs.failed }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Install Conftest 0.71.1
+        env:
+          CONFTEST_VERSION: "0.71.1"
+          CONFTEST_SHA256: c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/conftest.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          echo "${CONFTEST_SHA256}  $archive" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/conftest-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/conftest-bin" conftest
+          echo "$RUNNER_TEMP/conftest-bin" >> "$GITHUB_PATH"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_FORECAST_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - id: compute
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/tf-plugin-cache
+          TF_IN_AUTOMATION: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run python scripts/forecast_workflow.py compute "$RUNNER_TEMP/candidates"
+      - id: upload
+        if: steps.compute.outputs.count > 0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forecasts-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidates/*.jsonl
+          if-no-files-found: error
+
+  # Fail independently so even an entirely failed batch turns the run red.
+  planning-failures:
+    needs: compute
+    if: needs.compute.outputs.failed > 0
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::See compute summary for failed merge SHAs"
+          exit 1
+
+  publish:
+    needs: compute
+    if: needs.compute.outputs.count > 0
+    runs-on: ubuntu-latest
+    concurrency:
+      group: repo-writer
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Require this run's artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.compute.outputs.artifact }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.compute.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/candidates
+      - id: push
+        env:
+          EXPECTED: ${{ needs.compute.outputs.count }}
+        run: uv run python scripts/forecast_workflow.py publish "$RUNNER_TEMP/candidates" --count "$EXPECTED"
+
+  pages:
+    needs: publish
+    if: ${{ always() && needs.publish.outputs.pushed == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

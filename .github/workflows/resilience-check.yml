@@ -102,30 +102,12 @@ jobs:
 
       - name: Plan the base and the head side by side
         run: |
-          set -euo pipefail
-          mkdir -p "$TF_PLUGIN_CACHE_DIR" "$RUNNER_TEMP/plans"
-          # An empty state and no refresh: the plan is what the code declares. `init -backend=false` leaves
-          # the s3 backend uninitialised and `plan` then refuses to run, so each side gets an override that
-          # swaps in a local backend, with its (empty) state under the runner temp dir.
-          for side in base head; do
-            printf 'terraform {\n  backend "local" {\n    path = "%s/%s.tfstate"\n  }\n}\n' "$RUNNER_TEMP" "$side" > "$side/infra/estate/backend_override.tf"
-          done
-          plan() {
-            side=$1
-            export TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side"
-            terraform -chdir="$side/infra/estate" plan -lock=false -refresh=false -input=false -out="$RUNNER_TEMP/plans/$side.tfplan"
-            terraform -chdir="$side/infra/estate" show -json "$RUNNER_TEMP/plans/$side.tfplan" > "$RUNNER_TEMP/plans/$side.json"
-          }
-          # Initialise one side after the other, so the two never write the provider cache together.
-          for side in base head; do
-            TF_DATA_DIR="$RUNNER_TEMP/tf-data-$side" terraform -chdir="$side/infra/estate" init -input=false
-          done
-          plan base & base_pid=$!
-          plan head & head_pid=$!
-          status=0
-          wait "$base_pid" || status=1
-          wait "$head_pid" || status=1
-          exit "$status"
+          planner=head/scripts/plan-change.sh
+          # Open pull requests may predate the shared planner.
+          if [[ ! -f "$planner" ]]; then
+            planner=base/scripts/plan-change.sh
+          fi
+          "$planner" base head "$RUNNER_TEMP/plans"
 
       - name: Resilience Check
         env:
