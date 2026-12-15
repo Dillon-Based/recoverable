@@ -13,6 +13,11 @@
 # `conftest verify` on the pull request's own policies/. The check's code itself runs from the head
 # and is reviewed like any other change.
 #
+# Adding or removing a label re-runs the check: the tier-control Policies compare the pull request's labels
+# (`rollback-tested`, `canary`, `deploy-window`) with the controls its Change Risk Tier expects. The check reads the
+# labels from the GitHub API at run time with the run's token, never from the event payload, so a re-run sees the
+# labels as they are then. Their findings are advisory.
+#
 # Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
 # Advisory findings never fail the run; a gating Policy Finding, an internal error or a failed post does.
 # Actions are pinned to commit SHAs; the comment names the release.
@@ -20,6 +25,7 @@ name: resilience-check
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions: {}
 

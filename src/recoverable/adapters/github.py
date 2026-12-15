@@ -1,4 +1,4 @@
-"""Post the Resilience Check comment to a pull request through the GitHub REST API (stdlib HTTP only)."""
+"""Post the Resilience Check comment to a pull request and read its labels through the GitHub REST API (stdlib HTTP only)."""
 
 import datetime
 import json
@@ -80,6 +80,33 @@ def upsert_comment(
         _call(urlopen, "POST", f"{issue}/{number}/comments", token, {"body": body})
     else:
         _call(urlopen, "PATCH", f"{issue}/comments/{found['id']}", token, {"body": body})
+
+
+def list_labels(
+    repo: str,
+    number: int,
+    token: str,
+    api_url: str = "https://api.github.com",
+    urlopen: Callable[..., Any] = _urlopen,
+) -> tuple[str, ...]:
+    """The name of every label on the pull request, over every page, as the API gives them."""
+    root = api_url.rstrip("/")
+    url = f"{root}/repos/{repo}/issues/{number}/labels?per_page=100"
+    names: list[str] = []
+    while url:
+        page, link = _call(urlopen, "GET", url, token)
+        if not isinstance(page, list):
+            raise GithubError(f"GET {url}: expected a list of labels")
+        for label in page:
+            name = label.get("name") if isinstance(label, dict) else None
+            if not isinstance(name, str):
+                raise GithubError(f"GET {url}: a label without a name")
+            names.append(name)
+        match = _NEXT.search(link)
+        url = match[1] if match else ""
+        if url and not url.startswith(root + "/"):
+            raise GithubError(f"GET {url}: next page is outside {root}")
+    return tuple(names)
 
 
 def list_completed_runs(

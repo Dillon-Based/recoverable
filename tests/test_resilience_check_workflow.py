@@ -29,10 +29,25 @@ def job(lines: list[str]) -> list[str]:
     return jobs["check"]
 
 
-@pytest.mark.covers("6.3:AC-2")
+@pytest.mark.covers("6.3:AC-2", "14.6:verify")
 def test_runs_only_on_pull_request_never_pull_request_target(lines):
-    assert _child(lines, "on", 0).split() == ["pull_request:"]
+    assert _child(lines, "on", 0).split() == [
+        "pull_request:",
+        "types:",
+        "[opened,",
+        "synchronize,",
+        "reopened,",
+        "labeled,",
+        "unlabeled]",
+    ]
     assert "pull_request_target" not in "\n".join(lines)
+
+
+@pytest.mark.covers("14.6:verify")
+def test_labels_come_from_the_api_never_the_event_payload(lines):
+    body = "\n".join(lines)
+    assert "pull_request.labels" not in body
+    assert not re.search(r"event\.\S*labels", body)
 
 
 @pytest.mark.covers("6.3:AC-2")

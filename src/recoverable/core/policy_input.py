@@ -32,6 +32,7 @@ class PolicyFinding:
 
 
 CHANGE_RISK_TIER = "change-risk-tier"
+TIER_CONTROL_PREFIX = "tier-control-"  # a Policy Finding whose `policy_id` starts with it is a tier control
 
 
 @dataclass(frozen=True)
@@ -151,6 +152,7 @@ def build(
     base_planned: PlannedValues | None = None,
     head_planned: PlannedValues | None = None,
     tier_data: Mapping[str, Any] | None = None,
+    labels: Iterable[str] = (),
 ) -> dict:
     """The policy input; the same arguments give the same document.
 
@@ -159,6 +161,8 @@ def build(
     taggable resources (address, type, `tags_all`); a check from graphs has none.
     `base_planned` and `head_planned` are the two plans' planned values by address (see `planned_changes`); a check
     from graphs has none. `tier_data` is the `change-risk-tier` Policy's data, or None when the base has none.
+    `labels` are the pull request's label names, which the tier-control Policies compare with the controls the tier
+    expects; `labels` is always present, sorted and without repeats.
     """
     records = tuple(records)
     changes = planned_changes(base_planned or {}, head_planned or {}, tier_data)
@@ -175,6 +179,7 @@ def build(
         "changed_components": changed,
         "dependency_statuses": _dependency_statuses(changed, base, proposed, records, as_of),
         "change_risk_tier": None if tier_data is None else dict(tier_data),
+        "labels": sorted(set(labels)),
     }
 
 

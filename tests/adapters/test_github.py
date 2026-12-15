@@ -1,4 +1,4 @@
-"""`adapters.github.upsert_comment`: one comment, created once and updated after, from recorded exchanges."""
+"""`adapters.github`: one comment, created once and updated after, and the pull request's labels, from recorded exchanges."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ from typing import ClassVar
 
 import pytest
 
-from recoverable.adapters.github import GithubError, upsert_comment
+from recoverable.adapters.github import GithubError, list_labels, upsert_comment
 from recoverable.core.check import MARKER
-from tests.support.github_replay import COMMENTS, Replay
+from tests.support.github_replay import COMMENTS, LABELS, Replay
 
 pytestmark = pytest.mark.p1
 
@@ -104,3 +104,72 @@ def test_next_page_outside_the_api_root_is_refused():
 
     with pytest.raises(GithubError, match="outside"):
         upsert_comment("octo/demo", 7, BODY, "tok", API, urlopen=urlopen)
+
+
+# The pull request's labels (story 14.6).
+
+LABELS_LIST = f"{LABELS}?per_page=100"
+
+
+def _labels(replay: Replay) -> tuple[str, ...]:
+    return list_labels("octo/demo", 7, "tok", API, urlopen=replay.urlopen)
+
+
+@pytest.mark.covers("14.6:verify")
+def test_labels_are_read_over_every_page_with_the_token():
+    replay = Replay(
+        API, {("GET", LABELS_LIST): ["labels-page-one"], ("GET", f"{LABELS_LIST}&page=2"): ["labels-page-two"]}
+    )
+
+    assert _labels(replay) == ("rollback-tested", "bug", "deploy-window", "canary")
+    assert [(m, t) for m, t, _ in replay.requests] == [("GET", LABELS_LIST), ("GET", f"{LABELS_LIST}&page=2")]
+    assert set(replay.tokens) == {"Bearer tok"}
+
+
+@pytest.mark.covers("14.6:verify")
+def test_no_labels_is_empty():
+    assert _labels(Replay(API, {("GET", LABELS_LIST): ["list-empty"]})) == ()
+
+
+@pytest.mark.covers("14.6:verify")
+@pytest.mark.parametrize("answer", ["forbidden", None])
+def test_a_failed_labels_call_raises_github_error(answer):
+    routes = {("GET", LABELS_LIST): [answer]} if answer else {}
+
+    with pytest.raises(GithubError, match="GET"):
+        _labels(Replay(API, routes))
+
+
+@pytest.mark.covers("14.6:verify")
+@pytest.mark.parametrize(
+    "payload",
+    [b"<html>captive portal</html>", b"{}", b'[{"id": 1}]', b'[{"name": 7}]', b'["canary"]'],
+    ids=["not JSON", "not a list", "no name", "name not a string", "not an object"],
+)
+def test_an_unreadable_labels_page_raises_github_error(payload):
+    class Response:
+        headers: ClassVar[dict[str, str]] = {}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return payload
+
+    with pytest.raises(GithubError):
+        list_labels("octo/demo", 7, "tok", API, urlopen=lambda request, timeout=None: Response())
+
+
+@pytest.mark.covers("14.6:verify")
+def test_a_labels_page_outside_the_api_root_is_refused():
+    replay = Replay("https://evil.test", {("GET", LABELS_LIST): ["labels-page-one"]})
+
+    def urlopen(request, timeout=None):
+        request.full_url = request.full_url.replace(API, "https://evil.test")
+        return replay.urlopen(request, timeout)
+
+    with pytest.raises(GithubError, match="outside"):
+        list_labels("octo/demo", 7, "tok", API, urlopen=urlopen)

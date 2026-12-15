@@ -14,7 +14,7 @@ from pathlib import Path
 from jinja2 import TemplateError
 
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing
-from recoverable.adapters.github import GithubError, upsert_comment
+from recoverable.adapters.github import GithubError, list_labels, upsert_comment
 from recoverable.adapters.terraform import read_plan_with_resources
 from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
@@ -81,10 +81,24 @@ def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, po
     their directory. With a cost model the section also gives each Failure Scenario duration and its source, the
     minutes beyond each base Impact Tolerance and the unpriced flags; a missing file gives the tier alone, an unusable
     one exits 1 naming it.
+
+    With `post_to` the pull request's labels are read from the API before anything else is printed; a failed read
+    exits 1 naming the pull request. The tier-control Policies compare them with the controls the Change Risk Tier
+    expects (tier data `controls`) and give an advisory finding for each label missing. Without `post_to` there is no
+    pull request, so there are no labels and every expected control is reported missing. Labels never move the tier
+    or the forecast.
     """
     token = os.environ.get("GITHUB_TOKEN") or ""
+    api_url = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
     if post_to is not None and not token:
         raise CommandFailed(None, "GITHUB_TOKEN is not set; nothing was posted")
+    labels: tuple[str, ...] = ()
+    if post_to is not None:
+        repo, number = post_to
+        try:
+            labels = list_labels(repo, number, token, api_url)
+        except GithubError as exc:
+            raise CommandFailed(None, f"could not read the labels of {repo}#{number}: {exc}") from None
     if isinstance(change, Graphs):
         inputs = load_inputs(
             incomplete_catalog=catalog,
@@ -123,6 +137,7 @@ def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, po
             tier_data=inputs.tier_data,
             cost_model=inputs.cost_model,
             base_catalog=inputs.base_catalog,
+            labels=labels,
         )
     except InvalidGraph as exc:
         raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
@@ -136,9 +151,7 @@ def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, po
     if post_to is not None:
         repo, number = post_to
         try:
-            upsert_comment(
-                repo, number, assessment.comment, token, os.environ.get("GITHUB_API_URL") or "https://api.github.com"
-            )
+            upsert_comment(repo, number, assessment.comment, token, api_url)
         except GithubError as exc:
             raise CommandFailed(None, f"could not post the comment to {repo}#{number}: {exc}") from None
     if assessment.gates:

@@ -40,16 +40,24 @@ def test_keys_and_canonical_form():
         "concentration_risks",
         "coverage",
         "dependency_statuses",
+        "labels",
         "planned_changes",
         "planned_resources",
         "proposed",
     ]
     assert document["planned_changes"] == document["changed_components"] == document["dependency_statuses"] == []
     assert document["change_risk_tier"] is None
+    assert document["labels"] == []
     assert document["as_of"] == "2026-12-07T12:00:00Z"
     raw = to_bytes(document)
     assert raw.endswith(b"\n") and raw == f"{json.dumps(json.loads(raw), sort_keys=True, indent=2)}\n".encode()
     assert json.loads(raw)["base"]["edges"] and all("from" in e for e in json.loads(raw)["base"]["edges"])
+
+
+@pytest.mark.covers("14.6:verify")
+def test_labels_are_sorted_without_repeats():
+    document = build(GRAPH, GRAPH, CATALOG, AS_OF, labels=["deploy-window", "bug", "canary", "bug"])
+    assert document["labels"] == ["bug", "canary", "deploy-window"]
 
 
 @pytest.mark.covers("11.2:verify")

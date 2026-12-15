@@ -25,6 +25,15 @@ combine:
     medium: 2
     high: 3
 
+# The controls each tier expects, as the PR labels that show them: a tested rollback, a canary, a staffed deploy
+# window. Python puts the PR's labels in the policy input as `labels`, read from the GitHub API; the tier-control
+# Policies give one advisory Policy Finding for each expected control whose label is missing. Labels never move the
+# tier: the change-risk-tier Policy never reads them. Only these three labels and the three tiers are accepted.
+controls:
+  low: []
+  medium: [rollback-tested]
+  high: [rollback-tested, canary, deploy-window]
+
 # Resource types whose replace or delete loses data: a replace or delete on one scores at least High.
 stateful_types:
   - aws_db_instance

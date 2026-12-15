@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.support.base_dir import base_dir
-from tests.support.github_replay import COMMENTS, Replay
+from tests.support.github_replay import COMMENTS, LABELS, Replay
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -19,6 +19,7 @@ LEDGER = ROOT / "tests/fixtures/ledgers/full-coverage-one-failed"
 CATALOG = ROOT / "tests/fixtures/services-180.yaml"
 MARKER = "<!-- recoverable:resilience-check -->"
 LIST = f"{COMMENTS}?per_page=100"
+LABELS_LIST = f"{LABELS}?per_page=100"
 
 pytestmark = pytest.mark.p1
 
@@ -57,7 +58,8 @@ def _run(api: str | None, token: str | None = "tok", ledger: Path = LEDGER) -> s
 
 
 def _serve(routes: dict) -> tuple[Replay, str, object]:
-    replay = Replay("", routes)
+    """A local API with `routes`; the pull request has no labels unless `routes` answers its labels call."""
+    replay = Replay("", {("GET", LABELS_LIST): ["list-empty"], **routes})
     server, api = replay.serve()
     return replay, api, server
 
@@ -113,10 +115,51 @@ def test_forbidden_post_exits_one_naming_repo_and_pull_request_without_a_traceba
     assert result.stdout.startswith(MARKER)
 
 
+@pytest.mark.covers("14.6:verify")
+def test_forbidden_labels_exit_one_before_anything_is_printed_or_posted():
+    replay, api, server = _serve({("GET", LABELS_LIST): ["forbidden"]})
+    try:
+        result = _run(api)
+    finally:
+        server.shutdown()
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert "could not read the labels of octo/demo#7" in result.stderr and "403" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert [(m, t) for m, t, _ in replay.requests] == [("GET", LABELS_LIST)]
+
+
 def test_unreachable_api_exits_one():
+    # Nothing answers, so the labels read is what fails, before anything is printed.
     result = _run("http://127.0.0.1:9")
 
-    assert result.returncode == 1 and "octo/demo#7" in result.stderr and "Traceback" not in result.stderr
+    assert result.returncode == 1 and result.stdout == ""
+    assert "could not read the labels of octo/demo#7" in result.stderr and "Traceback" not in result.stderr
+
+
+class _GoneAfterLabels(Replay):
+    """Answers the labels read, then stops listening, so the post finds the API unreachable."""
+
+    server = None
+
+    def answer(self, method, target, payload, token):
+        exchange = super().answer(method, target, payload, token)
+        if (method, target) == ("GET", LABELS_LIST):
+            self.server.shutdown()  # called from a handler thread, not the serving one
+            self.server.server_close()
+        return exchange
+
+
+@pytest.mark.covers("14.6:verify")
+def test_labels_read_then_an_unreachable_post_exits_one_after_printing_the_comment():
+    replay = _GoneAfterLabels("", {("GET", LABELS_LIST): ["list-empty"]})
+    replay.server, api = replay.serve()
+    result = _run(api)
+
+    assert result.returncode == 1 and result.stdout.startswith(MARKER)
+    assert "octo/demo#7" in result.stderr and "could not read the labels" not in result.stderr
+    assert "Traceback" not in result.stderr
+    assert [(m, t) for m, t, _ in replay.requests] == [("GET", LABELS_LIST)]
 
 
 def test_missing_token_exits_one_and_posts_nothing():
