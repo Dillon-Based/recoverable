@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 
 SUCCESSES_TO_RECOVER = 3
 ABORT_CEILING_S = 600.0  # AD-7
+PROBE_INTERVAL_S = 1.0  # an Experiment probes every Business Service once a second (`core.experiment`)
 
 
 def abort_deadline_s(tolerances: Sequence[float]) -> float:

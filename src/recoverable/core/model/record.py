@@ -11,10 +11,7 @@ from pydantic import (
     field_validator,
 )
 
-from recoverable.core.model.types import KebabId, UtcDatetime, VersionOne
-
-Ulid = Annotated[str, StringConstraints(pattern=r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")]
-
+from recoverable.core.model.types import KebabId, Ulid, UtcDatetime, VersionOne
 
 Count = Annotated[int, Field(ge=0)]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]

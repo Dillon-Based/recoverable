@@ -5,7 +5,8 @@ A command asks for what it needs in one call, so either every input is usable or
     inputs = load_inputs(catalog=catalog, graph=graph, ledger=ledger)
     render(inputs.graph, inputs.catalog, inputs.records, ...)
 
-The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates, tier data;
+The order is catalog, graph, base graph, Evidence Ledger, Control Map, SLOs, SLI points, Runbook templates, tier data,
+cost model;
 the first unusable one is reported (the catalog reports every one of its own errors).
 Reading an input that was not asked for raises NotRequested, a programming error.
 """
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import yaml
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from recoverable.adapters.catalog import load_catalog
 from recoverable.adapters.control_map import load_control_map
@@ -29,7 +30,7 @@ from recoverable.cli.errors import UnusableInput
 from recoverable.core.catalog import CatalogInvalid, parse_catalog
 from recoverable.core.model.catalog import Catalog, CompleteCatalog
 from recoverable.core.model.control_map import ControlMap
-from recoverable.core.model.forecast import TierData
+from recoverable.core.model.forecast import CostModel, TierData
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint, SloDefinition
 from recoverable.core.runbook import GENERIC_RECOVERY, RECOVERY_DIR
@@ -105,6 +106,11 @@ class Inputs:
         """The `change-risk-tier` Policy's data as JSON values; None when the file does not exist (a base from before it)."""
         return self._get("tier_data")
 
+    @property
+    def cost_model(self) -> CostModel | None:
+        """The cost model `core.forecast` reads; None when the file does not exist (a base from before it)."""
+        return self._get("cost_model")
+
 
 def load_inputs(
     *,
@@ -118,6 +124,7 @@ def load_inputs(
     sli: Path | None = None,
     runbook_templates: Path | None = None,
     tier_data: Path | None = None,
+    cost_model: Path | None = None,
 ) -> Inputs:
     """Load each input given a path; raise UnusableInput naming the exact path of the first that is unusable.
 
@@ -146,11 +153,15 @@ def load_inputs(
     if runbook_templates is not None:
         values["runbook_templates"] = _runbook_templates(runbook_templates)
     if tier_data is not None:
-        values["tier_data"] = _tier_data(tier_data)
+        data = _optional_yaml(tier_data, TierData, "tier data")
+        values["tier_data"] = None if data is None else data.model_dump(mode="json")
+    if cost_model is not None:
+        values["cost_model"] = _optional_yaml(cost_model, CostModel, "cost model")
     return Inputs(values)
 
 
-def _tier_data(path: Path) -> dict[str, Any] | None:
+def _optional_yaml[M: BaseModel](path: Path, model: type[M], what: str) -> M | None:
+    """The YAML file at `path` as `model`; None when it does not exist (a base from before it)."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -158,12 +169,15 @@ def _tier_data(path: Path) -> dict[str, Any] | None:
     except (OSError, UnicodeError) as exc:
         raise UnusableInput(path, exc) from exc
     try:
-        return TierData.model_validate(yaml.safe_load(text)).model_dump(mode="json")
+        return model.model_validate(yaml.safe_load(text))
     except yaml.YAMLError as exc:
         raise UnusableInput(path, exc) from exc
     except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(part) for part in first["loc"])
         raise UnusableInput(
-            path, f"not valid tier data: {exc.error_count()} error(s), first: {exc.errors()[0]['msg']}"
+            path,
+            f"not valid {what}: {exc.error_count()} error(s), first: {where + ': ' if where else ''}{first['msg']}",
         ) from exc
 
 

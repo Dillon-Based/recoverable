@@ -23,5 +23,7 @@ UtcDatetime = Annotated[
 ]
 # Not Literal[1], which also accepts `true`.
 VersionOne = Annotated[int, Field(ge=1, le=1)]
+# A record's `record_id` or `run_id`.
+Ulid = Annotated[str, StringConstraints(pattern=r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")]
 # The id of a Component or a Business Service.
 KebabId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]

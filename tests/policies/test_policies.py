@@ -303,4 +303,8 @@ def test_the_forecast_from_the_shipped_policies_dumps_to_identical_canonical_jso
                 "message": "replace of stateful aws_db_instance.postgres on Component postgres",
             }
         ],
+        # No cost model was given, so the Forecast holds the tier alone (story 14.3).
+        "durations": [],
+        "cost_model_version": None,
+        "cost_model_statement": None,
     }

@@ -1,4 +1,5 @@
-"""The Change Cost Forecast of one proposed change (AD-6, AD-11), and the tier data the `change-risk-tier` Policy reads.
+"""The Change Cost Forecast of one proposed change (AD-6, AD-11), the tier data the `change-risk-tier` Policy reads,
+and the cost model `core.forecast` reads.
 
 `Forecast`'s canonical JSON is the one contract the comment renders from and the Change Forecast Record carries.
 """
@@ -8,10 +9,14 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, Strict, StrictStr, model_validator
 from pydantic.json_schema import GenerateJsonSchema
 
-from recoverable.core.model.types import VersionOne
+from recoverable.core.model.types import KebabId, Ulid, VersionOne
 
 Tier = Literal["low", "medium", "high"]
 _NonEmpty = Annotated[StrictStr, Field(min_length=1)]
+# Seconds, or a multiplier: finite, never negative, and never a YAML `true`.
+_Amount = Annotated[float, Strict(), Field(ge=0, allow_inf_nan=False)]
+DurationLabel = Literal["measured", "assumed", "unmeasured", "lower bound (aborted)"]
+NO_CUSTOMER_IMPACT = "no customer impact in the last Experiment"
 
 
 class _Frozen(BaseModel):
@@ -25,12 +30,89 @@ class Signal(_Frozen):
     message: _NonEmpty
 
 
+class DurationSource(_Frozen):
+    """Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used."""
+
+    label: DurationLabel
+    record_id: Ulid | None
+    keys: tuple[_NonEmpty, ...]  # the `cost-model.yaml` keys used, sorted
+    note: _NonEmpty | None = None  # NO_CUSTOMER_IMPACT for a measured 0 s anchor
+
+
+class Duration(_Frozen):
+    """A low-high range of seconds, with its source."""
+
+    low_s: _Amount
+    high_s: _Amount
+    source: DurationSource
+
+    @model_validator(mode="after")
+    def _low_at_most_high(self) -> Self:
+        if self.low_s > self.high_s:
+            raise ValueError(f"low_s {self.low_s} is above high_s {self.high_s}")
+        return self
+
+
+class ScenarioDurations(_Frozen):
+    """The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair."""
+
+    business_service: KebabId
+    component: KebabId
+    contained: Duration
+    likely: Duration
+    bad: Duration
+
+
 class Forecast(_Frozen):
-    """The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it."""
+    """The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.
+
+    With a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,
+    sorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.
+    """
 
     change_risk_tier_version: _NonEmpty
     tier: Tier
     signals: tuple[Signal, ...]
+    durations: tuple[ScenarioDurations, ...] = ()
+    cost_model_version: Annotated[int, Field(ge=1)] | None = None
+    cost_model_statement: _NonEmpty | None = None
+
+
+class CostRange(BaseModel):
+    """One labelled low-high range of `cost-model.yaml`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    low: _Amount
+    high: _Amount
+    label: _NonEmpty
+
+    @model_validator(mode="after")
+    def _low_at_most_high(self) -> Self:
+        if self.low > self.high:
+            raise ValueError(f"low {self.low} is above high {self.high}")
+        return self
+
+
+class CostDurations(BaseModel):
+    """The duration keys of `cost-model.yaml`: seconds, except the fix-forward multiplier."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    alerting_delay_s: CostRange
+    manual_rollback_s: CostRange
+    fix_forward_multiplier: CostRange
+    unmeasured_default_s: CostRange
+
+
+class CostModel(BaseModel):
+    """`cost-model.yaml`: labelled ranges invented for a synthetic estate, as its `statement` says."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: Annotated[VersionOne, Strict()]  # so `true` is refused
+    statement: _NonEmpty
+    durations: CostDurations
 
 
 class TierData(BaseModel):

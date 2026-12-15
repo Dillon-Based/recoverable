@@ -10,7 +10,8 @@
 # it (DW-5); test.yml still runs `conftest verify` on the pull request's own policies/. The Pipeline
 # SLO file and SLI points (slo/slos.yaml, slo/sli) also come from the base checkout, so a pull request
 # cannot loosen the targets or the history its error budget is judged against (AD-8). The check's
-# code itself runs from the head and is reviewed like any other change.
+# code itself runs from the head and is reviewed like any other change. The cost model (cost-model.yaml) also comes
+# from the base checkout, so a pull request cannot shorten the Failure Scenarios it is forecast with (AD-8).
 #
 # Needs the repository variable AWS_CHECK_ROLE_ARN (docs/ci-secrets-checklist.md).
 # Advisory findings never fail the run; a gating Policy Finding, an internal error or a failed post does.
@@ -139,5 +140,6 @@ jobs:
             --policies ../base/policies \
             --slos ../base/slo/slos.yaml \
             --sli ../base/slo/sli \
+            --cost-model ../base/cost-model.yaml \
             --as-of "$as_of" \
             --post-to "$REPOSITORY#$PULL_REQUEST"

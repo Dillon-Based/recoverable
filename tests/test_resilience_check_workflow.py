@@ -112,6 +112,14 @@ def test_the_check_takes_the_slos_and_sli_points_from_the_base_never_the_head(jo
     assert step.count("--slos") == 1 and step.count("--sli ") == 1 and "head/slo" not in step
 
 
+@pytest.mark.covers("14.3:verify")
+def test_the_check_takes_the_cost_model_from_the_base_never_the_head(job):
+    step = next(s for s in _steps(job) if "recoverable check" in s)
+    assert "--cost-model ../base/cost-model.yaml" in step
+    assert step.index("cd head") < step.index("recoverable check")  # so ../base is the base checkout
+    assert step.count("--cost-model") == 1 and "head/cost-model" not in step
+
+
 def test_the_check_writes_nothing_into_the_checkout(text):
     assert 'echo "UV_PROJECT_ENVIRONMENT=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"' in text
     assert 'PYTHONDONTWRITEBYTECODE: "1"' in text

@@ -68,9 +68,14 @@ def _graph(tmp_path: Path, plan: Path, name: str) -> Path:
 
 
 def _from_plans(
-    head: Path, base: Path = plans.COMMITTED_PLAN, observed: Path = OBSERVED, policies: Path | None = None, **kwargs
+    head: Path,
+    base: Path = plans.COMMITTED_PLAN,
+    observed: Path = OBSERVED,
+    policies: Path | None = None,
+    extra: tuple[str, ...] = (),
+    **kwargs,
 ) -> subprocess.CompletedProcess[str]:
-    extra = ("--policies", str(policies)) if policies else ()
+    extra = (*(("--policies", str(policies)) if policies else ()), *extra)
     return _check("--base-plan", str(base), "--head-plan", str(head), "--observed", str(observed), *extra, **kwargs)
 
 
@@ -276,9 +281,10 @@ def _write(tmp_path: Path, name: str, document: dict) -> Path:
 @pytest.mark.covers("14.1:AC-1")
 def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comment_of_today(tmp_path):
     head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    no_cost_model = ("--cost-model", str(tmp_path / "no-cost-model.yaml"))  # the tier alone, as in story 14.1
 
-    shipped = _from_plans(head, policies=ROOT / "policies")
-    old = _from_plans(head, policies=policies_before_the_tier(tmp_path))
+    shipped = _from_plans(head, policies=ROOT / "policies", extra=no_cost_model)
+    old = _from_plans(head, policies=policies_before_the_tier(tmp_path), extra=no_cost_model)
 
     assert shipped.returncode == 0, shipped.stderr
     assert old.returncode == 0, old.stderr
@@ -316,3 +322,53 @@ def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
 
     assert result.returncode == 1 and result.stdout == ""
     assert str(data) in result.stderr and "Traceback" not in result.stderr
+
+
+# The Failure Scenario durations in the section (story 14.3).
+
+
+@pytest.mark.covers("14.3:AC-3", "14.3:verify")
+def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_the_tier(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    cost_model = ROOT / "cost-model.yaml"
+
+    tier_only = _from_plans(head, extra=("--cost-model", str(tmp_path / "cost-model.yaml")))
+    with_durations = _from_plans(head, extra=("--cost-model", str(cost_model)))
+
+    assert tier_only.returncode == 0 and with_durations.returncode == 0, with_durations.stderr
+    assert "Failure Scenario durations" not in tier_only.stdout
+    assert with_durations.stdout.startswith(tier_only.stdout.removesuffix("\n"))
+    added = with_durations.stdout.removeprefix(tier_only.stdout)
+    assert added.startswith("\nFailure Scenario durations, each with its source:\n")
+    rows = [line for line in added.splitlines() if line.startswith("| `")]
+    assert [row.split(" | ")[:2] for row in rows] == [
+        ["| `make-a-payment`", "`postgres`"],
+        ["| `view-balance`", "`postgres`"],
+    ]
+    # full-coverage-one-failed's postgres record: 12 s, measured; likely and bad are assumed.
+    assert all("12 s (measured, record `01M95KKAG0F1XT0RE00000000J`)" in row for row in rows)
+    assert all(row.count("(assumed, ") == 2 for row in rows)
+    assert "invented for a synthetic estate" in added.splitlines()[-1]
+
+
+@pytest.mark.covers("14.3:verify")
+def test_the_cost_model_flag_defaults_to_the_repo_cost_model(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    by_default = _from_plans(head)
+    named = _from_plans(head, extra=("--cost-model", str(ROOT / "cost-model.yaml")))
+
+    assert by_default.returncode == 0, by_default.stderr
+    assert "Failure Scenario durations" in by_default.stdout and by_default.stdout == named.stdout
+
+
+@pytest.mark.covers("14.3:verify")
+def test_a_malformed_cost_model_exits_1_naming_it_and_prints_nothing(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    cost_model = tmp_path / "cost-model.yaml"
+    cost_model.write_text("version: 1\nstatement: invented\ndurations: {alerting_delay_s: 5}\n", encoding="utf-8")
+
+    result = _from_plans(head, extra=("--cost-model", str(cost_model)))
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert f"{cost_model}: not valid cost model" in result.stderr and "Traceback" not in result.stderr

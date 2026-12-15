@@ -1,5 +1,121 @@
 {
   "$defs": {
+    "Duration": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds, with its source.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/DurationSource"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "source"
+      ],
+      "title": "Duration",
+      "type": "object"
+    },
+    "DurationSource": {
+      "additionalProperties": false,
+      "description": "Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used.",
+      "properties": {
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "measured",
+            "assumed",
+            "unmeasured",
+            "lower bound (aborted)"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Record Id"
+        }
+      },
+      "required": [
+        "label",
+        "record_id",
+        "keys"
+      ],
+      "title": "DurationSource",
+      "type": "object"
+    },
+    "ScenarioDurations": {
+      "additionalProperties": false,
+      "description": "The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/Duration"
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "contained": {
+          "$ref": "#/$defs/Duration"
+        },
+        "likely": {
+          "$ref": "#/$defs/Duration"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "ScenarioDurations",
+      "type": "object"
+    },
     "Signal": {
       "additionalProperties": false,
       "description": "One reason the `change-risk-tier` Policy gave for the tier, such as a replace of a stateful resource.",
@@ -25,12 +141,46 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.",
+  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.",
   "properties": {
     "change_risk_tier_version": {
       "minLength": 1,
       "title": "Change Risk Tier Version",
       "type": "string"
+    },
+    "cost_model_statement": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cost Model Statement"
+    },
+    "cost_model_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cost Model Version"
+    },
+    "durations": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScenarioDurations"
+      },
+      "title": "Durations",
+      "type": "array"
     },
     "signals": {
       "items": {

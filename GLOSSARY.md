@@ -78,6 +78,10 @@ _Avoid_: Failing Result
 Time from a failed probe to the first of three consecutive successful probes, for the longest such outage in the run; zero if the probe never fails.
 _Avoid_: Recovery time, downtime, RTO
 
+**Abort ceiling**:
+The seconds after which an unrecovered Experiment is aborted: twice the strictest Impact Tolerance among its Business Services, at most 600. An aborted Result's Disruption Duration is a lower bound, since the outage was still going on at the ceiling.
+_Avoid_: Abort deadline (in prose), timeout
+
 **Dependency Status**:
 A Critical Dependency's testing state: Untested, Passing, Failing, or Stale (latest Result older than 90 days).
 _Avoid_: Tested / not tested
