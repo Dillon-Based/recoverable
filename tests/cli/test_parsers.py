@@ -32,6 +32,7 @@ def test_the_commands_are_registered_in_help_order():
         "runbooks",
         "report",
         "check",
+        "forecast",
         "slo",
         "experiment",
         "graphdb",

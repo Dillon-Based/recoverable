@@ -377,7 +377,7 @@ def _comment(
     return f"{comment}\n## {FORECAST_TITLE}\n\n{text}\n"
 
 
-def score(policy_input: Mapping[str, Any], tiers: Sequence[TierResult]) -> TierResult | None:
+def _tier(policy_input: Mapping[str, Any], tiers: Sequence[TierResult]) -> TierResult | None:
     """The one Change Risk Tier result, or None when the policy input has no tier data (a base from before it).
 
     Raises TierResultCount when the input has tier data and the Policies gave other than exactly one result,
@@ -392,6 +392,14 @@ def score(policy_input: Mapping[str, Any], tiers: Sequence[TierResult]) -> TierR
     return tiers[0]
 
 
+@dataclass(frozen=True)
+class Scored:
+    """What scoring a change gives: the Policy Findings and the Forecast (None when it has none)."""
+
+    findings: tuple[PolicyFinding, ...]
+    forecast: Forecast | None
+
+
 def _tolerances(catalog: Catalog | None) -> dict[str, float]:
     """Each Business Service's Impact Tolerance in seconds; one the Catalog gives none is left out."""
     if catalog is None:
@@ -401,6 +409,63 @@ def _tolerances(catalog: Catalog | None) -> dict[str, float]:
         for service_id, service in catalog.services.items()
         if service.impact_tolerance is not None
     }
+
+
+def score(
+    base: Graph,
+    head: Graph,
+    catalog: Catalog,
+    evaluate: PolicyEvaluator,
+    *,
+    as_of: datetime,
+    records: Iterable[Record] = (),
+    planned_resources: Iterable[dict] = (),
+    base_planned: PlannedValues | None = None,
+    head_planned: PlannedValues | None = None,
+    tier_data: Mapping[str, Any] | None = None,
+    cost_model: CostModel | None = None,
+    base_catalog: Catalog | None = None,
+    labels: Iterable[str] = (),
+) -> Scored:
+    """Score the change from `base` to `head` (AD-8): the Policy Findings and the Forecast, from the same inputs.
+
+    Raises InvalidGraph when either graph lacks a Dependency the catalog declares, before any Policy runs, and
+    TierResultCount when the Policies' tier results do not fit the tier data. The arguments are those of `assess`.
+    """
+    sides: tuple[tuple[Side, Graph], ...] = (("base", base), ("head", head))
+    for side, graph in sides:
+        try:
+            catalog.require_dependencies(graph)
+        except MissingDependencies as exc:
+            raise InvalidGraph(side, exc) from exc
+    records = tuple(records)
+    policy_input = build_policy_input(
+        base,
+        head,
+        catalog,
+        as_of,
+        records,
+        planned_resources,
+        base_planned=base_planned,
+        head_planned=head_planned,
+        tier_data=tier_data,
+        labels=labels,
+    )
+    results = evaluate(policy_input)
+    tier = _tier(policy_input, results.tiers)
+    forecast = (
+        None
+        if tier is None
+        else build_forecast(
+            {key: value for key, value in policy_input.items() if key != "labels"},
+            tier,
+            records=records,
+            cost_model=cost_model,
+            as_of=as_of,
+            base_tolerances=_tolerances(base_catalog),
+        )
+    )
+    return Scored(tuple(results.findings), forecast)
 
 
 def assess(
@@ -435,40 +500,23 @@ def assess(
     Raises TierResultCount when the Policies' tier results do not fit the tier data.
     Errors from `evaluate` and from rendering the templates pass through unchanged.
     """
-    sides: tuple[tuple[Side, Graph], ...] = (("base", base), ("head", head))
-    for side, graph in sides:
-        try:
-            catalog.require_dependencies(graph)
-        except MissingDependencies as exc:
-            raise InvalidGraph(side, exc) from exc
     records = tuple(records)
-    policy_input = build_policy_input(
+    scored = score(
         base,
         head,
         catalog,
-        as_of,
-        records,
-        planned_resources,
+        evaluate,
+        as_of=as_of,
+        records=records,
+        planned_resources=planned_resources,
         base_planned=base_planned,
         head_planned=head_planned,
         tier_data=tier_data,
+        cost_model=cost_model,
+        base_catalog=base_catalog,
         labels=labels,
     )
-    results = evaluate(policy_input)
-    tier = score(policy_input, results.tiers)
-    forecast = (
-        None
-        if tier is None
-        else build_forecast(
-            {key: value for key, value in policy_input.items() if key != "labels"},
-            tier,
-            records=records,
-            cost_model=cost_model,
-            as_of=as_of,
-            base_tolerances=_tolerances(base_catalog),
-        )
-    )
-    findings = tuple(results.findings)
+    findings, forecast = scored.findings, scored.forecast
     comment = _comment(
         base, head, catalog, templates, as_of, records, findings, slos=slos, points=points, forecast=forecast
     )

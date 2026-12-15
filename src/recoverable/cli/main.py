@@ -12,6 +12,7 @@ from recoverable.cli import (
     check,
     discover,
     experiment,
+    forecast,
     graphdb,
     ledger_guard,
     probe,
@@ -24,7 +25,21 @@ from recoverable.cli import (
 )
 from recoverable.cli.errors import CommandFailed
 
-COMMANDS = (probe, validate, ledger_guard, schemas, discover, runbooks, report, check, slo, experiment, graphdb, sql)
+COMMANDS = (
+    probe,
+    validate,
+    ledger_guard,
+    schemas,
+    discover,
+    runbooks,
+    report,
+    check,
+    forecast,
+    slo,
+    experiment,
+    graphdb,
+    sql,
+)
 
 
 def parser() -> argparse.ArgumentParser:

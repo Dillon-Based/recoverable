@@ -1,0 +1,65 @@
+{
+  "status": 200,
+  "headers": {},
+  "body": {
+    "total_count": 4,
+    "workflow_runs": [
+      {
+        "id": 1,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "head_sha": "1111111111111111111111111111111111111111",
+        "run_started_at": "2026-12-07T10:00:00Z",
+        "updated_at": "2026-12-07T10:05:00Z",
+        "pull_requests": [
+          {
+            "number": 7
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "head_sha": "2222222222222222222222222222222222222222",
+        "run_started_at": "2026-12-07T10:00:00Z",
+        "updated_at": "2026-12-07T10:30:00Z",
+        "pull_requests": [
+          {
+            "number": 7
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "head_sha": "3333333333333333333333333333333333333333",
+        "run_started_at": "2026-12-07T10:00:00Z",
+        "updated_at": "2026-12-07T10:10:00Z",
+        "pull_requests": [
+          {
+            "number": 7
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "name": "resilience-check",
+        "conclusion": "success",
+        "status": "completed",
+        "head_sha": "4444444444444444444444444444444444444444",
+        "run_started_at": "2026-12-07T10:00:00Z",
+        "updated_at": "2026-12-07T11:30:00Z",
+        "pull_requests": [
+          {
+            "number": 8
+          }
+        ]
+      }
+    ]
+  }
+}

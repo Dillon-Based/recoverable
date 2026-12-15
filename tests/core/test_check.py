@@ -381,9 +381,26 @@ def test_a_tier_result_count_the_tier_data_rules_out_is_an_internal_error(tier_d
 
 
 @pytest.mark.covers("14.1:verify")
-def test_score_returns_the_one_result_or_none_without_tier_data():
-    assert score({"change_risk_tier": TIER_DATA}, (HIGH,)) is HIGH
-    assert score({"change_risk_tier": None}, ()) is None
+def test_score_gives_the_findings_and_the_forecast_assess_puts_in_its_comment():
+    planned = (PG_BASE, PG_HEAD)
+    kwargs = {"as_of": AS_OF, "records": RECORDS, "base_planned": planned[0], "head_planned": planned[1]}
+    scored = score(BASE, BASE, CATALOG, FakePolicyEvaluator(ADVISORY, tiers=(HIGH,)), tier_data=TIER_DATA, **kwargs)
+    assessment = _forecast(findings=(ADVISORY,))
+    assert scored.findings == (ADVISORY,)
+    assert scored.forecast == assessment.forecast is not None
+
+
+@pytest.mark.covers("14.1:verify")
+def test_score_has_no_forecast_without_tier_data():
+    scored = score(BASE, BASE, CATALOG, FakePolicyEvaluator(tiers=()), as_of=AS_OF, records=RECORDS)
+    assert scored.forecast is None and scored.findings == ()
+
+
+def test_score_rejects_a_graph_the_catalog_does_not_fit_before_any_policy_runs():
+    broken = BASE.model_copy(update={"dependencies": []})
+    with pytest.raises(InvalidGraph) as raised:
+        score(BASE, broken, CATALOG, FakePolicyEvaluator(), as_of=AS_OF)
+    assert raised.value.side == "head"
 
 
 @pytest.mark.covers("14.1:AC-2")
