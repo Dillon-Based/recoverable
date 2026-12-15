@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from recoverable.adapters.ledger_guard import ShallowHistoryError, history_violations
+from tests.builders import forecast_file
 from tests.support.git_repo import commit_all, git, init_repo, write
 from tests.support.repo_guards import fixture_leaks
 
@@ -218,3 +219,15 @@ def test_fixture_scan_redacts_secrets_from_json_pointer(tmp_path: Path) -> None:
         "plan.json:/[REDACTED]/value: terraform-sensitive",
     ]
     assert "secret/key~part" not in str(findings)
+
+
+@pytest.mark.p0
+@pytest.mark.covers("15.1:verify")
+def test_history_flags_an_edited_forecast(commit_file, repo_root):
+    source = forecast_file(repo_root)
+    path = f"evidence/ledger/2026/{source.name}"
+    content = source.read_text(encoding="utf-8")
+    repo = commit_file(path, content)
+    assert history_violations(repo) == []
+    commit_file(path, content.replace('"pr": 42', '"pr": 43'))
+    assert f"M\t{path}" in history_violations(repo)

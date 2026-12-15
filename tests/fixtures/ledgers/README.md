@@ -1,6 +1,6 @@
 # Fixture ledgers
 
-Hand-written Evidence Ledgers for tests that run without AWS. Every date is
+Fixture Evidence Ledgers for tests that run without AWS. Every date is
 set against the fixed `as_of` 2026-12-07T12:00:00Z (`FIXED_AS_OF` in
 `tests/conftest.py`, the `as_of` fixture).
 
@@ -12,6 +12,7 @@ all of them, so cases can also be merged into one ledger.
 | `records-30-days-old` | one Discovery Record, one Experiment Record | 2026-11-07T12:00:00Z | both Results passed |
 | `records-120-days-old` | one Discovery Record, one Experiment Record | 2026-08-09T12:00:00Z | both Results passed |
 | `framework-without-records` | one Discovery Record | 2026-11-07T12:00:00Z | no record for DORA |
+| `one-forecast` | one Change Forecast Record | 2026-12-06T12:00:00Z | priced postgres change, anchored on the Experiment in `records-30-days-old`, with synthetic Git ids |
 | `one-failed-result` | one Experiment Record | 2026-12-06T12:00:00Z | `make-a-payment` Failed Result, `view-balance` passed |
 | `two-failed-results` | one Experiment Record | 2026-12-06T12:00:00Z | two Failed Results |
 | `full-coverage-one-failed` | six Experiment Records, one per Component of `tests/fixtures/discovery/graph.json` | 2026-12-06T12:00:00Z | a Result for each of its 9 Dependencies; `make-a-payment`/`card-network` Failed, the rest passed |
@@ -33,6 +34,6 @@ from recoverable.adapters.ledger_store import load_records
 records = load_records(repo_root / "tests/fixtures/ledgers/one-failed-result")
 ```
 
-The files are canonical JSON and are not produced by `recoverable` code. Their
+The files are canonical JSON and are hand-written except for the priced forecast built with `core.evidence`. Their
 `controls` and `control_map_version` are what the Control Map stamped when they
 were written; like ledger records, they do not follow later changes to it.

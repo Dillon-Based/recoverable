@@ -1,0 +1,359 @@
+{
+  "body": {
+    "as_of": "2026-12-06T11:55:00Z",
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "checked_head": "cccccccccccccccccccccccccccccccccccccccc",
+    "forecast": {
+      "change_risk_tier_version": "1.0.0",
+      "cost": {
+        "bad": {
+          "high": 113936.0,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "infra.bad",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 2496.4,
+          "record_ids": [
+            "01M6TY2FG0F1XT0RE000000003"
+          ]
+        },
+        "contained": {
+          "high": 116.03,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.contained",
+            "infra.contained",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 0.32,
+          "record_ids": [
+            "01M6TY2FG0F1XT0RE000000003"
+          ]
+        },
+        "currency": "USD",
+        "expected": {
+          "high": 11726.29,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "failure_probability.high",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "incident_labor.responders.contained",
+            "incident_labor.responders.likely",
+            "infra.bad",
+            "infra.contained",
+            "infra.likely",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "scenario_weights.high",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 105.33,
+          "record_ids": [
+            "01M6TY2FG0F1XT0RE000000003"
+          ]
+        },
+        "failure_probability": {
+          "high": 0.4,
+          "label": "placeholder until calibrated",
+          "low": 0.2
+        },
+        "irreversible": false,
+        "likely": {
+          "high": 16205.27,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.likely",
+            "infra.likely",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 68.15,
+          "record_ids": []
+        },
+        "services": [
+          {
+            "bad": {
+              "high_s": 1980.0,
+              "low_s": 900.0
+            },
+            "business_service": "make-a-payment",
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "impact_tolerance_s": 180.0,
+            "likely": {
+              "high_s": 241.0,
+              "low_s": 0.0
+            }
+          },
+          {
+            "bad": {
+              "high_s": 1980.0,
+              "low_s": 900.0
+            },
+            "business_service": "view-balance",
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "impact_tolerance_s": 180.0,
+            "likely": {
+              "high_s": 241.0,
+              "low_s": 0.0
+            }
+          }
+        ],
+        "services_without_pricing": [],
+        "weights": {
+          "bad": 0.2,
+          "contained": 0.4,
+          "label": "placeholder until calibrated",
+          "likely": 0.4
+        },
+        "worst_case": {
+          "high": 113936.0,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "infra.bad",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 2496.4,
+          "record_ids": [
+            "01M6TY2FG0F1XT0RE000000003"
+          ]
+        }
+      },
+      "cost_model_statement": "every range in it is invented for a synthetic estate, not taken from a real system; durations and money figures built from it are labelled assumed or unmeasured.",
+      "cost_model_version": 1,
+      "durations": [
+        {
+          "bad": {
+            "high_s": 2160.0,
+            "low_s": 1080.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01M6TY2FG0F1XT0RE000000003"
+            }
+          },
+          "beyond_tolerance": {
+            "bad": {
+              "high_s": 1980.0,
+              "low_s": 900.0
+            },
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "likely": {
+              "high_s": 241.0,
+              "low_s": 0.0
+            }
+          },
+          "business_service": "make-a-payment",
+          "component": "postgres",
+          "contained": {
+            "high_s": 2.0,
+            "low_s": 2.0,
+            "source": {
+              "keys": [],
+              "label": "measured",
+              "note": null,
+              "record_id": "01M6TY2FG0F1XT0RE000000003"
+            }
+          },
+          "impact_tolerance_s": 180.0,
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        },
+        {
+          "bad": {
+            "high_s": 2160.0,
+            "low_s": 1080.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01M6TY2FG0F1XT0RE000000003"
+            }
+          },
+          "beyond_tolerance": {
+            "bad": {
+              "high_s": 1980.0,
+              "low_s": 900.0
+            },
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "likely": {
+              "high_s": 241.0,
+              "low_s": 0.0
+            }
+          },
+          "business_service": "view-balance",
+          "component": "postgres",
+          "contained": {
+            "high_s": 2.0,
+            "low_s": 2.0,
+            "source": {
+              "keys": [],
+              "label": "measured",
+              "note": null,
+              "record_id": "01M6TY2FG0F1XT0RE000000003"
+            }
+          },
+          "impact_tolerance_s": 180.0,
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        }
+      ],
+      "signals": [
+        {
+          "id": "replace",
+          "message": "Replace postgres"
+        }
+      ],
+      "tier": "high",
+      "unpriced": [
+        "churn",
+        "regulatory exposure",
+        "partner impact",
+        "opportunity",
+        "human cost"
+      ]
+    },
+    "input_versions": {
+      "cost-model.yaml": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
+      "evidence/ledger/2026/20261107T120000Z-discovery-01M6TY2FG0F1XT0RE000000001.jsonl": "d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5",
+      "evidence/ledger/2026/20261107T120000Z-experiment-01M6TY2FG0F1XT0RE000000003.jsonl": "d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6",
+      "policies/change-risk-tier.yaml": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+      "services.yaml": "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0",
+      "slo/check-latency.yaml": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "state/observed.json": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+    },
+    "labels": [
+      "canary",
+      "deploy-window"
+    ],
+    "merge_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "pr": 42
+  },
+  "control_map_version": "f7d0690f1fc85eaa34e6ca6f1e75e22bcb128eb6",
+  "controls": [
+    "nist-csf-2.0:ID.RA-07"
+  ],
+  "kind": "forecast",
+  "record_id": "01M96KMWG0F1XT0RE0000000FA",
+  "recorded_at": "2026-12-06T12:00:00Z",
+  "run_id": "01M96KMWG0F1XT0RE0000000FB",
+  "schema_version": 1
+}

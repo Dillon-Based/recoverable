@@ -69,13 +69,13 @@ def test_this_repositorys_ledger_is_valid(repo_root: Path, schema: dict) -> None
     assert envelope_errors(repo_root / "evidence/ledger", schema) == []
 
 
-def test_fixture_records_of_both_kinds_are_valid(repo_root: Path, schema: dict) -> None:
-    """The repository has no ledger yet, so this shows the check is not vacuous."""
+@pytest.mark.covers("15.1:verify")
+def test_fixture_records_of_all_kinds_are_valid(repo_root: Path, schema: dict) -> None:
     fixtures = repo_root / "tests/fixtures"
     roots = [fixtures / "experiment", *sorted(p for p in (fixtures / "ledgers").iterdir() if p.is_dir())]
     kinds = {json.loads(path.read_bytes())["kind"] for root in roots for path in _ledger_files(root)}
 
-    assert kinds == {"discovery", "experiment"}
+    assert kinds == {"discovery", "experiment", "forecast"}
     assert [error for root in roots for error in envelope_errors(root, schema)] == []
 
 

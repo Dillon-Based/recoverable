@@ -19,6 +19,7 @@ from pydantic.json_schema import GenerateJsonSchema
 # without an import that the contracts in pyproject.toml can see.
 from recoverable.core.model import record as _record
 from recoverable.core.model.control_map import ControlMap
+from recoverable.core.model.forecast import Forecast
 
 _RECORD_ADAPTER = TypeAdapter(_record.Record)
 _EVIDENCE_WINDOW = timedelta(days=90)
@@ -150,6 +151,50 @@ def build_experiment_record(
         controls=_controls_for("experiment", control_map, third_party_target=any(targets)),
         control_map_version=control_map.version,
         body=body.model_copy(update={"results": ordered}),
+    )
+
+
+def build_forecast_record(
+    *,
+    pr: int,
+    base_commit: str,
+    merge_commit: str,
+    checked_head: str | None,
+    as_of: datetime,
+    labels: Sequence[str],
+    input_versions: Mapping[str, str],
+    forecast: Forecast,
+    record_id: str,
+    run_id: str,
+    recorded_at: datetime,
+    control_map: ControlMap,
+) -> _record.ForecastRecord:
+    """Stamp the forecast as of the merge committer time, independently of when it was recorded.
+
+    checked_head is the last completed Resilience Check head, if any. Each input path
+    names one file and maps to its Git blob id at base_commit.
+    """
+    _require_aware(as_of)
+    if isinstance(labels, str):
+        raise ValueError("labels: expected a sequence of labels, got a string")
+    return _record.ForecastRecord(
+        schema_version=1,
+        record_id=record_id,
+        kind="forecast",
+        recorded_at=recorded_at,
+        run_id=run_id,
+        controls=_controls_for("forecast", control_map),
+        control_map_version=control_map.version,
+        body=_record.ForecastBody(
+            pr=pr,
+            base_commit=base_commit,
+            merge_commit=merge_commit,
+            checked_head=checked_head,
+            as_of=as_of,
+            labels=tuple(labels),
+            input_versions=dict(input_versions),
+            forecast=forecast,
+        ),
     )
 
 

@@ -171,3 +171,15 @@ def test_invalid_experiment_record_fails_the_load_by_file_and_field(experiment_l
         load_records(ledger_root)
 
     assert str(path) in str(refused.value)
+
+
+@pytest.mark.covers("15.1:verify")
+def test_forecast_filename_and_create_only_bytes(repo_root, ledger_root):
+    source = builders.forecast_file(repo_root)
+    (record,) = load_records(source.parent)
+    path = write_record(ledger_root, record)
+    assert path == ledger_root / "2026" / f"20261206T120000Z-forecast-{record.record_id}.jsonl"
+    assert load_records(ledger_root) == [record]
+    with pytest.raises(FileExistsError):
+        write_record(ledger_root, record.model_copy(update={"controls": ()}))
+    assert path.read_bytes() == source.read_bytes()

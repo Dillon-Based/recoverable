@@ -15,6 +15,7 @@ from recoverable.adapters.ledger_guard import (
     history_violations,
     violations_since,
 )
+from tests.builders import forecast_file
 from tests.support.git_repo import commit_all, git, init_repo, write
 
 pytestmark = pytest.mark.p0
@@ -354,3 +355,16 @@ def test_a_missing_git_is_refused(repo, monkeypatch, tmp_path):
 
     with pytest.raises(LedgerGuardError, match="cannot run git"):
         violations_since(repo, "HEAD")
+
+
+@pytest.mark.covers("15.1:verify")
+def test_guard_flags_an_edited_forecast(repo, base, repo_root):
+    source = forecast_file(repo_root)
+    path = f"evidence/ledger/2026/{source.name}"
+    content = source.read_text(encoding="utf-8")
+    write(repo, path, content)
+    commit_all(repo)
+    assert violations_since(repo, base) == []
+    write(repo, path, content.replace('"pr": 42', '"pr": 43'))
+    commit_all(repo)
+    assert _reports(violations_since(repo, base), "M", path)

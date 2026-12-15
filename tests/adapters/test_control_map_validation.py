@@ -59,7 +59,7 @@ def build(graph_json, as_of, new_id):
 
 
 # The committed Control Map in `controls/`: framework id -> number of linked Controls.
-REPO_LINKS_BY_FRAMEWORK = {"dora": 3, "nist-csf-2.0": 2, "pra-fca": 6}
+REPO_LINKS_BY_FRAMEWORK = {"dora": 3, "nist-csf-2.0": 3, "pra-fca": 6}
 
 
 def _rewrite(path: Path, pattern: str, replacement: str) -> None:
@@ -176,3 +176,21 @@ def test_new_framework_is_data_only(directory, repo_root, tmp_path, build):
     assert "fixture-framework:DISCOVERY-1" in loaded["discovery"].controls
     assert "fixture-framework:EXPERIMENT-1" in loaded["experiment"].controls
     assert {record.control_map_version for record in loaded.values()} == {control_map.version}
+
+
+@pytest.mark.covers("15.1:verify")
+def test_forecast_link_is_unconditional_and_cites_risk_assessment(repo_map, directory):
+    (link,) = [link for f in repo_map.frameworks for link in f.links if link.record_kind == "forecast"]
+    assert link.control == "nist-csf-2.0:ID.RA-07"
+    assert link.when is None
+    assert "risk" in link.rationale.lower()
+    assert "NIST CSWP 29" in link.citation and "Appendix A" in link.citation and "ID.RA-07" in link.citation
+    assert "NIST.CSWP.29.pdf" in link.verified_against.source
+    assert isinstance(link.verified_against.date, date)
+
+    _rewrite(
+        directory / "nist-csf-2.0.yaml",
+        "^  - record_kind: forecast$",
+        "  - record_kind: forecast\n    when:\n      third_party_target: true",
+    )
+    _assert_refused(directory, "nist-csf-2.0.yaml", "allowed only on experiment links")

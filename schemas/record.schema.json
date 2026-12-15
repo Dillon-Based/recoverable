@@ -1,5 +1,130 @@
 {
   "$defs": {
+    "AppliedWeights": {
+      "additionalProperties": false,
+      "description": "P(scenario) as used in the expected cost, after any move of the likely weight to bad.",
+      "properties": {
+        "bad": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bad",
+          "type": "number"
+        },
+        "contained": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Contained",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "likely": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Likely",
+          "type": "number"
+        }
+      },
+      "required": [
+        "contained",
+        "likely",
+        "bad",
+        "label"
+      ],
+      "title": "AppliedWeights",
+      "type": "object"
+    },
+    "BeyondTolerance": {
+      "additionalProperties": false,
+      "description": "The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "contained": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "likely": {
+          "$ref": "#/$defs/SecondsRange"
+        }
+      },
+      "required": [
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "BeyondTolerance",
+      "type": "object"
+    },
+    "CostAtRisk": {
+      "additionalProperties": false,
+      "description": "The Cost at Risk of the change: each Failure Scenario's cost, the expected cost and the worst case.\n\n`worst_case` is the bad scenario, not weighted. `services` holds the minutes beyond Impact Tolerance that stand\nbeside the money, and `services_without_pricing` names those with no `pricing.business_services` entry.",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/Money"
+        },
+        "contained": {
+          "$ref": "#/$defs/Money"
+        },
+        "currency": {
+          "minLength": 1,
+          "title": "Currency",
+          "type": "string"
+        },
+        "expected": {
+          "$ref": "#/$defs/Money"
+        },
+        "failure_probability": {
+          "$ref": "#/$defs/ProbabilityBand"
+        },
+        "irreversible": {
+          "title": "Irreversible",
+          "type": "boolean"
+        },
+        "likely": {
+          "$ref": "#/$defs/Money"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/$defs/ServiceBreach"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "services_without_pricing": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Services Without Pricing",
+          "type": "array"
+        },
+        "weights": {
+          "$ref": "#/$defs/AppliedWeights"
+        },
+        "worst_case": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "currency",
+        "failure_probability",
+        "weights",
+        "irreversible",
+        "contained",
+        "likely",
+        "bad",
+        "expected",
+        "worst_case",
+        "services",
+        "services_without_pricing"
+      ],
+      "title": "CostAtRisk",
+      "type": "object"
+    },
     "DiscoveryBody": {
       "additionalProperties": false,
       "properties": {
@@ -99,6 +224,88 @@
         "body"
       ],
       "title": "DiscoveryRecord",
+      "type": "object"
+    },
+    "Duration": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds, with its source.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/DurationSource"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "source"
+      ],
+      "title": "Duration",
+      "type": "object"
+    },
+    "DurationSource": {
+      "additionalProperties": false,
+      "description": "Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used.",
+      "properties": {
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "measured",
+            "assumed",
+            "unmeasured",
+            "lower bound (aborted)"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Record Id"
+        }
+      },
+      "required": [
+        "label",
+        "record_id",
+        "keys"
+      ],
+      "title": "DurationSource",
       "type": "object"
     },
     "ExperimentBody": {
@@ -226,6 +433,304 @@
       "title": "ExperimentRecord",
       "type": "object"
     },
+    "Forecast": {
+      "additionalProperties": false,
+      "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.\n`unpriced` names the harms no figure covers, and is empty when `durations` is. `cost` is null unless the cost\nmodel has `pricing` and `durations` is not empty.",
+      "properties": {
+        "change_risk_tier_version": {
+          "minLength": 1,
+          "title": "Change Risk Tier Version",
+          "type": "string"
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CostAtRisk"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cost_model_statement": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Model Statement"
+        },
+        "cost_model_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Model Version"
+        },
+        "durations": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ScenarioDurations"
+          },
+          "title": "Durations",
+          "type": "array"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "title": "Signals",
+          "type": "array"
+        },
+        "tier": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Tier",
+          "type": "string"
+        },
+        "unpriced": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Unpriced",
+          "type": "array"
+        }
+      },
+      "required": [
+        "change_risk_tier_version",
+        "tier",
+        "signals"
+      ],
+      "title": "Forecast",
+      "type": "object"
+    },
+    "ForecastBody": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "base_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Base Commit",
+          "type": "string"
+        },
+        "checked_head": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Checked Head"
+        },
+        "forecast": {
+          "$ref": "#/$defs/Forecast"
+        },
+        "input_versions": {
+          "additionalProperties": {
+            "pattern": "^[0-9a-f]{40}$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "minLength": 1
+          },
+          "title": "Input Versions",
+          "type": "object"
+        },
+        "labels": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "merge_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Merge Commit",
+          "type": "string"
+        },
+        "pr": {
+          "exclusiveMinimum": 0,
+          "maximum": 9223372036854775807,
+          "title": "Pr",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pr",
+        "base_commit",
+        "merge_commit",
+        "checked_head",
+        "as_of",
+        "labels",
+        "input_versions",
+        "forecast"
+      ],
+      "title": "ForecastBody",
+      "type": "object"
+    },
+    "ForecastRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/ForecastBody"
+        },
+        "control_map_version": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Control Map Version",
+          "type": "string"
+        },
+        "controls": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Controls",
+          "type": "array"
+        },
+        "kind": {
+          "const": "forecast",
+          "title": "Kind",
+          "type": "string"
+        },
+        "record_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema_version",
+        "record_id",
+        "recorded_at",
+        "run_id",
+        "controls",
+        "control_map_version",
+        "kind",
+        "body"
+      ],
+      "title": "ForecastRecord",
+      "type": "object"
+    },
+    "Money": {
+      "additionalProperties": false,
+      "description": "A low-high money range in the pricing currency, with its label and what it came from.",
+      "properties": {
+        "high": {
+          "minimum": 0,
+          "title": "High",
+          "type": "number"
+        },
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "assumed",
+            "unmeasured"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "minimum": 0,
+          "title": "Low",
+          "type": "number"
+        },
+        "record_ids": {
+          "items": {
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "type": "string"
+          },
+          "title": "Record Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label",
+        "keys",
+        "record_ids"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "ProbabilityBand": {
+      "additionalProperties": false,
+      "description": "P(failure) for the Change Risk Tier: a placeholder until calibrated.",
+      "properties": {
+        "high": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "High",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Low",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label"
+      ],
+      "title": "ProbabilityBand",
+      "type": "object"
+    },
     "ProbeObservation": {
       "additionalProperties": false,
       "properties": {
@@ -302,13 +807,178 @@
       ],
       "title": "Result",
       "type": "object"
+    },
+    "ScenarioDurations": {
+      "additionalProperties": false,
+      "description": "The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.\n\n`impact_tolerance_s` is the Business Service's Impact Tolerance in the base Catalog, and `beyond_tolerance` how\nfar each scenario runs past it; both are null when the base Catalog gives none.",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/Duration"
+        },
+        "beyond_tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BeyondTolerance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "contained": {
+          "$ref": "#/$defs/Duration"
+        },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Impact Tolerance S"
+        },
+        "likely": {
+          "$ref": "#/$defs/Duration"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "ScenarioDurations",
+      "type": "object"
+    },
+    "SecondsRange": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s"
+      ],
+      "title": "SecondsRange",
+      "type": "object"
+    },
+    "ServiceBreach": {
+      "additionalProperties": false,
+      "description": "The seconds by which the longest duration of one Business Service's pairs runs past its Impact Tolerance.\n\nAll four fields are null when the base Catalog gives the Business Service no Impact Tolerance.",
+      "properties": {
+        "bad": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "contained": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Impact Tolerance S"
+        },
+        "likely": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "business_service",
+        "impact_tolerance_s",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "ServiceBreach",
+      "type": "object"
+    },
+    "Signal": {
+      "additionalProperties": false,
+      "description": "One reason the `change-risk-tier` Policy gave for the tier, such as a replace of a stateful resource.",
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "message"
+      ],
+      "title": "Signal",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "discriminator": {
     "mapping": {
       "discovery": "#/$defs/DiscoveryRecord",
-      "experiment": "#/$defs/ExperimentRecord"
+      "experiment": "#/$defs/ExperimentRecord",
+      "forecast": "#/$defs/ForecastRecord"
     },
     "propertyName": "kind"
   },
@@ -318,6 +988,9 @@
     },
     {
       "$ref": "#/$defs/ExperimentRecord"
+    },
+    {
+      "$ref": "#/$defs/ForecastRecord"
     }
   ]
 }
