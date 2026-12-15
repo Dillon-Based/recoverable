@@ -3,26 +3,15 @@ package recoverable.change_risk_tier_test
 import rego.v1
 
 import data.recoverable.change_risk_tier
+import data.recoverable.tier_control_test as fixtures
 
-_points := {
-	"all-business-services-reached": 2,
-	"concentration-risk-new-or-widened": 2,
-	"irreversible-change": 2,
-	"large-change": 1,
-	"stateful-delete": 2,
-	"stateful-replace": 2,
-	"third-party-added": 2,
-	"untested-or-failing-dependency": 2,
-}
+_points := fixtures.tier_data.combine.points
 
-_tier_data := {
-	"version": 1,
+# The tier-control fixtures' tier data, with a second stateful type and a large change at 3 resources.
+_tier_data := object.union(fixtures.tier_data, {
 	"stateful_types": ["aws_db_instance", "aws_elasticache_cluster"],
-	"force_replace": {},
 	"large_change_resources": 3,
-	"combine": {"points": _points, "thresholds": {"medium": 2, "high": 3}},
-	"controls": {"low": [], "medium": ["rollback-tested"], "high": ["rollback-tested", "canary", "deploy-window"]},
-}
+})
 
 _postgres(action) := {
 	"address": "aws_db_instance.postgres",
@@ -41,17 +30,12 @@ _updates(n) := [change |
 	}
 ]
 
-# A change in which no signal fires; each test overrides what its signal reads.
-_quiet := {
+# A change in which no signal fires; each test overrides what its signal reads. The tier-control fixtures' quiet
+# change, without labels, with one update of `aws_ecs_service.s1` and this file's tier data.
+_quiet := fixtures.with_overrides(object.remove(fixtures.quiet, ["labels"]), {
 	"planned_changes": _updates(1),
-	"changed_components": [{"component": "api", "blast_radius": ["a"]}],
-	"dependency_statuses": [{"business_service": "a", "component": "api", "status": "Passing"}],
-	"concentration_risks": {"base": {}, "proposed": {}},
-	"base": {"components": [{"id": "api", "third_party": false}]},
-	"proposed": {"components": [{"id": "api", "third_party": false}]},
-	"catalog": {"services": {"a": {}, "b": {}}},
 	"change_risk_tier": _tier_data,
-}
+})
 
 _result(overrides) := r if {
 	got := change_risk_tier.deny with input as object.union(_quiet, overrides)
@@ -81,7 +65,8 @@ _reaches_all := {"changed_components": [
 
 # Whole keys are replaced, not merged, so a key an override leaves out of the tier data stays out.
 _without_tier(overrides) if {
-	got := change_risk_tier.deny with input as object.union(object.remove(_quiet, object.keys(overrides)), overrides)
+	doc := fixtures.with_overrides(_quiet, overrides)
+	got := change_risk_tier.deny with input as doc
 	count(got) == 0
 }
 

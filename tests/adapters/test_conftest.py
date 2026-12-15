@@ -11,19 +11,18 @@ import yaml
 from recoverable.adapters import conftest as adapter
 from recoverable.adapters.conftest import ConftestError, ConftestEvaluator, ConftestMissing, evaluate
 from recoverable.core.policy_input import PolicyFinding, PolicyResults, TierResult
-from tests.builders import component
+from tests.builders import component, graph
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICIES = ROOT / "policies"
-GRAPH = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
+GRAPH = graph().model_dump(mode="json", by_alias=True)
 
 pytestmark = pytest.mark.p1
 
 
 def _document(added_third_party: bool) -> dict:
-    proposed = json.loads(json.dumps(GRAPH))
-    if added_third_party:
-        proposed["components"].append(component("ledger-api", third_party=True))
+    added = [component("ledger-api", third_party=True)] if added_third_party else []
+    proposed = graph(components=added).model_dump(mode="json", by_alias=True)
     return {"as_of": "2026-12-07T12:00:00Z", "base": GRAPH, "proposed": proposed, "catalog": {}}
 
 

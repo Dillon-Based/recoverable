@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -75,12 +74,7 @@ def _check(
 
 
 def _head_plan(tmp_path: Path) -> Path:
-    path = tmp_path / "head-plan.json"
-    path.write_text(
-        json.dumps(plans.with_config_svc(json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8")))),
-        encoding="utf-8",
-    )
-    return path
+    return plans.write(tmp_path / "head-plan.json", plans.with_config_svc(plans.committed()))
 
 
 def _graph(tmp_path: Path, plan: Path, name: str) -> Path:
@@ -222,16 +216,6 @@ def test_an_entry_point_missing_from_the_plans_blames_the_catalog(tmp_path):
     assert str(catalog) in result.stderr and "Traceback" not in result.stderr
 
 
-def _plan_with(tmp_path: Path, name: str, *, tags_all: dict | None) -> Path:
-    """The committed plan plus one S3 bucket whose `tags_all` is `tags_all`, or with no such key when None."""
-    document = plans.with_planned_resource(
-        json.loads(plans.COMMITTED_PLAN.read_text(encoding="utf-8")), "aws_s3_bucket.stray", tags_all
-    )
-    path = tmp_path / name
-    path.write_text(json.dumps(document), encoding="utf-8")
-    return path
-
-
 @pytest.mark.covers("11.9:verify")
 def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
     """The workflow's `--base ../base`: a head checkout without (d) cannot drop (d)'s finding."""
@@ -239,7 +223,7 @@ def test_the_base_policies_still_judge_a_head_that_deleted_policy_d(tmp_path):
     shutil.copytree(ROOT / "templates", checkout / "templates")
     (checkout / "policies/demo_tag.rego").unlink()
     (checkout / "policies/demo_tag_test.rego").unlink()
-    plan = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
+    plan = plans.write(tmp_path / "head.json", plans.with_stray_bucket(plans.committed(), {"team": "x"}))
 
     own = _from_plans(plan, cwd=checkout, base=Path())
     base = _from_plans(plan, cwd=checkout)
@@ -286,7 +270,7 @@ def _post(head: Path, base: Path, api: str) -> subprocess.CompletedProcess[str]:
 
 @pytest.mark.covers("11.6:verify")
 def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upsert_still_exits_1(tmp_path):
-    head = _plan_with(tmp_path, "head.json", tags_all={"team": "x"})
+    head = plans.write(tmp_path / "head.json", plans.with_stray_bucket(plans.committed(), {"team": "x"}))
     copy = base_dir(tmp_path, policies=promoted_policies(tmp_path))
     list_url = f"{COMMENTS}?per_page=100"
     labels = ("GET", LABELS_LIST)
@@ -311,15 +295,9 @@ def test_a_gating_finding_exits_1_after_the_comment_is_posted_and_a_failed_upser
 # The Change Cost Forecast section (story 14.1).
 
 
-def _write(tmp_path: Path, name: str, document: dict) -> Path:
-    path = tmp_path / name
-    path.write_text(json.dumps(document), encoding="utf-8")
-    return path
-
-
 @pytest.mark.covers("14.1:AC-1")
 def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comment_of_today(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
     # Without a cost model the forecast holds the tier alone, as in story 14.1.
     shipped = _from_plans(head, base=base_dir(tmp_path, cost_model=None))
     old = _from_plans(
@@ -342,7 +320,7 @@ def test_a_postgres_replace_ends_the_comment_with_a_high_forecast_after_the_comm
 @pytest.mark.parametrize("broken", [policies_without_the_tier_policy, policies_with_two_tier_policies])
 def test_policies_that_give_other_than_one_tier_result_exit_1_naming_the_policies_and_print_nothing(tmp_path, broken):
     base = base_dir(tmp_path, policies=broken(tmp_path))
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     result = _from_plans(head, base=base)
 
@@ -357,7 +335,7 @@ def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
     data = base / "policies/change-risk-tier.yaml"
     data.write_text("version: 1\nstateful_types: aws_db_instance\n", encoding="utf-8")
 
-    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), base=base)
+    result = _from_plans(plans.write(tmp_path / "head.json", plans.committed()), base=base)
 
     assert result.returncode == 1 and result.stdout == ""
     assert str(data) in result.stderr and "Traceback" not in result.stderr
@@ -367,7 +345,7 @@ def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
 def test_tier_data_without_points_for_a_signal_exits_1_naming_the_policies_and_prints_nothing(tmp_path):
     policies = policies_with_tier_data(tmp_path, lambda d: d["combine"]["points"].pop("large-change"))
     base = base_dir(tmp_path, policies=policies)
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     result = _from_plans(head, base=base)
 
@@ -381,7 +359,7 @@ def test_tier_data_without_points_for_a_signal_exits_1_naming_the_policies_and_p
 
 @pytest.mark.covers("14.3:AC-3", "14.3:verify")
 def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_the_tier(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     tier_only = _from_plans(head, base=base_dir(tmp_path, name="no-cost-model", cost_model=None))
     with_durations = _from_plans(head)
@@ -408,7 +386,7 @@ def test_a_postgres_replace_with_the_base_cost_model_adds_the_durations_after_th
 
 @pytest.mark.covers("14.3:verify", "14.4:verify")
 def test_the_base_flag_defaults_to_the_working_directory(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
     args = ("--catalog", str(CATALOG), "--as-of", AS_OF, "--base-plan", str(plans.COMMITTED_PLAN))
     args += ("--head-plan", str(head))
 
@@ -421,7 +399,7 @@ def test_the_base_flag_defaults_to_the_working_directory(tmp_path):
 
 @pytest.mark.covers("14.3:verify")
 def test_a_malformed_cost_model_exits_1_naming_it_and_prints_nothing(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
     base = base_dir(tmp_path)
     cost_model = base / "cost-model.yaml"
     cost_model.write_text("version: 1\nstatement: invented\ndurations: {alerting_delay_s: 5}\n", encoding="utf-8")
@@ -524,7 +502,7 @@ def _unpriced_cost_model(tmp_path: Path) -> Path:
 
 @pytest.mark.covers("14.5:AC-2")
 def test_the_shipped_cost_model_prints_every_money_figure_labelled_beside_each_breach(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     result = _from_plans(head, base=base_dir(tmp_path, catalog=FIFTY), catalog=FIFTY)
 
@@ -541,7 +519,7 @@ def test_the_shipped_cost_model_prints_every_money_figure_labelled_beside_each_b
 
 @pytest.mark.covers("14.5:verify")
 def test_a_base_without_pricing_gives_the_section_without_the_cost_block(tmp_path):
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     old = _from_plans(head, base=base_dir(tmp_path, name="old", cost_model=_unpriced_cost_model(tmp_path)))
     priced = _from_plans(head)
@@ -559,7 +537,7 @@ def test_pricing_that_is_invalid_exits_1_naming_the_file_and_prints_nothing(tmp_
     text = cost_model.read_text(encoding="utf-8")
     cost_model.write_text(text.replace("beyond_min: 5,", "beyond_min: 0,"), encoding="utf-8")
 
-    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), base=base)
+    result = _from_plans(plans.write(tmp_path / "head.json", plans.committed()), base=base)
 
     assert result.returncode == 1 and result.stdout == ""
     assert f"{cost_model}: not valid cost model" in result.stderr and "Traceback" not in result.stderr
@@ -569,7 +547,7 @@ def test_pricing_that_is_invalid_exits_1_naming_the_file_and_prints_nothing(tmp_
 
 
 def _post_with_labels(tmp_path: Path, labels: list[str]) -> tuple[subprocess.CompletedProcess[str], Replay]:
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
     routes = {
         ("GET", LABELS_LIST): labels,
         ("GET", f"{LABELS_LIST}&page=2"): ["labels-page-two"],
@@ -626,7 +604,7 @@ def test_unrelated_labels_leave_every_expected_control_missing(tmp_path):
 
 @pytest.mark.covers("14.6:verify")
 def test_a_local_run_without_post_to_reports_every_expected_control_missing(tmp_path):
-    result = _from_plans(_write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())))
+    result = _from_plans(plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed())))
 
     assert result.returncode == 0, result.stderr
     assert len(_tier_controls(result.stdout)) == 3
@@ -640,7 +618,7 @@ def test_a_failed_labels_call_exits_1_naming_the_pull_request_and_prints_and_pos
     server, api = replay.serve()
     try:
         result = _post(
-            _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
+            plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
         )
     finally:
         server.shutdown()
@@ -656,7 +634,7 @@ def test_an_unreadable_labels_page_exits_1_naming_the_pull_request(tmp_path):
     server, api = replay.serve()
     try:
         result = _post(
-            _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
+            plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed())), DEFAULT_BASE, api
         )
     finally:
         server.shutdown()
@@ -677,7 +655,7 @@ def test_an_unreadable_labels_page_exits_1_naming_the_pull_request(tmp_path):
 )
 def test_bad_controls_in_the_tier_data_exit_1_naming_the_file_and_print_nothing(tmp_path, edit):
     policies = policies_with_tier_data(tmp_path, edit)
-    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+    head = plans.write(tmp_path / "head.json", plans.with_postgres_replaced(plans.committed()))
 
     result = _from_plans(head, base=base_dir(tmp_path, policies=policies))
 

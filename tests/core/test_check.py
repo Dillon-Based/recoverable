@@ -8,19 +8,14 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-import yaml
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_slos
-from recoverable.core import check
+from recoverable.core import forecast_section
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.catalog import parse_catalog
 from recoverable.core.check import (
-    BREACH_LEAD,
-    DURATIONS_LEAD,
     MARKER,
     NO_CHANGE,
-    NOTHING_PRICED,
     POLICY_URL,
     SCORES_THE_PLAN,
     Assessment,
@@ -29,38 +24,27 @@ from recoverable.core.check import (
     assess,
     score,
 )
+from recoverable.core.forecast_section import BREACH_LEAD, DURATIONS_LEAD, NOTHING_PRICED
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.forecast import NO_CUSTOMER_IMPACT, CostModel, Duration, DurationSource, Forecast, Signal
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
 from recoverable.core.policy_input import PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
-from tests.builders import component, dependency
+from tests.builders import component, config_svc_graph, graph
 from tests.fakes import FakePolicyEvaluator
+from tests.support import plans
+from tests.support.forecast import CATALOG, HIGH, PG_BASE, PG_HEAD, TEMPLATES, TIER_DATA, assess_forecast
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 7, 12, tzinfo=UTC)
-TEMPLATES = {
-    str(path.relative_to(ROOT / "templates/runbook")): path.read_text(encoding="utf-8")
-    for path in sorted((ROOT / "templates/runbook").rglob("*.j2"))
-}
-CATALOG = parse_catalog(yaml.safe_load((ROOT / "tests/fixtures/services-180.yaml").read_text(encoding="utf-8")))
 RECORDS = load_records(ROOT / "tests/fixtures/ledgers/full-coverage-one-failed")
 
 pytestmark = pytest.mark.p1
 
 
-def _graph(extra: tuple[str, ...] = ()) -> Graph:
-    data = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
-    if extra:
-        data["components"].append(component("config-svc"))
-    for service in extra:
-        data["dependencies"].append(dependency(service, "config-svc"))
-    return Graph.model_validate_json(json.dumps(data))
-
-
-BASE = _graph()
-HEAD = _graph(("make-a-payment", "view-balance"))
+BASE = graph()
+HEAD = config_svc_graph("make-a-payment", "view-balance")
 
 
 ADVISORY = PolicyFinding("third-party-added", "1.0.0", "advisory", "added Third-Party Component other")
@@ -276,14 +260,6 @@ def test_the_policy_file_exists_at_the_path_in_the_url():
 
 # The Change Cost Forecast section (story 14.1), with the tier result faked.
 
-TIER_DATA = {"version": 1, "stateful_types": ["aws_db_instance"], "force_replace": {"aws_db_instance": ["db_name"]}}
-PG_BASE = {"aws_db_instance.postgres": {"type": "aws_db_instance", "component": "postgres", "values": {"db_name": "a"}}}
-PG_HEAD = {"aws_db_instance.postgres": {"type": "aws_db_instance", "component": "postgres", "values": {"db_name": "b"}}}
-HIGH = TierResult(
-    "1.0.0",
-    "high",
-    ({"id": "stateful-replace", "message": "replace of stateful aws_db_instance.postgres on Component postgres"},),
-)
 FORECAST = "\n## Change Cost Forecast\n\n"
 HIGH_TEXT = (
     "Change Risk Tier: **High** (`change-risk-tier` 1.0.0)\n\n"
@@ -291,28 +267,9 @@ HIGH_TEXT = (
 )
 
 
-def _forecast(
-    head: Graph = BASE, tiers=(HIGH,), tier_data=TIER_DATA, planned=(PG_BASE, PG_HEAD), **kwargs
-) -> Assessment:
-    evaluate = FakePolicyEvaluator(*kwargs.pop("findings", ()), tiers=tiers)
-    return assess(
-        BASE,
-        head,
-        CATALOG,
-        evaluate,
-        as_of=AS_OF,
-        templates=TEMPLATES,
-        records=kwargs.pop("records", RECORDS),
-        base_planned=planned[0],
-        head_planned=planned[1],
-        tier_data=tier_data,
-        **kwargs,
-    )
-
-
 @pytest.mark.covers("14.1:verify")
 def test_a_forecast_with_no_other_section_keeps_the_no_change_line_then_says_what_the_tier_scores():
-    assessment = _forecast()
+    assessment = assess_forecast()
     assert assessment.forecast == Forecast.model_validate(
         {"change_risk_tier_version": "1.0.0", "tier": "high", "signals": (Signal.model_validate(HIGH.signals[0]),)}
     )
@@ -321,7 +278,7 @@ def test_a_forecast_with_no_other_section_keeps_the_no_change_line_then_says_wha
 
 @pytest.mark.covers("14.1:verify")
 def test_a_low_tier_shows_no_signal_list():
-    assessment = _forecast(tiers=(TierResult("1.0.0", "low", ()),))
+    assessment = assess_forecast(tiers=(TierResult("1.0.0", "low", ()),))
     assert assessment.comment.endswith(
         f"{FORECAST}{SCORES_THE_PLAN}\n\nChange Risk Tier: **Low** (`change-risk-tier` 1.0.0)\n"
     )
@@ -335,8 +292,8 @@ def test_a_low_tier_shows_no_signal_list():
 )
 def test_the_comment_without_a_forecast_is_an_exact_prefix_of_the_comment_with_it(head, findings, budget):
     extra = {"slos": SLOS, "points": _latency(2)} if budget else {}
-    without = _forecast(head, tiers=(), tier_data=None, findings=findings, **extra)
-    with_forecast = _forecast(head, findings=findings, **extra)
+    without = assess_forecast(head, tiers=(), tier_data=None, findings=findings, **extra)
+    with_forecast = assess_forecast(head, findings=findings, **extra)
 
     assert without.forecast is None and with_forecast.forecast is not None
     assert with_forecast.comment.startswith(without.comment)
@@ -349,18 +306,18 @@ def test_the_comment_without_a_forecast_is_an_exact_prefix_of_the_comment_with_i
 
 @pytest.mark.covers("14.1:verify")
 def test_a_high_tier_never_gates():
-    assert not _forecast().gates
+    assert not assess_forecast().gates
 
 
 @pytest.mark.covers("14.1:verify")
 @pytest.mark.parametrize(
     "planned",
-    [({}, {}), (PG_BASE, PG_BASE), ({}, {"aws_iam_role.x": {"type": "aws_iam_role", "component": None, "values": {}}})],
+    [({}, {}), (PG_BASE, PG_BASE), ({}, {"aws_iam_role.x": plans.planned_value("aws_iam_role.x", None)})],
     ids=["no-plans", "no-change", "untagged-only"],
 )
 def test_no_planned_change_to_a_component_has_no_forecast(planned):
     tiers = (TierResult("1.0.0", "low", ()),)
-    assessment = _forecast(tiers=tiers, planned=planned)
+    assessment = assess_forecast(tiers=tiers, planned=planned)
     assert assessment.forecast is None
     assert assessment.comment == f"{MARKER}\n{NO_CHANGE}\n"
 
@@ -377,7 +334,7 @@ def test_no_planned_change_to_a_component_has_no_forecast(planned):
 )
 def test_a_tier_result_count_the_tier_data_rules_out_is_an_internal_error(tier_data, tiers, match):
     with pytest.raises(TierResultCount, match=match):
-        _forecast(tiers=tiers, tier_data=tier_data)
+        assess_forecast(tiers=tiers, tier_data=tier_data)
 
 
 @pytest.mark.covers("14.1:verify")
@@ -405,7 +362,7 @@ def test_score_rejects_a_graph_the_catalog_does_not_fit_before_any_policy_runs()
 
 @pytest.mark.covers("14.1:AC-2")
 def test_the_forecast_dumps_to_identical_canonical_json_that_fits_its_schema():
-    first, second = _forecast().forecast, _forecast(records=list(reversed(RECORDS))).forecast
+    first, second = assess_forecast().forecast, assess_forecast(records=list(reversed(RECORDS))).forecast
     assert first is not None and second is not None
     raw = canonical_json_bytes(first.model_dump(mode="json"))
     assert raw == canonical_json_bytes(second.model_dump(mode="json"))
@@ -438,7 +395,7 @@ COST_MODEL = CostModel.model_validate(
     }
 )
 ABORTED = load_records(ROOT / "tests/fixtures/ledgers/one-aborted-result")
-CONFIG_SVC = {"aws_ecs_service.config_svc": {"type": "aws_ecs_service", "component": "config-svc", "values": {}}}
+CONFIG_SVC = {"aws_ecs_service.config_svc": plans.planned_value("aws_ecs_service.config_svc", "config-svc")}
 TABLE_HEAD = "| Business Service | Component | Contained | Likely | Bad |\n| --- | --- | --- | --- | --- |\n"
 STATEMENT = "`cost-model.yaml` version 1: every range in it is invented for a synthetic estate.\n"
 
@@ -450,7 +407,7 @@ def _row(service: str, component: str, contained: str, bad: str) -> str:
 
 @pytest.mark.covers("14.3:AC-3", "14.3:verify")
 def test_each_duration_is_printed_with_its_label_beside_it_then_the_cost_model_statement():
-    assessment = _forecast(
+    assessment = assess_forecast(
         HEAD,
         records=[*RECORDS, *ABORTED],
         planned=(PG_BASE, PG_HEAD | CONFIG_SVC),
@@ -494,7 +451,7 @@ def test_a_zero_second_anchor_prints_the_no_impact_note():
     for result in calm["body"]["results"]:
         result["disruption_duration_s"] = 0.0
     records = [*RECORDS[:3], type(RECORDS[3]).model_validate_json(json.dumps(calm)), *RECORDS[4:]]
-    comment = _forecast(records=records, cost_model=COST_MODEL).comment
+    comment = assess_forecast(records=records, cost_model=COST_MODEL).comment
     assert f"| 0 s (measured, record `{calm['record_id']}`; {NO_CUSTOMER_IMPACT}) |" in comment
 
 
@@ -515,7 +472,7 @@ def _with_tolerance(seconds: float | None, service: str = "view-balance") -> Cat
 @pytest.mark.covers("14.4:AC-1", "14.4:verify")
 def test_the_breach_table_follows_the_statement_and_the_unpriced_flags_come_last():
     base_catalog = _with_tolerance(None)
-    assessment = _forecast(cost_model=COST_MODEL, base_catalog=base_catalog)
+    assessment = assess_forecast(cost_model=COST_MODEL, base_catalog=base_catalog)
     # postgres: 12 s measured, 91-421 s likely, bad 360 x 3-6 = 1080-2160 s; 180 s tolerance.
     rows = (
         "| `make-a-payment` | `postgres` | 180 s | 0 min (measured) | 0\u20134 min (assumed) "
@@ -535,20 +492,22 @@ def test_the_breach_table_follows_the_statement_and_the_unpriced_flags_come_last
     ids=["at-tolerance", "one-second-beyond", "six-seconds-beyond"],
 )
 def test_a_breach_too_small_to_round_never_prints_as_zero(tolerance, cell):
-    comment = _forecast(cost_model=COST_MODEL, base_catalog=_with_tolerance(tolerance)).comment
+    comment = assess_forecast(cost_model=COST_MODEL, base_catalog=_with_tolerance(tolerance)).comment
     assert f"| `view-balance` | `postgres` | {tolerance:.0f} s | {cell} (measured) |" in comment
 
 
 @pytest.mark.covers("14.4:verify")
 def test_without_a_base_catalog_the_head_catalog_never_stands_in():
-    forecast = _forecast(cost_model=COST_MODEL).forecast
+    forecast = assess_forecast(cost_model=COST_MODEL).forecast
     assert forecast is not None and forecast.durations
     assert all(e.impact_tolerance_s is None and e.beyond_tolerance is None for e in forecast.durations)
 
 
 @pytest.mark.covers("14.3:verify")
 def test_without_a_cost_model_the_section_is_the_tier_alone():
-    assert _forecast(cost_model=None).comment == f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n{HIGH_TEXT}"
+    assert (
+        assess_forecast(cost_model=None).comment == f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n{HIGH_TEXT}"
+    )
 
 
 @pytest.mark.covers("14.3:verify")
@@ -556,7 +515,7 @@ def test_changed_components_that_reach_no_business_service_say_nothing_is_priced
     data = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
     data["components"].append(component("config-svc"))  # no Business Service depends on it
     head = Graph.model_validate_json(json.dumps(data))
-    assessment = _forecast(head, planned=({}, CONFIG_SVC), cost_model=COST_MODEL)
+    assessment = assess_forecast(head, planned=({}, CONFIG_SVC), cost_model=COST_MODEL)
     assert assessment.forecast is not None and assessment.forecast.durations == ()
     assert assessment.comment.endswith(f"{HIGH_TEXT}\n{NOTHING_PRICED}\n")
     assert assessment.forecast.unpriced == ()
@@ -565,7 +524,7 @@ def test_changed_components_that_reach_no_business_service_say_nothing_is_priced
 
 @pytest.mark.covers("14.3:AC-2", "14.3:verify")
 def test_the_section_renders_from_the_forecast_canonical_json_alone():
-    assessment = _forecast(
+    assessment = assess_forecast(
         HEAD,
         records=[*RECORDS, *ABORTED],
         planned=(PG_BASE, PG_HEAD | CONFIG_SVC),
@@ -574,7 +533,7 @@ def test_the_section_renders_from_the_forecast_canonical_json_alone():
     )
     assert assessment.forecast is not None
     raw = canonical_json_bytes(assessment.forecast.model_dump(mode="json"))
-    text = check._forecast_text(Forecast.model_validate_json(raw), graph_unchanged=False)
+    text = forecast_section.render(Forecast.model_validate_json(raw), graph_unchanged=False)
     assert assessment.comment.endswith(f"\n## Change Cost Forecast\n\n{text}\n")
 
 
@@ -582,9 +541,9 @@ def test_the_section_renders_from_the_forecast_canonical_json_alone():
 def test_a_range_that_rounds_to_one_figure_prints_one_figure():
     source = DurationSource(label="lower bound (aborted)", record_id="01M95KKAG0F1XT0RE00000000N", keys=())
     duration = Duration(low_s=359.96, high_s=360.0, source=source)
-    assert check._duration(duration) == "360 s (lower bound (aborted), record `01M95KKAG0F1XT0RE00000000N`)"
+    assert forecast_section._duration(duration) == "360 s (lower bound (aborted), record `01M95KKAG0F1XT0RE00000000N`)"
     wider = Duration(low_s=359.9, high_s=360.0, source=source)
-    assert check._duration(wider).startswith("359.9\u2013360 s ")
+    assert forecast_section._duration(wider).startswith("359.9\u2013360 s ")
 
 
 # Tier-control findings end the forecast section (story 14.6).
@@ -605,8 +564,8 @@ CONTROLS = f"\nExpected controls (advisory):\n\n- `{CANARY.policy_id}` (advisory
     ids=["graph-unchanged", "graph-change-and-findings"],
 )
 def test_tier_control_findings_end_the_forecast_section_and_change_nothing_before_it(head, findings):
-    without = _forecast(head, findings=findings)
-    with_controls = _forecast(head, findings=(*findings, CANARY))
+    without = assess_forecast(head, findings=findings)
+    with_controls = assess_forecast(head, findings=(*findings, CANARY))
 
     assert with_controls.comment == without.comment + CONTROLS
     assert CANARY in with_controls.findings and not with_controls.gates
@@ -617,7 +576,7 @@ def test_tier_control_findings_end_the_forecast_section_and_change_nothing_befor
 
 @pytest.mark.covers("14.6:verify")
 def test_without_a_forecast_a_tier_control_finding_falls_back_to_policy_findings():
-    assessment = _forecast(tiers=(), tier_data=None, findings=(CANARY,))
+    assessment = assess_forecast(tiers=(), tier_data=None, findings=(CANARY,))
 
     assert assessment.forecast is None
     assert (
@@ -628,7 +587,7 @@ def test_without_a_forecast_a_tier_control_finding_falls_back_to_policy_findings
 @pytest.mark.covers("14.6:verify")
 def test_a_gating_tier_control_finding_stays_in_policy_findings_and_says_the_check_failed():
     gating = PolicyFinding(CANARY.policy_id, CANARY.version, "gating", CANARY.message)
-    assessment = _forecast(findings=(gating,))
+    assessment = assess_forecast(findings=(gating,))
 
     assert assessment.gates
     policy_findings = assessment.comment.split("## Policy Findings\n\n")[1].split("\n## ")[0]

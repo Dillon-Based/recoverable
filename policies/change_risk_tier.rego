@@ -67,18 +67,11 @@ signals contains _signal("untested-or-failing-dependency", message) if {
 }
 
 signals contains _signal("concentration-risk-new-or-widened", message) if {
-	some component, services in lib.new_risks
-	message := sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)])
-}
-
-signals contains _signal("concentration-risk-new-or-widened", message) if {
-	some component, services in lib.widened_risks
-	message := sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)])
+	some message in lib.concentration_risk_messages
 }
 
 signals contains _signal("third-party-added", message) if {
-	some id in lib.added_third_parties
-	message := sprintf("added Third-Party Component %s", [id])
+	some message in lib.added_third_party_messages
 }
 
 _reached := {service |
