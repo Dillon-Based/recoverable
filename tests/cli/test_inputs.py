@@ -264,7 +264,8 @@ def _cost_model_bad_yaml(tmp: Path):
 
 
 def _cost_model_unknown_key(tmp: Path):
-    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8") + "  breach_minutes: {low: 1, high: 2, label: x}\n"
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8")
+    text = text.replace("durations:\n", "durations:\n  breach_minutes: {low: 1, high: 2, label: x}\n")
     path = _file(tmp / "cost-model.yaml", text)
     return {"cost_model": path}, path, "not valid cost model: 1 error(s), first: durations.breach_minutes: "
 
@@ -273,6 +274,31 @@ def _cost_model_low_above_high(tmp: Path):
     text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8").replace("low: 30\n", "low: 3000\n", 1)
     path = _file(tmp / "cost-model.yaml", text)
     return {"cost_model": path}, path, "is above high"
+
+
+def _pricing(tmp: Path, old: str, new: str, message: str):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8")
+    assert old in text
+    path = _file(tmp / "cost-model.yaml", text.replace(old, new, 1))
+    return {"cost_model": path}, path, message
+
+
+def _cost_model_weights_not_one(tmp: Path):
+    return _pricing(tmp, "bad: 0.05,", "bad: 0.5,", "pricing.scenario_weights.low: ")
+
+
+def _cost_model_rate_above_one(tmp: Path):
+    return _pricing(tmp, "high: 0.8,", "high: 1.8,", "pricing.business_services.make-a-payment.recapture_rate: ")
+
+
+def _cost_model_credits_not_rising(tmp: Path):
+    return _pricing(tmp, "beyond_min: 5,", "beyond_min: 0,", "pricing.business_services.make-a-payment: ")
+
+
+def _cost_model_empty_pricing(tmp: Path):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8").split("\npricing:\n")[0]
+    path = _file(tmp / "cost-model.yaml", text + "\npricing:\n")
+    return {"cost_model": path}, path, "pricing: present but empty"
 
 
 def _base_without_catalog(tmp: Path):
@@ -331,6 +357,10 @@ def _templates_without_generic_recovery(tmp: Path):
         _cost_model_bad_yaml,
         _cost_model_unknown_key,
         _cost_model_low_above_high,
+        _cost_model_weights_not_one,
+        _cost_model_rate_above_one,
+        _cost_model_credits_not_rising,
+        _cost_model_empty_pricing,
         _base_without_catalog,
         _base_without_slos,
         _base_bad_observed,

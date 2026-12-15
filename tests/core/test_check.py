@@ -402,6 +402,7 @@ def test_the_forecast_dumps_to_identical_canonical_json_that_fits_its_schema():
         "cost_model_version": None,
         "cost_model_statement": None,
         "unpriced": [],
+        "cost": None,
     }
 
 

@@ -1,5 +1,42 @@
 {
   "$defs": {
+    "AppliedWeights": {
+      "additionalProperties": false,
+      "description": "P(scenario) as used in the expected cost, after any move of the likely weight to bad.",
+      "properties": {
+        "bad": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Bad",
+          "type": "number"
+        },
+        "contained": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Contained",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "likely": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Likely",
+          "type": "number"
+        }
+      },
+      "required": [
+        "contained",
+        "likely",
+        "bad",
+        "label"
+      ],
+      "title": "AppliedWeights",
+      "type": "object"
+    },
     "BeyondTolerance": {
       "additionalProperties": false,
       "description": "The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).",
@@ -20,6 +57,72 @@
         "bad"
       ],
       "title": "BeyondTolerance",
+      "type": "object"
+    },
+    "CostAtRisk": {
+      "additionalProperties": false,
+      "description": "The Cost at Risk of the change: each Failure Scenario's cost, the expected cost and the worst case.\n\n`worst_case` is the bad scenario, not weighted. `services` holds the minutes beyond Impact Tolerance that stand\nbeside the money, and `services_without_pricing` names those with no `pricing.business_services` entry.",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/Money"
+        },
+        "contained": {
+          "$ref": "#/$defs/Money"
+        },
+        "currency": {
+          "minLength": 1,
+          "title": "Currency",
+          "type": "string"
+        },
+        "expected": {
+          "$ref": "#/$defs/Money"
+        },
+        "failure_probability": {
+          "$ref": "#/$defs/ProbabilityBand"
+        },
+        "irreversible": {
+          "title": "Irreversible",
+          "type": "boolean"
+        },
+        "likely": {
+          "$ref": "#/$defs/Money"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/$defs/ServiceBreach"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "services_without_pricing": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Services Without Pricing",
+          "type": "array"
+        },
+        "weights": {
+          "$ref": "#/$defs/AppliedWeights"
+        },
+        "worst_case": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "currency",
+        "failure_probability",
+        "weights",
+        "irreversible",
+        "contained",
+        "likely",
+        "bad",
+        "expected",
+        "worst_case",
+        "services",
+        "services_without_pricing"
+      ],
+      "title": "CostAtRisk",
       "type": "object"
     },
     "Duration": {
@@ -104,6 +207,85 @@
       "title": "DurationSource",
       "type": "object"
     },
+    "Money": {
+      "additionalProperties": false,
+      "description": "A low-high money range in the pricing currency, with its label and what it came from.",
+      "properties": {
+        "high": {
+          "minimum": 0,
+          "title": "High",
+          "type": "number"
+        },
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "assumed",
+            "unmeasured"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "minimum": 0,
+          "title": "Low",
+          "type": "number"
+        },
+        "record_ids": {
+          "items": {
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "type": "string"
+          },
+          "title": "Record Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label",
+        "keys",
+        "record_ids"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "ProbabilityBand": {
+      "additionalProperties": false,
+      "description": "P(failure) for the Change Risk Tier: a placeholder until calibrated.",
+      "properties": {
+        "high": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "High",
+          "type": "number"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Low",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label"
+      ],
+      "title": "ProbabilityBand",
+      "type": "object"
+    },
     "ScenarioDurations": {
       "additionalProperties": false,
       "description": "The contained, likely and bad Failure Scenario durations of one (Business Service, changed Component) pair.\n\n`impact_tolerance_s` is the Business Service's Impact Tolerance in the base Catalog, and `beyond_tolerance` how\nfar each scenario runs past it; both are null when the base Catalog gives none.",
@@ -184,6 +366,68 @@
       "title": "SecondsRange",
       "type": "object"
     },
+    "ServiceBreach": {
+      "additionalProperties": false,
+      "description": "The seconds by which the longest duration of one Business Service's pairs runs past its Impact Tolerance.\n\nAll four fields are null when the base Catalog gives the Business Service no Impact Tolerance.",
+      "properties": {
+        "bad": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "contained": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Impact Tolerance S"
+        },
+        "likely": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "business_service",
+        "impact_tolerance_s",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "ServiceBreach",
+      "type": "object"
+    },
     "Signal": {
       "additionalProperties": false,
       "description": "One reason the `change-risk-tier` Policy gave for the tier, such as a replace of a stateful resource.",
@@ -209,12 +453,23 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.\n`unpriced` names the harms no figure covers, and is empty when `durations` is.",
+  "description": "The Change Risk Tier of the planned change, the signals that set it, and the Policy version that scored it.\n\nWith a cost model, also the Failure Scenario durations of each pair in a changed Component's Blast Radius,\nsorted by pair, and the cost model's version and statement; without one, `durations` is empty and both are null.\n`unpriced` names the harms no figure covers, and is empty when `durations` is. `cost` is null unless the cost\nmodel has `pricing` and `durations` is not empty.",
   "properties": {
     "change_risk_tier_version": {
       "minLength": 1,
       "title": "Change Risk Tier Version",
       "type": "string"
+    },
+    "cost": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CostAtRisk"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "cost_model_statement": {
       "anyOf": [

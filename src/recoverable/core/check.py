@@ -12,10 +12,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
+from recoverable.core.forecast import SCENARIOS
 from recoverable.core.forecast import forecast as build_forecast
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
-from recoverable.core.model.forecast import CostModel, Duration, Forecast, ScenarioDurations, SecondsRange
+from recoverable.core.model.forecast import (
+    CostAtRisk,
+    CostModel,
+    Duration,
+    Forecast,
+    Money,
+    ScenarioDurations,
+    SecondsRange,
+    ServiceBreach,
+)
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import CHANGE_RISK_TIER, PlannedValues, PolicyEvaluator, PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
@@ -40,6 +50,8 @@ DURATIONS_LEAD = "Failure Scenario durations, each with its source:"
 BREACH_LEAD = "Minutes beyond Impact Tolerance (from the base Catalog), each with its duration's source:"
 NO_BASE_TOLERANCE = "no base Impact Tolerance"
 UNPRICED_LEAD = "Unpriced, so in no figure here: "
+COST_LEAD = "Cost at Risk, each figure beside the minutes beyond Impact Tolerance:"
+INVENTED = "Every money input is invented for a synthetic estate, not measured."
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -167,12 +179,17 @@ def _minutes(seconds: float) -> str:
     return "<0.1" if minutes < 0.1 else f"{minutes:.1f}".removesuffix(".0")
 
 
-def _breach(beyond: SecondsRange, duration: Duration) -> str:
-    """`low-high min` with an en dash (one figure when they print alike), then the duration's source label."""
+def _beyond_minutes(beyond: SecondsRange) -> str:
+    """`low-high min` with an en dash (one figure when they print alike)."""
     figure, high = _minutes(beyond.low_s), _minutes(beyond.high_s)
     if high != figure:
         figure += f"\u2013{high}"
-    return f"{figure} min ({duration.source.label})"
+    return f"{figure} min"
+
+
+def _breach(beyond: SecondsRange, duration: Duration) -> str:
+    """The minutes beyond Impact Tolerance, then the duration's source label."""
+    return f"{_beyond_minutes(beyond)} ({duration.source.label})"
 
 
 def _breach_row(entry: ScenarioDurations) -> str:
@@ -189,9 +206,69 @@ def _breach_row(entry: ScenarioDurations) -> str:
     return f"| `{entry.business_service}` | `{entry.component}` | {tolerance} | {' | '.join(cells)} |"
 
 
+def _money(money: Money, currency: str) -> str:
+    """Both ends of the range, even when equal, then its label."""
+    return f"{currency} {money.low:,.2f}\u2013{money.high:,.2f} ({money.label})"
+
+
+def _service_cell(service: ServiceBreach, scenarios: Sequence[str]) -> str:
+    """The minutes `service` runs beyond Impact Tolerance, over the span of `scenarios`."""
+    spans = [beyond for name in scenarios if (beyond := getattr(service, name)) is not None]
+    if not spans:  # no base Impact Tolerance
+        return NO_BASE_TOLERANCE
+    return _beyond_minutes(SecondsRange(low_s=min(s.low_s for s in spans), high_s=max(s.high_s for s in spans)))
+
+
+def _cost_text(cost: CostAtRisk, tier: str) -> list[str]:
+    """The Cost at Risk table, every money figure beside each Business Service's breach, then its notes."""
+    weighted = [name for name in SCENARIOS if getattr(cost.weights, name) > 0]
+    rows = [
+        (name.capitalize(), _percent(getattr(cost.weights, name)), getattr(cost, name), [name]) for name in SCENARIOS
+    ]
+    rows += [
+        ("Expected cost", "\u2014", cost.expected, weighted),
+        ("Worst case (bad, not weighted)", "\u2014", cost.worst_case, ["bad"]),
+    ]
+    headings = "".join(f" `{service.business_service}` beyond tolerance |" for service in cost.services)
+    band = cost.failure_probability
+    notes = [
+        f"Failure probability at tier {_TIER_NAMES[tier]}: {_percent(band.low)}\u2013{_percent(band.high)} "
+        f"({band.label}). Scenario weights: {cost.weights.label}.",
+        INVENTED,
+    ]
+    if cost.irreversible:
+        notes.append(
+            "The change cannot be rolled back (`irreversible-change`), so the whole likely weight moves to bad."
+        )
+    notes += [
+        f"`{service}` has no `pricing.business_services` entry, so no lost payments, support load or SLA credits "
+        "are priced for it."
+        for service in cost.services_without_pricing
+    ]
+    notes += [
+        f"`{service.business_service}` has {NO_BASE_TOLERANCE}, so no SLA credits are priced for it."
+        for service in cost.services
+        if service.impact_tolerance_s is None
+    ]
+    return [
+        "",
+        COST_LEAD,
+        "",
+        f"| Failure Scenario | Weight | Cost |{headings}",
+        f"| --- | --- | --- |{' --- |' * len(cost.services)}",
+        *(
+            f"| {label} | {weight} | {_money(money, cost.currency)} |"
+            + "".join(f" {_service_cell(service, scenarios)} |" for service in cost.services)
+            for label, weight, money, scenarios in rows
+        ),
+        "",
+        *(f"- {note}" for note in notes),
+    ]
+
+
 def _durations_text(forecast: Forecast) -> list[str]:
-    """The Failure Scenario durations table and the cost model's statement, then the minutes beyond Impact Tolerance
-    and the unpriced flags; nothing without a cost model.
+    """The Failure Scenario durations table and the cost model's statement, then the minutes beyond Impact Tolerance,
+    the Cost at Risk (with `pricing`) and the unpriced flags; nothing without a cost model.
     """
     if forecast.cost_model_version is None:
         return []
@@ -217,6 +294,7 @@ def _durations_text(forecast: Forecast) -> list[str]:
         "| Business Service | Component | Impact Tolerance | Contained | Likely | Bad |",
         "| --- | --- | --- | --- | --- | --- |",
         *(_breach_row(entry) for entry in forecast.durations),
+        *([] if forecast.cost is None else _cost_text(forecast.cost, forecast.tier)),
         "",
         f"{UNPRICED_LEAD}{', '.join(forecast.unpriced)}.",
     ]

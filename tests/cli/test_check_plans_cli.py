@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -491,3 +492,58 @@ def test_a_business_service_with_no_base_tolerance_is_labelled_and_exits_0(tmp_p
     none = "no base Impact Tolerance | no base Impact Tolerance | no base Impact Tolerance |"
     assert rows[service] == f"| `{service}` | `config-svc` | none | {none}"
     assert "| 50 s |" in rows["make-a-payment"]
+
+
+# Cost at Risk (story 14.5).
+
+MONEY = re.compile(r"USD [\d,]+\.\d\d\u2013[\d,]+\.\d\d \((assumed|unmeasured)\)")
+
+
+def _unpriced_cost_model(tmp_path: Path) -> Path:
+    """The repo cost model as a base from before `pricing` has it."""
+    path = tmp_path / "unpriced.yaml"
+    path.write_text((ROOT / "cost-model.yaml").read_text(encoding="utf-8").split("\npricing:\n")[0], encoding="utf-8")
+    return path
+
+
+@pytest.mark.covers("14.5:AC-2")
+def test_the_shipped_cost_model_prints_every_money_figure_labelled_beside_each_breach(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    result = _from_plans(head, base=base_dir(tmp_path, catalog=FIFTY), catalog=FIFTY)
+
+    assert result.returncode == 0, result.stderr
+    money_lines = [line for line in result.stdout.splitlines() if "USD" in line]
+    assert len(money_lines) == 5  # three scenarios, expected cost, worst case
+    for line in money_lines:
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert MONEY.fullmatch(cells[2]), line
+        assert len(cells) == 5 and all(cell.endswith(" min") for cell in cells[3:]), line
+    assert "whole likely weight moves to bad" in result.stdout
+    assert result.stdout.endswith(FLAGS)
+
+
+@pytest.mark.covers("14.5:verify")
+def test_a_base_without_pricing_gives_the_section_without_the_cost_block(tmp_path):
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    old = _from_plans(head, base=base_dir(tmp_path, name="old", cost_model=_unpriced_cost_model(tmp_path)))
+    priced = _from_plans(head)
+
+    assert old.returncode == 0 and priced.returncode == 0, old.stderr + priced.stderr
+    assert "USD" not in old.stdout and "Cost at Risk" not in old.stdout
+    before, _, after = priced.stdout.partition("\nCost at Risk")
+    assert after and old.stdout == before + "\n" + FLAGS
+
+
+@pytest.mark.covers("14.5:verify")
+def test_pricing_that_is_invalid_exits_1_naming_the_file_and_prints_nothing(tmp_path):
+    base = base_dir(tmp_path)
+    cost_model = base / "cost-model.yaml"
+    text = cost_model.read_text(encoding="utf-8")
+    cost_model.write_text(text.replace("beyond_min: 5,", "beyond_min: 0,"), encoding="utf-8")
+
+    result = _from_plans(_write(tmp_path, "head.json", plans.committed()), base=base)
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert f"{cost_model}: not valid cost model" in result.stderr and "Traceback" not in result.stderr

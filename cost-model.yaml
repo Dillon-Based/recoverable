@@ -4,11 +4,14 @@
 #
 # Every figure here is invented for a synthetic estate: it is a labelled low–high range, never a measurement.
 # The durations are scaled for the demo, like the Impact Tolerances in services.yaml (50 s).
-# The forecast labels each duration built from these keys `assumed` or `unmeasured` beside the figure.
+# The forecast labels each duration and money figure built from these keys `assumed` or `unmeasured` beside it.
+#
+# `pricing` is optional as a whole: without it the forecast has durations and no money. With it, every key below
+# is required, except a Component's own entry and its two keys.
 version: 1
 statement: >-
-  every range in it is invented for a synthetic estate, not taken from a real system; durations built from it
-  are labelled assumed or unmeasured.
+  every range in it is invented for a synthetic estate, not taken from a real system; durations and money
+  figures built from it are labelled assumed or unmeasured.
 
 durations:
   # Seconds from the first failed Probe until a person is alerted; added to one Probe interval (1 s) to give
@@ -33,3 +36,67 @@ durations:
     low: 30
     high: 600
     label: "unmeasured: no Experiment has measured this Dependency"
+
+pricing:
+  currency: USD
+  # P(failure) by Change Risk Tier.
+  failure_probability:
+    low: {low: 0.01, high: 0.02, label: "placeholder until calibrated"}
+    medium: {low: 0.05, high: 0.1, label: "placeholder until calibrated"}
+    high: {low: 0.2, high: 0.4, label: "placeholder until calibrated"}
+  # P(scenario) by tier; each row sums to 1. A change that cannot be rolled back moves `likely` to `bad`.
+  scenario_weights:
+    low: {contained: 0.7, likely: 0.25, bad: 0.05, label: "placeholder until calibrated"}
+    medium: {contained: 0.6, likely: 0.3, bad: 0.1, label: "placeholder until calibrated"}
+    high: {contained: 0.4, likely: 0.4, bad: 0.2, label: "placeholder until calibrated"}
+
+  # Per Business Service: lost payments, support load and SLA credits.
+  business_services:
+    make-a-payment:
+      payments_per_minute: {low: 20, high: 200, label: "assumed: off-peak to peak, since the deploy time is unknown"}
+      fee_per_payment: {low: 0.2, high: 1.5, label: "assumed: fee income on one payment"}
+      recapture_rate: {low: 0.5, high: 0.8, label: "assumed: share of refused payments retried later"}
+      affected_customers: {low: 500, high: 5000, label: "assumed: customers trying to pay during the incident"}
+      # The step with the highest beyond_min strictly below the minutes beyond Impact Tolerance is owed.
+      sla_credits:
+        - {beyond_min: 0, low: 500, high: 2000, label: "assumed: any breach of the merchant SLA"}
+        - {beyond_min: 5, low: 2000, high: 10000, label: "assumed: more than five minutes beyond tolerance"}
+        - {beyond_min: 15, low: 10000, high: 40000, label: "assumed: more than fifteen minutes beyond tolerance"}
+    view-balance:
+      payments_per_minute: {low: 0, high: 0, label: "assumed: reading a balance takes no payment"}
+      fee_per_payment: {low: 0, high: 0, label: "assumed: reading a balance earns no fee"}
+      recapture_rate: {low: 0, high: 0, label: "assumed: there is nothing to recapture"}
+      affected_customers: {low: 1000, high: 10000, label: "assumed: customers checking a balance during the incident"}
+      sla_credits: []
+
+  components:
+    # A payment the card network cannot take is held as `pending_authorization` and completed later.
+    card-network:
+      recapture_rate: {low: 0.95, high: 0.99, label: "assumed: nearly every pending_authorization payment completes"}
+    # Losing idempotency keys can duplicate payments, which someone has to reconcile.
+    redis:
+      data_repair_hours:
+        contained: {low: 0, high: 2, label: "assumed: hours to check for duplicated payments"}
+        likely: {low: 1, high: 8, label: "assumed: hours to reconcile duplicated payments"}
+        bad: {low: 4, high: 24, label: "assumed: hours to reconcile duplicated and partial payments"}
+
+  support:
+    contacts_per_customer_minute: {low: 0.001, high: 0.01, label: "assumed: contacts from one affected customer in one minute"}
+    cost_per_contact: {low: 4, high: 12, label: "assumed: cost of handling one contact"}
+  # Ops and support staff who cannot work while the incident lasts.
+  productivity:
+    headcount: {low: 5, high: 20, label: "assumed: staff slowed by the incident"}
+    hourly_rate: {low: 40, high: 80, label: "assumed: hourly cost of one of them"}
+    degradation_factor: {low: 0.2, high: 0.6, label: "assumed: share of their work lost"}
+  incident_labor:
+    responders:
+      contained: {low: 1, high: 2, label: "assumed: people working the incident"}
+      likely: {low: 2, high: 4, label: "assumed: people working the incident"}
+      bad: {low: 4, high: 8, label: "assumed: people working the incident"}
+    loaded_hourly_rate: {low: 90, high: 150, label: "assumed: loaded hourly cost of one responder"}
+    follow_up_multiplier: {low: 1.5, high: 3, label: "assumed: the incident hours plus the postmortem and follow-up"}
+  # Retry storms, autoscaling, backfill or replay.
+  infra:
+    contained: {low: 0, high: 50, label: "assumed: extra infrastructure spend"}
+    likely: {low: 50, high: 200, label: "assumed: extra infrastructure spend"}
+    bad: {low: 200, high: 1000, label: "assumed: extra infrastructure spend and a replay"}
