@@ -138,6 +138,208 @@
   "edges": [],
   "controls": [],
   "slos": [],
+  "fallback": {
+    "as_of": "2026-12-15T00:00:00Z",
+    "currency": "USD",
+    "difference": {
+      "high": 811.1,
+      "label": "assumed",
+      "low": 28.36
+    },
+    "what_if_record_id": "01MADVVG000000000000000000",
+    "with_fallback": {
+      "expected": {
+        "high": 116.88,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "components.redis.data_repair_hours.contained",
+          "components.redis.data_repair_hours.likely",
+          "failure_probability.low",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "incident_labor.responders.contained",
+          "incident_labor.responders.likely",
+          "infra.bad",
+          "infra.contained",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "scenario_weights.low",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 2.21,
+        "record_ids": [
+          "01MADVVG000000000000000000"
+        ]
+      },
+      "pairs": [
+        {
+          "bad": {
+            "high_s": 600.0,
+            "low_s": 300.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01MADVVG000000000000000000"
+            }
+          },
+          "business_service": "make-a-payment",
+          "component": "redis",
+          "contained": {
+            "high_s": 23.00091,
+            "low_s": 23.00091,
+            "source": {
+              "keys": [],
+              "label": "hypothetical",
+              "note": null,
+              "record_id": "01MADVVG000000000000000000"
+            }
+          },
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        }
+      ],
+      "services": [
+        {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "business_service": "make-a-payment",
+          "contained": {
+            "high_s": 0.0,
+            "low_s": 0.0
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        }
+      ],
+      "services_without_pricing": [],
+      "tier": "low"
+    },
+    "without_fallback": {
+      "expected": {
+        "high": 927.98,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "components.redis.data_repair_hours.contained",
+          "components.redis.data_repair_hours.likely",
+          "failure_probability.medium",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "incident_labor.responders.contained",
+          "incident_labor.responders.likely",
+          "infra.bad",
+          "infra.contained",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "scenario_weights.medium",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 30.57,
+        "record_ids": [
+          "01M9RBQTQD99CJZ79HCHTM7Y58"
+        ]
+      },
+      "pairs": [
+        {
+          "bad": {
+            "high_s": 600.0,
+            "low_s": 300.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01M9RBQTQD99CJZ79HCHTM7Y58"
+            }
+          },
+          "business_service": "make-a-payment",
+          "component": "redis",
+          "contained": {
+            "high_s": 62.507411000000005,
+            "low_s": 62.507411000000005,
+            "source": {
+              "keys": [],
+              "label": "measured",
+              "note": null,
+              "record_id": "01M9RBQTQD99CJZ79HCHTM7Y58"
+            }
+          },
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        }
+      ],
+      "services": [
+        {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "business_service": "make-a-payment",
+          "contained": {
+            "high_s": 12.507411000000005,
+            "low_s": 12.507411000000005
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        }
+      ],
+      "services_without_pricing": [],
+      "tier": "medium"
+    }
+  },
   "forecasts": [
     {
       "record_id": "01M9EB833E2B9SVXRGS3V9ZF40",

@@ -1,0 +1,141 @@
+{
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_ecs_task_definition.api",
+          "expressions": {
+            "container_definitions": {
+              "references": [
+                "aws_ecs_task_definition.payments_svc",
+                "aws_ecs_task_definition.ledger_svc"
+              ]
+            }
+          },
+          "mode": "managed",
+          "name": "api",
+          "type": "aws_ecs_task_definition"
+        },
+        {
+          "address": "aws_ecs_task_definition.payments_svc",
+          "expressions": {
+            "container_definitions": {
+              "references": [
+                "aws_ecs_task_definition.ledger_svc",
+                "aws_ecs_task_definition.card_network",
+                "aws_elasticache_cluster.redis"
+              ]
+            }
+          },
+          "mode": "managed",
+          "name": "payments_svc",
+          "type": "aws_ecs_task_definition"
+        },
+        {
+          "address": "aws_ecs_task_definition.ledger_svc",
+          "expressions": {
+            "container_definitions": {
+              "references": [
+                "aws_db_instance.postgres"
+              ]
+            }
+          },
+          "mode": "managed",
+          "name": "ledger_svc",
+          "type": "aws_ecs_task_definition"
+        }
+      ]
+    }
+  },
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_ecs_service.api",
+          "mode": "managed",
+          "name": "api",
+          "type": "aws_ecs_service",
+          "values": {
+            "tags": {
+              "recoverable:component": "api",
+              "recoverable:entry-point": "true"
+            }
+          }
+        },
+        {
+          "address": "aws_ecs_task_definition.api",
+          "mode": "managed",
+          "name": "api",
+          "type": "aws_ecs_task_definition",
+          "values": {
+            "tags": {
+              "recoverable:component": "api"
+            }
+          }
+        },
+        {
+          "address": "aws_ecs_task_definition.payments_svc",
+          "mode": "managed",
+          "name": "payments_svc",
+          "type": "aws_ecs_task_definition",
+          "values": {
+            "tags": {
+              "recoverable:component": "payments-svc"
+            }
+          }
+        },
+        {
+          "address": "aws_ecs_task_definition.ledger_svc",
+          "mode": "managed",
+          "name": "ledger_svc",
+          "type": "aws_ecs_task_definition",
+          "values": {
+            "tags": {
+              "recoverable:component": "ledger-svc"
+            }
+          }
+        },
+        {
+          "address": "aws_ecs_task_definition.card_network",
+          "mode": "managed",
+          "name": "card_network",
+          "type": "aws_ecs_task_definition",
+          "values": {
+            "tags": {
+              "recoverable:component": "card-network",
+              "recoverable:third-party": "true"
+            }
+          }
+        },
+        {
+          "address": "aws_db_instance.postgres",
+          "mode": "managed",
+          "name": "postgres",
+          "type": "aws_db_instance",
+          "values": {
+            "tags": {
+              "recoverable:component": "postgres"
+            }
+          }
+        },
+        {
+          "address": "aws_elasticache_cluster.redis",
+          "mode": "managed",
+          "name": "redis",
+          "type": "aws_elasticache_cluster",
+          "values": {
+            "cluster_id": "recoverable-redis",
+            "engine": "redis",
+            "node_type": "cache.t4g.micro",
+            "num_cache_nodes": 1,
+            "port": 6379,
+            "tags": {
+              "recoverable:component": "redis"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

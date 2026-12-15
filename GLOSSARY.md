@@ -172,6 +172,10 @@ _Avoid_: Cost (unqualified), loss, price of failure
 The Evidence Ledger record, appended when a Terraform pull request merges, that carries its forecast: the Change Risk Tier and its signals, the Failure Scenarios, Cost at Risk and the inputs they came from.
 _Avoid_: Forecast record (lowercase in prose), prediction log
 
+**Hypothetical Record**:
+A hand-written Experiment Record for a mitigation nobody has built, kept in `what-if/` and never in the Evidence Ledger. It is laid over the ledger to forecast what the mitigation would save, and its duration is labelled `hypothetical`.
+_Avoid_: Fake record, simulated evidence, what-if evidence
+
 ## Recoverable's own reliability
 
 **Pipeline SLO**:

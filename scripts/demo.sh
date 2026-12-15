@@ -142,6 +142,12 @@ run_demo() {
   local components component alb new_files count file
   work=$(mktemp -d)
   trap 'report_failed_step; rm -rf "$work"' EXIT
+  # The fallback comparison runs the Policies after the Experiments: find a missing Conftest before deploying.
+  step="find conftest"
+  if ! command -v conftest >/dev/null; then
+    echo "demo: conftest is not on PATH; see docs/operator-guide.md, \"Prerequisites\"." >&2
+    exit 1
+  fi
   step="read experiments.yaml"
   components=$(target_components)
   [[ -n "$components" ]]
@@ -179,6 +185,9 @@ run_demo() {
     step="experiment $component"
     COMPONENT="$component" ./scripts/experiment.sh
   done
+  step="fallback comparison"
+  # Pinned to what-if/as_of, so this run's new records do not move it; a changed cost model or Policy does.
+  uv run recoverable forecast --what-if
   step="report"
   # The dashboard at site/ and the report at site/report/, both from one site-data.json; as_of is now
   # because the new records are newer than HEAD.
@@ -208,7 +217,7 @@ run_demo() {
   echo "demo: done. The estate is still up; run 'make demo-down' when finished."
   echo "demo: nothing was committed. Check, then commit and push:"
   echo "  uv run recoverable ledger-guard --base origin/main"
-  echo "  git add $LEDGER runbooks state"
+  echo "  git add $LEDGER runbooks state what-if"
   echo "  git commit -m 'demo run'   # on a branch; push it for a pull request"
 }
 

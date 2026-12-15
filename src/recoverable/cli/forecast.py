@@ -4,6 +4,9 @@ The pull request is found through the GitHub API; its change is read from the ba
 `recoverable check` reads it, and judged by the same `core.check.score`. A merge is recorded when a `forecast`
 record on `origin/main` names it (AD-13): `forecast pending` lists the merges that are not, and `forecast` asks
 again, after fetching, before it writes.
+
+`forecast --what-if` records nothing and calls no API: it scores one committed pair of plans with and without a
+hypothetical Experiment Record, and writes the comparison beside it.
 """
 
 import argparse
@@ -13,6 +16,7 @@ from pathlib import Path
 
 from recoverable.adapters.clock import SystemClock
 from recoverable.adapters.conftest import ConftestEvaluator
+from recoverable.adapters.errors import InputFileError
 from recoverable.adapters.git_blobs import input_versions
 from recoverable.adapters.git_history import (
     GitHistoryError,
@@ -28,16 +32,19 @@ from recoverable.adapters.github import (
     merged_pull_request,
     pull_request_numbers,
 )
-from recoverable.adapters.ledger_store import mint_ulid, parse_records, write_record
+from recoverable.adapters.ledger_store import load_what_if, mint_ulid, parse_records, write_record
 from recoverable.cli import flags
 from recoverable.cli.check import Plans, judging, read_change
-from recoverable.cli.errors import CommandFailed
+from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import FORECAST_INPUT_SET, load_inputs
 from recoverable.cli.slo import WORKFLOW
-from recoverable.core.check import score
+from recoverable.core.canonical import canonical_json_bytes
+from recoverable.core.check import compare, score
 from recoverable.core.evidence import build_forecast_record
 
 FORECAST_WORKFLOW = ".github/workflows/forecast.yml"  # merges older than the commit that added it need no record
+WHAT_IF = Path("what-if")
+WHAT_IF_COMPARISON = flags.FALLBACK.name
 
 
 def recorded_merges(checkout: Path) -> set[str]:
@@ -177,6 +184,63 @@ def forecast(
     print(f"{written}: Change Forecast Record for {repo}#{pull.number}, Controls: {', '.join(record.controls)}")
 
 
+def what_if(directory: Path, catalog: Path, base: Path) -> None:
+    """Write `directory`'s comparison: its plans' change scored without and with its hypothetical record.
+
+    Both sides are scored by `core.check.score` at the directory's pinned `as_of`, from the inputs under `base`, so
+    the same files give the same bytes. Any unusable file exits 1 naming it, with nothing written; so does a ledger
+    record that would stand in front of the hypothetical one, which then would not be what it claims.
+    """
+    try:
+        hypothetical = load_what_if(directory)
+    except InputFileError as exc:
+        raise UnusableInput(exc.path, exc.reason) from None
+    record, as_of = hypothetical.record, hypothetical.as_of
+    plans = Plans(directory / "base-plan.json", directory / "head-plan.json")
+    read = read_change(plans, catalog, base, as_of)
+    inputs = read.inputs
+    for known in inputs.records:
+        if (
+            known.kind == "experiment"
+            and known.body.target_component == record.body.target_component
+            and known.body.started_at <= as_of
+            and (known.body.started_at > record.body.started_at or known.recorded_at > record.recorded_at)
+        ):
+            raise UnusableInput(
+                hypothetical.record_path,
+                f"ledger record {known.record_id} is newer, so this record would not be the "
+                f"{record.body.target_component} evidence at {as_of:%Y-%m-%dT%H:%M:%SZ}",
+            )
+    with judging(plans, inputs.policies):
+        without, with_fallback = (
+            score(
+                read.base_graph,
+                read.head_graph,
+                inputs.incomplete_catalog,
+                ConftestEvaluator(inputs.policies),
+                as_of=as_of,
+                records=records,
+                planned_resources=read.resources,
+                base_planned=read.base_values,
+                head_planned=read.head_values,
+                tier_data=inputs.tier_data,
+                cost_model=inputs.cost_model,
+                base_catalog=inputs.base_catalog,
+            )
+            for records in (inputs.records, [*inputs.records, record])
+        )
+    try:
+        comparison = compare(without, with_fallback, as_of=as_of, what_if_record_id=record.record_id)
+    except ValueError as exc:
+        raise CommandFailed(directory, exc) from exc
+    path = directory / WHAT_IF_COMPARISON
+    try:
+        path.write_bytes(canonical_json_bytes(comparison.model_dump(mode="json")))
+    except OSError as exc:
+        raise CommandFailed(path, exc) from exc
+    print(f"{path}: written")
+
+
 def register(commands: flags.Commands) -> None:
     command = commands.add_parser(
         "forecast", help="write the Change Forecast Record of the pull request a merge commit merged"
@@ -186,6 +250,15 @@ def register(commands: flags.Commands) -> None:
         nargs="?",
         choices=["pending"],
         help="list the pull request merges on origin/main that have no record; writes nothing",
+    )
+    command.add_argument(
+        "--what-if",
+        nargs="?",
+        const=WHAT_IF,
+        type=Path,
+        metavar="DIR",
+        help="write the with- and without-fallback comparison of DIR's hypothetical record and plans "
+        "(default DIR: what-if); records nothing",
     )
     # Required unless the action is `pending`, which `_run` checks: argparse cannot say that.
     command.add_argument("--merge-commit", help="the merge commit on the base branch (required to write)")
@@ -212,6 +285,18 @@ def register(commands: flags.Commands) -> None:
 
 
 def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.what_if is not None:
+        refused = {
+            "pending": args.action or (args.what_if == Path("pending") or None),
+            "--merge-commit": args.merge_commit,
+            "--base-plan": args.base_plan,
+            "--head-plan": args.head_plan,
+            "--as-of": args.as_of,
+        }
+        if given := [name for name, value in refused.items() if value is not None]:
+            parser.error(f"--what-if takes no {', '.join(given)}")
+        what_if(args.what_if, args.catalog, args.base)
+        return
     if args.action == "pending":
         pending(args.repo, args.checkout)
         return

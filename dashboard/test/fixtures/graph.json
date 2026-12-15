@@ -221,5 +221,6 @@
   ],
   "controls": [],
   "slos": [],
+  "fallback": null,
   "forecasts": []
 }

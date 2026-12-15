@@ -1,0 +1,485 @@
+{
+  "as_of": "2026-12-15T00:00:00Z",
+  "difference": {
+    "high": 811.1,
+    "label": "assumed",
+    "low": 28.36
+  },
+  "schema_version": 1,
+  "what_if_record_id": "01MADVVG000000000000000000",
+  "with_fallback": {
+    "change_risk_tier_version": "2.0.0",
+    "cost": {
+      "bad": {
+        "high": 22860.0,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "infra.bad",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 1122.33,
+        "record_ids": [
+          "01MADVVG000000000000000000"
+        ]
+      },
+      "contained": {
+        "high": 649.4,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.contained",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.contained",
+          "infra.contained",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 2.19,
+        "record_ids": [
+          "01MADVVG000000000000000000"
+        ]
+      },
+      "currency": "USD",
+      "expected": {
+        "high": 116.88,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "components.redis.data_repair_hours.contained",
+          "components.redis.data_repair_hours.likely",
+          "failure_probability.low",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "incident_labor.responders.contained",
+          "incident_labor.responders.likely",
+          "infra.bad",
+          "infra.contained",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "scenario_weights.low",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 2.21,
+        "record_ids": [
+          "01MADVVG000000000000000000"
+        ]
+      },
+      "failure_probability": {
+        "high": 0.02,
+        "label": "placeholder until calibrated",
+        "low": 0.01
+      },
+      "irreversible": false,
+      "likely": {
+        "high": 16985.27,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.likely",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.likely",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 652.08,
+        "record_ids": []
+      },
+      "services": [
+        {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "business_service": "make-a-payment",
+          "contained": {
+            "high_s": 0.0,
+            "low_s": 0.0
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        }
+      ],
+      "services_without_pricing": [],
+      "weights": {
+        "bad": 0.05,
+        "contained": 0.7,
+        "label": "placeholder until calibrated",
+        "likely": 0.25
+      },
+      "worst_case": {
+        "high": 22860.0,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "infra.bad",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 1122.33,
+        "record_ids": [
+          "01MADVVG000000000000000000"
+        ]
+      }
+    },
+    "cost_model_statement": "every range in it is invented for a synthetic estate, not taken from a real system; durations and money figures built from it are labelled assumed or unmeasured.",
+    "cost_model_version": 1,
+    "durations": [
+      {
+        "bad": {
+          "high_s": 600.0,
+          "low_s": 300.0,
+          "source": {
+            "keys": [
+              "fix_forward_multiplier"
+            ],
+            "label": "assumed",
+            "note": null,
+            "record_id": "01MADVVG000000000000000000"
+          }
+        },
+        "beyond_tolerance": {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "contained": {
+            "high_s": 0.0,
+            "low_s": 0.0
+          },
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        },
+        "business_service": "make-a-payment",
+        "component": "redis",
+        "contained": {
+          "high_s": 23.00091,
+          "low_s": 23.00091,
+          "source": {
+            "keys": [],
+            "label": "measured",
+            "note": null,
+            "record_id": "01MADVVG000000000000000000"
+          }
+        },
+        "impact_tolerance_s": 50.0,
+        "likely": {
+          "high_s": 421.0,
+          "low_s": 91.0,
+          "source": {
+            "keys": [
+              "alerting_delay_s",
+              "manual_rollback_s"
+            ],
+            "label": "assumed",
+            "note": null,
+            "record_id": null
+          }
+        }
+      }
+    ],
+    "signals": [],
+    "tier": "low",
+    "unpriced": [
+      "churn",
+      "regulatory exposure",
+      "partner impact",
+      "opportunity",
+      "human cost"
+    ]
+  },
+  "without_fallback": {
+    "change_risk_tier_version": "2.0.0",
+    "cost": {
+      "bad": {
+        "high": 22860.0,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "infra.bad",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 1122.33,
+        "record_ids": [
+          "01M9RBQTQD99CJZ79HCHTM7Y58"
+        ]
+      },
+      "contained": {
+        "high": 3163.64,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.contained",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.contained",
+          "infra.contained",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 505.96,
+        "record_ids": [
+          "01M9RBQTQD99CJZ79HCHTM7Y58"
+        ]
+      },
+      "currency": "USD",
+      "expected": {
+        "high": 927.98,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "components.redis.data_repair_hours.contained",
+          "components.redis.data_repair_hours.likely",
+          "failure_probability.medium",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "incident_labor.responders.contained",
+          "incident_labor.responders.likely",
+          "infra.bad",
+          "infra.contained",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "scenario_weights.medium",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 30.57,
+        "record_ids": [
+          "01M9RBQTQD99CJZ79HCHTM7Y58"
+        ]
+      },
+      "failure_probability": {
+        "high": 0.1,
+        "label": "placeholder until calibrated",
+        "low": 0.05
+      },
+      "irreversible": false,
+      "likely": {
+        "high": 16985.27,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.likely",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.likely",
+          "infra.likely",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 652.08,
+        "record_ids": []
+      },
+      "services": [
+        {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "business_service": "make-a-payment",
+          "contained": {
+            "high_s": 12.507411000000005,
+            "low_s": 12.507411000000005
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        }
+      ],
+      "services_without_pricing": [],
+      "weights": {
+        "bad": 0.1,
+        "contained": 0.6,
+        "label": "placeholder until calibrated",
+        "likely": 0.3
+      },
+      "worst_case": {
+        "high": 22860.0,
+        "keys": [
+          "business_services.make-a-payment.affected_customers",
+          "business_services.make-a-payment.fee_per_payment",
+          "business_services.make-a-payment.payments_per_minute",
+          "business_services.make-a-payment.recapture_rate",
+          "business_services.make-a-payment.sla_credits",
+          "components.redis.data_repair_hours.bad",
+          "incident_labor.follow_up_multiplier",
+          "incident_labor.loaded_hourly_rate",
+          "incident_labor.responders.bad",
+          "infra.bad",
+          "productivity.degradation_factor",
+          "productivity.headcount",
+          "productivity.hourly_rate",
+          "support.contacts_per_customer_minute",
+          "support.cost_per_contact"
+        ],
+        "label": "assumed",
+        "low": 1122.33,
+        "record_ids": [
+          "01M9RBQTQD99CJZ79HCHTM7Y58"
+        ]
+      }
+    },
+    "cost_model_statement": "every range in it is invented for a synthetic estate, not taken from a real system; durations and money figures built from it are labelled assumed or unmeasured.",
+    "cost_model_version": 1,
+    "durations": [
+      {
+        "bad": {
+          "high_s": 600.0,
+          "low_s": 300.0,
+          "source": {
+            "keys": [
+              "fix_forward_multiplier"
+            ],
+            "label": "assumed",
+            "note": null,
+            "record_id": "01M9RBQTQD99CJZ79HCHTM7Y58"
+          }
+        },
+        "beyond_tolerance": {
+          "bad": {
+            "high_s": 550.0,
+            "low_s": 250.0
+          },
+          "contained": {
+            "high_s": 12.507411000000005,
+            "low_s": 12.507411000000005
+          },
+          "likely": {
+            "high_s": 371.0,
+            "low_s": 41.0
+          }
+        },
+        "business_service": "make-a-payment",
+        "component": "redis",
+        "contained": {
+          "high_s": 62.507411000000005,
+          "low_s": 62.507411000000005,
+          "source": {
+            "keys": [],
+            "label": "measured",
+            "note": null,
+            "record_id": "01M9RBQTQD99CJZ79HCHTM7Y58"
+          }
+        },
+        "impact_tolerance_s": 50.0,
+        "likely": {
+          "high_s": 421.0,
+          "low_s": 91.0,
+          "source": {
+            "keys": [
+              "alerting_delay_s",
+              "manual_rollback_s"
+            ],
+            "label": "assumed",
+            "note": null,
+            "record_id": null
+          }
+        }
+      }
+    ],
+    "signals": [
+      {
+        "id": "untested-or-failing-dependency",
+        "message": "Failing Dependency of make-a-payment on changed Component redis"
+      }
+    ],
+    "tier": "medium",
+    "unpriced": [
+      "churn",
+      "regulatory exposure",
+      "partner impact",
+      "opportunity",
+      "human cost"
+    ]
+  }
+}

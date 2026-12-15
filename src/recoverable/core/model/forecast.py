@@ -9,7 +9,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, Strict, StrictStr, model_validator
 from pydantic.json_schema import GenerateJsonSchema
 
-from recoverable.core.model.types import KebabId, Ulid, VersionOne
+from recoverable.core.model.types import KebabId, Ulid, UtcDatetime, VersionOne
 
 Tier = Literal["low", "medium", "high"]
 _NonEmpty = Annotated[StrictStr, Field(min_length=1)]
@@ -191,6 +191,41 @@ class Forecast(_Frozen):
     cost_model_statement: _NonEmpty | None = None
     unpriced: tuple[_NonEmpty, ...] = ()
     cost: CostAtRisk | None = None
+
+
+class CostDifference(_Frozen):
+    """A low-high money range that may be negative: one expected cost less another, at like ends of their inputs."""
+
+    low: Annotated[float, Field(allow_inf_nan=False)]
+    high: Annotated[float, Field(allow_inf_nan=False)]
+    label: MoneyLabel
+
+    @model_validator(mode="after")
+    def _low_at_most_high(self) -> Self:
+        if self.low > self.high:
+            raise ValueError(f"low {self.low} is above high {self.high}")
+        return self
+
+
+class FallbackComparison(_Frozen):
+    """One change forecast twice: from the Evidence Ledger alone, and with a hypothetical Experiment Record over it.
+
+    `what_if_record_id` names that record, which is not in the Evidence Ledger. `difference` is the expected cost
+    without the fallback less the expected cost with it.
+    """
+
+    schema_version: VersionOne
+    as_of: UtcDatetime
+    what_if_record_id: Ulid
+    without_fallback: Forecast
+    with_fallback: Forecast
+    difference: CostDifference
+
+    @model_validator(mode="after")
+    def _both_priced(self) -> Self:
+        if self.without_fallback.cost is None or self.with_fallback.cost is None:
+            raise ValueError("both forecasts must have a Cost at Risk")
+        return self
 
 
 class CostRange(BaseModel):

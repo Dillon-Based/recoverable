@@ -66,6 +66,7 @@ def session(repo_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         repo_root / "controls",
         repo_root / "slo/slos.yaml",
         repo_root / "slo/sli",
+        Path("what-if/redis-fallback-forecast.json"),
     )
     return sorted(ledger.rglob("*.jsonl")), expected, progress
 

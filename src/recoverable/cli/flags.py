@@ -22,6 +22,7 @@ SLI = Path("slo/sli")
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 RUNBOOKS = Path("runbooks")
 BASE = Path()
+FALLBACK = Path("what-if/redis-fallback-forecast.json")
 
 _MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 _UNTESTED = "Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)"
@@ -75,6 +76,16 @@ def add_ledger(parser: argparse.ArgumentParser, help: str = _UNTESTED) -> None:
 
 def add_controls(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--controls", type=Path, default=CONTROLS, help="Control Map directory (default: controls)")
+
+
+def add_fallback(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--fallback",
+        type=Path,
+        default=FALLBACK,
+        help="with- and without-fallback comparison written by `forecast --what-if`; a missing one means none "
+        "(default: what-if/redis-fallback-forecast.json)",
+    )
 
 
 def add_slos(parser: argparse.ArgumentParser) -> None:
