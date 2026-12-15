@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -85,15 +87,22 @@ def test_checks_out_base_and_head_without_credentials(job):
     assert "pull_request.base.sha" in checkouts[0] and "pull_request.head.sha" in checkouts[1]
 
 
-def test_plans_both_sides_in_parallel_with_no_backend_no_refresh_under_runner_temp(job):
-    plan = next(s for s in _steps(job) if "-refresh=false" in s)
-    # `init -backend=false` makes `plan` fail on the s3 backend, so a local-backend override stands in for it.
-    assert "-backend=false" not in plan
-    assert 'backend "local"' in plan and "backend_override.tf" in plan
-    assert "-lock=false" in plan and "-input=false" in plan
-    assert re.search(r"^\s*plan base &", plan, re.MULTILINE) and re.search(r"^\s*plan head &", plan, re.MULTILINE)
-    assert plan.count("wait ") == 2
-    assert '-out="$RUNNER_TEMP/' in plan and "-out=base" not in plan and "-out=head" not in plan
+@pytest.mark.parametrize("expected", ["head", "base"])
+def test_check_uses_shared_planner(job, tmp_path, expected):
+    step = next(s for s in _steps(job) if "plan-change.sh" in s)
+    for side in ("base", "head"):
+        script = tmp_path / side / "scripts/plan-change.sh"
+        script.parent.mkdir(parents=True)
+        if side == "base" or expected == "head":
+            script.write_text(f'#!/bin/bash\necho {side} "$@"\n')
+            script.chmod(0o755)
+    result = subprocess.check_output(
+        ["bash", "-ec", step.split("run: |", 1)[1]],
+        cwd=tmp_path,
+        env=dict(os.environ, RUNNER_TEMP=str(tmp_path)),
+        text=True,
+    )
+    assert result.strip() == f"{expected} base head {tmp_path}/plans"
 
 
 def test_provider_downloads_are_cached(job, text):
@@ -140,3 +149,52 @@ def test_conftest_install_precedes_the_check_pinned_and_verified(job):
     check = next(i for i, s in enumerate(steps) if "recoverable check" in s)
     assert install < check
     assert "sha256sum --check" in steps[install] and re.search(r"CONFTEST_SHA256: [0-9a-f]{64}", steps[install])
+
+
+@pytest.mark.parametrize("fail", ["", "base", "head"])
+def test_planner(repo_root, tmp_path, fail):
+    for side in ("base", "head"):
+        (tmp_path / side / "infra/estate").mkdir(parents=True)
+    stub = tmp_path / "terraform"
+    stub.write_text(r"""#!/usr/bin/env bash
+set -eu
+dir=${1#-chdir=}
+side=${dir%%/*}
+[[ "$TF_PLUGIN_CACHE_DIR" = "$PWD/cache" && -d cache ]] || exit 1
+[[ "$TF_DATA_DIR" = "$PWD"/out/terraform.*/"$side" ]] || exit 1
+grep -q 'backend "local"' "$dir/backend_override.tf"
+grep -Fq "path = \"$TF_DATA_DIR.tfstate\"" "$dir/backend_override.tf"
+[[ ! -e "$TF_DATA_DIR.tfstate" ]] || exit 1
+case $2 in
+  init)
+    mkdir cache/lock
+    touch "$side.init"
+    rmdir cache/lock ;;
+  plan)
+    [[ -e base.init && -e head.init ]] || exit 1
+    [[ "$*" = *"plan -lock=false -refresh=false -input=false -out=$TF_DATA_DIR.tfplan" ]] || exit 1
+    touch "$side.plan"
+    for i in {1..100}; do
+      [[ -e base.plan && -e head.plan ]] && break
+      sleep .02
+    done
+    [[ -e base.plan && -e head.plan && "$side" != "$FAIL" ]] || exit 1
+    touch "$TF_DATA_DIR.tfplan" ;;
+  show)
+    [[ "$3" = -json && -e "$4" ]] || exit 1
+    echo "$side" ;;
+  *) exit 1 ;;
+esac
+""")
+    stub.chmod(0o755)
+    result = subprocess.run(
+        [repo_root / "scripts/plan-change.sh", "base", "head", "out"],
+        cwd=tmp_path,
+        env=dict(
+            os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", TF_PLUGIN_CACHE_DIR=str(tmp_path / "cache"), FAIL=fail
+        ),
+    )
+    assert bool(result.returncode) == bool(fail)
+    for side in ("base", "head"):
+        if side != fail:
+            assert (tmp_path / f"out/{side}.json").read_text().strip() == side

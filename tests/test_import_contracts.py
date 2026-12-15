@@ -146,6 +146,17 @@ def test_sql_import_in_an_output_wiring_breaks_the_sql_contract(repo_root, tmp_p
     assert f"recoverable.cli.{module}" in result.stdout
 
 
+@pytest.mark.covers("15.2:verify")
+def test_cli_forecast_importing_terraform_or_core_forecast_breaks_its_contract(repo_root, tmp_path):
+    source = (repo_root / "src/recoverable/cli/forecast.py").read_text(encoding="utf-8")
+    planted = "\nfrom recoverable.adapters import terraform\nfrom recoverable.core import forecast as _f\n"
+    result = _lint(repo_root, tmp_path, None, edit=("cli/forecast.py", source + planted))
+
+    assert result.returncode != 0
+    assert f"{READS} BROKEN" in result.stdout, result.stdout + result.stderr
+    assert f"{FORECAST} BROKEN" in result.stdout, result.stdout + result.stderr
+
+
 @pytest.mark.covers("14.1:verify")
 def test_another_core_module_importing_core_forecast_breaks_its_contract(repo_root, tmp_path):
     result = _lint(repo_root, tmp_path, "from recoverable.core import forecast", "core")

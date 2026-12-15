@@ -1,5 +1,27 @@
 {
   "$defs": {
+    "BeyondTolerance": {
+      "additionalProperties": false,
+      "description": "The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "contained": {
+          "$ref": "#/$defs/SecondsRange"
+        },
+        "likely": {
+          "$ref": "#/$defs/SecondsRange"
+        }
+      },
+      "required": [
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "BeyondTolerance",
+      "type": "object"
+    },
     "BusinessServiceView": {
       "additionalProperties": false,
       "properties": {
@@ -262,6 +284,88 @@
       "title": "DisruptionView",
       "type": "object"
     },
+    "Duration": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds, with its source.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/$defs/DurationSource"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "source"
+      ],
+      "title": "Duration",
+      "type": "object"
+    },
+    "DurationSource": {
+      "additionalProperties": false,
+      "description": "Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used.",
+      "properties": {
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "measured",
+            "assumed",
+            "unmeasured",
+            "lower bound (aborted)"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Record Id"
+        }
+      },
+      "required": [
+        "label",
+        "record_id",
+        "keys"
+      ],
+      "title": "DurationSource",
+      "type": "object"
+    },
     "EdgeView": {
       "additionalProperties": false,
       "description": "A Dependency between two Components, caller to callee; `hidden_coupling` marks one only the traces show.",
@@ -319,6 +423,171 @@
       "title": "Evidence",
       "type": "object"
     },
+    "ForecastCostView": {
+      "additionalProperties": false,
+      "description": "The recorded Cost at Risk of the whole change, with the seconds beyond Impact Tolerance beside the money.",
+      "properties": {
+        "currency": {
+          "title": "Currency",
+          "type": "string"
+        },
+        "expected": {
+          "$ref": "#/$defs/Money"
+        },
+        "services": {
+          "items": {
+            "$ref": "#/$defs/ServiceBreach"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "services_without_pricing": {
+          "items": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "title": "Services Without Pricing",
+          "type": "array"
+        },
+        "worst_case": {
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "currency",
+        "expected",
+        "worst_case",
+        "services",
+        "services_without_pricing"
+      ],
+      "title": "ForecastCostView",
+      "type": "object"
+    },
+    "ForecastPairView": {
+      "additionalProperties": false,
+      "description": "A pair's predicted durations as recorded, and what later Experiments measured; empty `measured` is unmatched.",
+      "properties": {
+        "bad": {
+          "$ref": "#/$defs/Duration"
+        },
+        "beyond_tolerance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BeyondTolerance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "component": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Component",
+          "type": "string"
+        },
+        "contained": {
+          "$ref": "#/$defs/Duration"
+        },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Impact Tolerance S"
+        },
+        "likely": {
+          "$ref": "#/$defs/Duration"
+        },
+        "measured": {
+          "items": {
+            "$ref": "#/$defs/MeasuredView"
+          },
+          "title": "Measured",
+          "type": "array"
+        }
+      },
+      "required": [
+        "business_service",
+        "component",
+        "contained",
+        "likely",
+        "bad",
+        "impact_tolerance_s",
+        "beyond_tolerance",
+        "measured"
+      ],
+      "title": "ForecastPairView",
+      "type": "object"
+    },
+    "ForecastView": {
+      "additionalProperties": false,
+      "description": "One Change Forecast Record; `cost` is null when the recorded Forecast priced nothing.",
+      "properties": {
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ForecastCostView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "merge_commit": {
+          "title": "Merge Commit",
+          "type": "string"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/ForecastPairView"
+          },
+          "title": "Pairs",
+          "type": "array"
+        },
+        "pr": {
+          "title": "Pr",
+          "type": "integer"
+        },
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "pr",
+        "merge_commit",
+        "as_of",
+        "tier",
+        "cost",
+        "pairs"
+      ],
+      "title": "ForecastView",
+      "type": "object"
+    },
     "GraphStamp": {
       "additionalProperties": false,
       "properties": {
@@ -366,6 +635,170 @@
         "text"
       ],
       "title": "ImpactToleranceView",
+      "type": "object"
+    },
+    "MeasuredView": {
+      "additionalProperties": false,
+      "description": "One later Experiment Record's Result for a pair; `lower_bound` is set when that Result aborted.",
+      "properties": {
+        "lower_bound": {
+          "title": "Lower Bound",
+          "type": "boolean"
+        },
+        "record_id": {
+          "title": "Record Id",
+          "type": "string"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "started_at",
+        "seconds",
+        "lower_bound"
+      ],
+      "title": "MeasuredView",
+      "type": "object"
+    },
+    "Money": {
+      "additionalProperties": false,
+      "description": "A low-high money range in the pricing currency, with its label and what it came from.",
+      "properties": {
+        "high": {
+          "minimum": 0,
+          "title": "High",
+          "type": "number"
+        },
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "label": {
+          "enum": [
+            "assumed",
+            "unmeasured"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "low": {
+          "minimum": 0,
+          "title": "Low",
+          "type": "number"
+        },
+        "record_ids": {
+          "items": {
+            "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "type": "string"
+          },
+          "title": "Record Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "label",
+        "keys",
+        "record_ids"
+      ],
+      "title": "Money",
+      "type": "object"
+    },
+    "SecondsRange": {
+      "additionalProperties": false,
+      "description": "A low-high range of seconds.",
+      "properties": {
+        "high_s": {
+          "minimum": 0,
+          "title": "High S",
+          "type": "number"
+        },
+        "low_s": {
+          "minimum": 0,
+          "title": "Low S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s"
+      ],
+      "title": "SecondsRange",
+      "type": "object"
+    },
+    "ServiceBreach": {
+      "additionalProperties": false,
+      "description": "The seconds by which the longest duration of one Business Service's pairs runs past its Impact Tolerance.\n\nAll four fields are null when the base Catalog gives the Business Service no Impact Tolerance.",
+      "properties": {
+        "bad": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "business_service": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Business Service",
+          "type": "string"
+        },
+        "contained": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impact_tolerance_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Impact Tolerance S"
+        },
+        "likely": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SecondsRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "business_service",
+        "impact_tolerance_s",
+        "contained",
+        "likely",
+        "bad"
+      ],
+      "title": "ServiceBreach",
       "type": "object"
     },
     "SloView": {
@@ -463,6 +896,13 @@
       "title": "Edges",
       "type": "array"
     },
+    "forecasts": {
+      "items": {
+        "$ref": "#/$defs/ForecastView"
+      },
+      "title": "Forecasts",
+      "type": "array"
+    },
     "graph": {
       "$ref": "#/$defs/GraphStamp"
     },
@@ -498,7 +938,8 @@
     "components",
     "edges",
     "controls",
-    "slos"
+    "slos",
+    "forecasts"
   ],
   "title": "SiteData",
   "type": "object"

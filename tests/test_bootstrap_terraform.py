@@ -107,15 +107,17 @@ def _policy(plan: dict, role: str) -> list[dict]:
 
 
 def _assert_only_these_roles_and_policies(plan: dict) -> None:
-    """No third role, and nothing grants beyond the two inline policies."""
+    """Only the three named roles and their inline policies."""
     iam = sorted(a for a, r in _managed(plan).items() if r["type"].startswith("aws_iam_"))
     assert iam == [
         "aws_iam_role.check",
         "aws_iam_role.experiment",
+        "aws_iam_role.forecast",
         "aws_iam_role_policy.check",
         "aws_iam_role_policy.experiment",
+        "aws_iam_role_policy.forecast",
     ]
-    for role in ("check", "experiment"):
+    for role in ("check", "experiment", "forecast"):
         after = _after(plan, f"aws_iam_role.{role}")
         assert after["name"] == f"recoverable-{role}"
         assert not after.get("managed_policy_arns") and not after.get("inline_policy")
@@ -142,6 +144,8 @@ def _assert_trust(plan: dict, role: str, context: str) -> None:
 def _assert_check_role(plan: dict) -> None:
     _assert_only_these_roles_and_policies(plan)
     _assert_trust(plan, "check", "pull_request")
+    _assert_trust(plan, "forecast", "ref:refs/heads/main")
+    assert _after(plan, "aws_iam_role_policy.forecast")["policy"] == _after(plan, "aws_iam_role_policy.check")["policy"]
     actions = [a for s in _policy(plan, "check") for a in _list(s["Action"])]
     assert all(READ_ACTION.match(a) for a in actions), actions
     # Pinned exactly: a read such as s3:GetObject on state would leak the DB password.
@@ -176,7 +180,7 @@ def _assert_mutations_are_conditioned(plan: dict) -> None:
 
 
 def _assert_put_parameter_is_only_the_switch(plan: dict) -> None:
-    for role in ("check", "experiment"):
+    for role in ("check", "experiment", "forecast"):
         resources = [
             r
             for s in _policy(plan, role)
@@ -241,6 +245,13 @@ def _attach_managed_policy(plan: dict) -> None:
 
 
 REGRESSIONS = {
+    "forecast trusts other refs": (_assert_check_role, _trust("forecast", lambda s: s.update(Condition={}))),
+    "forecast reads state": (
+        _assert_check_role,
+        lambda plan: _edit_policy(
+            plan, "aws_iam_role_policy.forecast", "policy", lambda s: s[0]["Action"].append("s3:GetObject")
+        ),
+    ),
     "check role injects": (_assert_check_role, _check_action("fis:StartExperiment")),
     "check role reads state": (_assert_check_role, _check_action("s3:GetObject")),
     "check role gets a managed policy": (_assert_check_role, _attach_managed_policy),

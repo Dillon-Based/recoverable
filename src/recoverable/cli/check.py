@@ -6,7 +6,8 @@ Reads two graphs, or two plans, plus the head catalog, and from the base checkou
 
 import argparse
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -18,12 +19,13 @@ from recoverable.adapters.github import GithubError, list_labels, upsert_comment
 from recoverable.adapters.terraform import read_plan_with_resources
 from recoverable.cli import flags
 from recoverable.cli.errors import CommandFailed, UnusableInput
-from recoverable.cli.inputs import OBSERVED, load_inputs
+from recoverable.cli.inputs import OBSERVED, Inputs, load_inputs
 from recoverable.core.check import InvalidGraph, TierResultCount, assess
 from recoverable.core.graph import EntryPointNotFound
 from recoverable.core.graph import build as build_graph
 from recoverable.core.model.catalog import Catalog
 from recoverable.core.model.graph import Graph, Observed, Snapshot
+from recoverable.core.policy_input import PlannedValues
 
 RUNBOOK_TEMPLATES = flags.RUNBOOK_TEMPLATES
 
@@ -64,6 +66,65 @@ class Plans:
     head: Path
 
 
+@dataclass(frozen=True)
+class ReadChange:
+    """A change as `check` and `forecast` judge it: the loaded inputs, both graphs and the head plan's resources."""
+
+    inputs: Inputs
+    base_graph: Graph
+    head_graph: Graph
+    resources: list[dict]
+    base_values: PlannedValues
+    head_values: PlannedValues
+
+
+def read_change(
+    change: Graphs | Plans,
+    catalog: Path,
+    base: Path,
+    as_of: datetime,
+    runbook_templates: Path | None = None,
+) -> ReadChange:
+    """Load the inputs from `base` (and the head `catalog`) and the change's graphs; exit 1 naming any unusable path.
+
+    `runbook_templates` is read only when given.
+    """
+    if isinstance(change, Graphs):
+        inputs = load_inputs(
+            incomplete_catalog=catalog,
+            graph=change.head,
+            base_graph=change.base,
+            runbook_templates=runbook_templates,
+            base=base,
+        )
+        return ReadChange(inputs, inputs.base_graph, inputs.graph, [], {}, {})
+    inputs = load_inputs(incomplete_catalog=catalog, runbook_templates=runbook_templates, base=base)
+    data = inputs.incomplete_catalog
+    edges = inputs.observed
+    if edges is None:
+        raise UnusableInput(base / OBSERVED, "No such file or directory")
+    base_snapshot, _, base_values = _read(change.base, read_plan_with_resources)
+    base_graph = _plan_graph(base_snapshot, change.base, data, edges, as_of, catalog)
+    head_snapshot, resources, head_values = _read(change.head, read_plan_with_resources)
+    head_graph = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
+    return ReadChange(inputs, base_graph, head_graph, resources, base_values, head_values)
+
+
+@contextmanager
+def judging(change: Graphs | Plans, policies: Path) -> Generator[None]:
+    """Turn what judging the change can raise into the command's failures, naming the path at fault."""
+    try:
+        yield
+    except InvalidGraph as exc:
+        raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
+    except TierResultCount as exc:
+        raise CommandFailed(policies, exc) from exc
+    except ConftestError as exc:
+        raise CommandFailed("conftest" if isinstance(exc, ConftestMissing) else policies, exc) from exc
+    except TemplateError as exc:
+        raise UnusableInput(RUNBOOK_TEMPLATES, exc) from exc
+
+
 def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, post_to: tuple[str, int] | None) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
@@ -99,54 +160,28 @@ def check(change: Graphs | Plans, catalog: Path, base: Path, as_of: datetime, po
             labels = list_labels(repo, number, token, api_url)
         except GithubError as exc:
             raise CommandFailed(None, f"could not read the labels of {repo}#{number}: {exc}") from None
-    if isinstance(change, Graphs):
-        inputs = load_inputs(
-            incomplete_catalog=catalog,
-            graph=change.head,
-            base_graph=change.base,
-            runbook_templates=RUNBOOK_TEMPLATES,
-            base=base,
-        )
-        data, base_graph, head_graph, resources = inputs.incomplete_catalog, inputs.base_graph, inputs.graph, []
-        base_values, head_values = {}, {}
-    else:
-        inputs = load_inputs(incomplete_catalog=catalog, runbook_templates=RUNBOOK_TEMPLATES, base=base)
-        data = inputs.incomplete_catalog
-        edges = inputs.observed
-        if edges is None:
-            raise UnusableInput(base / OBSERVED, "No such file or directory")
-        base_snapshot, _, base_values = _read(change.base, read_plan_with_resources)
-        base_graph = _plan_graph(base_snapshot, change.base, data, edges, as_of, catalog)
-        head_snapshot, resources, head_values = _read(change.head, read_plan_with_resources)
-        head_graph = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
+    read = read_change(change, catalog, base, as_of, RUNBOOK_TEMPLATES)
+    inputs = read.inputs
     policies = inputs.policies
-    try:
+    with judging(change, policies):
         assessment = assess(
-            base_graph,
-            head_graph,
-            data,
+            read.base_graph,
+            read.head_graph,
+            inputs.incomplete_catalog,
             ConftestEvaluator(policies),
             as_of=as_of,
             templates=inputs.runbook_templates,
             records=inputs.records,
             slos=inputs.slos,
             points=inputs.sli_points,
-            planned_resources=resources,
-            base_planned=base_values,
-            head_planned=head_values,
+            planned_resources=read.resources,
+            base_planned=read.base_values,
+            head_planned=read.head_values,
             tier_data=inputs.tier_data,
             cost_model=inputs.cost_model,
             base_catalog=inputs.base_catalog,
             labels=labels,
         )
-    except InvalidGraph as exc:
-        raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
-    except TierResultCount as exc:
-        raise CommandFailed(policies, exc) from exc
-    except ConftestError as exc:
-        raise CommandFailed("conftest" if isinstance(exc, ConftestMissing) else policies, exc) from exc
-    except TemplateError as exc:
-        raise UnusableInput(RUNBOOK_TEMPLATES, exc) from exc
     print(assessment.comment, end="")
     if post_to is not None:
         repo, number = post_to

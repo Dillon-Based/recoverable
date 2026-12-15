@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "headers": {},
+  "body": [
+    {
+      "number": 7,
+      "state": "closed",
+      "merged_at": "2026-12-07T11:00:00Z",
+      "merge_commit_sha": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "head": {
+        "ref": "feature",
+        "sha": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+      }
+    }
+  ]
+}

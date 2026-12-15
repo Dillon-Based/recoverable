@@ -22,6 +22,7 @@ Workflows that reach AWS use short-lived OIDC credentials only (AD-12,
 epic-sample-estate R4/R11). Their inputs are role ARNs stored as repository
 **variables**, not secrets, and the bootstrap layer creates the roles:
 
+- `recoverable-forecast` trusts only the repository subject on `ref:refs/heads/main` and shares the check role’s plan reads
 - `recoverable-check`: read-only, trusted for `pull_request`; used by `resilience-check.yml`
 - `recoverable-experiment`: trusted only for the `experiments` environment
 
@@ -52,3 +53,11 @@ Set up once, for `resilience-check.yml` (it runs on every non-fork pull request,
 - [ ] Settings → Secrets and variables → Actions → Variables: add `AWS_CHECK_ROLE_ARN` with the output of `terraform -chdir=infra/bootstrap output -state="$STATE" -raw check_role_arn`
 - [ ] Settings → Actions → General → Workflow permissions: the workflow asks for `pull-requests: write` itself, so the repository default can stay read-only
 - [ ] Create the three tier-control labels, so a pull request can show the controls its Change Risk Tier expects (the check reads them from the API with the same `github.token`; adding or removing one re-runs it). The names are matched exactly, so create them lowercase as written: `gh label create rollback-tested --description "The rollback has been tested"`, `gh label create canary --description "Ships behind a canary"`, `gh label create deploy-window --description "Deploys in a staffed deploy window"`
+
+## Forecast
+
+- [ ] Apply bootstrap from the checkout containing the forecast role using the existing local state as in the [operator guide](operator-guide.md). Keep `STATE` set to that file.
+- [ ] Run `aws iam get-role --role-name recoverable-forecast`. Check the audience is `sts.amazonaws.com` and the only subject is `repo:Dillon-Based@111303439/recoverable@1487421023:ref:refs/heads/main`. The compute job uses OIDC without an environment.
+- [ ] Run `gh variable set AWS_FORECAST_ROLE_ARN --body "$(terraform -chdir=infra/bootstrap output -state="$STATE" -raw forecast_role_arn)"`. Compare `gh variable get AWS_FORECAST_ROLE_ARN` with the applied role ARN.
+- [ ] Disable **Allow rebase merging** in Settings → General → Pull Requests. Verify `gh api repos/{owner}/{repo} --jq .allow_rebase_merge` prints `false`. Use squash or merge commits.
+- [ ] Allow the Actions bot to push to main as for SLI. For missed runs and displaced writers follow [automatic forecast backfill](operator-guide.md#automatic-forecast-backfill).

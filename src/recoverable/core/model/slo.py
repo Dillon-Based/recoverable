@@ -60,6 +60,7 @@ class WorkflowRun(_Frozen):
     conclusion: str | None
     run_started_at: UtcDatetime
     updated_at: UtcDatetime
+    head_sha: str | None = None
 
 
 class SloStatus(_Frozen):
