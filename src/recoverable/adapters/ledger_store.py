@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -39,10 +40,15 @@ def load_records(ledger_root: Path) -> list[Record]:
         ledger_root.rglob("*.jsonl"),
         key=lambda path: path.relative_to(ledger_root).as_posix(),
     )
+    return parse_records((path, path.read_bytes()) for path in paths)
+
+
+def parse_records(files: Iterable[tuple[Path, bytes]]) -> list[Record]:
+    """The record in each file's bytes; InputFileError names the path of one that is not a record."""
     records = []
-    for path in paths:
+    for path, data in files:
         try:
-            records.append(evidence.parse_record(path.read_bytes()))
+            records.append(evidence.parse_record(data))
         except ValueError as error:
             raise InputFileError(path, error) from error
     return records

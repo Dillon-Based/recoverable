@@ -1,7 +1,9 @@
 """`recoverable forecast`: one merge commit becomes one Change Forecast Record, or nothing (AD-8).
 
 The pull request is found through the GitHub API; its change is read from the base and head plans exactly as
-`recoverable check` reads it, and judged by the same `core.check.score`.
+`recoverable check` reads it, and judged by the same `core.check.score`. A merge is recorded when a `forecast`
+record on `origin/main` names it (AD-13): `forecast pending` lists the merges that are not, and `forecast` asks
+again, after fetching, before it writes.
 """
 
 import argparse
@@ -12,6 +14,12 @@ from pathlib import Path
 from recoverable.adapters.clock import SystemClock
 from recoverable.adapters.conftest import ConftestEvaluator
 from recoverable.adapters.git_blobs import input_versions
+from recoverable.adapters.git_history import (
+    GitHistoryError,
+    fetch_main,
+    files_at_origin_main,
+    first_parent_since_added,
+)
 from recoverable.adapters.github import (
     GithubError,
     first_parent,
@@ -20,7 +28,7 @@ from recoverable.adapters.github import (
     merged_pull_request,
     pull_request_numbers,
 )
-from recoverable.adapters.ledger_store import mint_ulid, write_record
+from recoverable.adapters.ledger_store import mint_ulid, parse_records, write_record
 from recoverable.cli import flags
 from recoverable.cli.check import Plans, judging, read_change
 from recoverable.cli.errors import CommandFailed
@@ -28,6 +36,51 @@ from recoverable.cli.inputs import FORECAST_INPUT_SET, load_inputs
 from recoverable.cli.slo import WORKFLOW
 from recoverable.core.check import score
 from recoverable.core.evidence import build_forecast_record
+
+FORECAST_WORKFLOW = ".github/workflows/forecast.yml"  # merges older than the commit that added it need no record
+
+
+def recorded_merges(checkout: Path) -> set[str]:
+    """The merge commit of every `forecast` record in the Evidence Ledger on `origin/main`.
+
+    Read from the commit, so neither the working tree nor a file's name counts.
+    """
+    files = files_at_origin_main(checkout, flags.LEDGER.as_posix())
+    records = parse_records((Path(f"origin/main:{path}"), data) for path, data in files if path.endswith(".jsonl"))
+    return {record.body.merge_commit for record in records if record.kind == "forecast"}
+
+
+def _api_access(repo: str | None, outcome: str) -> tuple[str, str, str]:
+    """The token, repository and API root; `outcome` ends the message when one is missing."""
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise CommandFailed(None, f"GITHUB_TOKEN is not set; {outcome}")
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        raise CommandFailed(None, f"give --repo or set GITHUB_REPOSITORY; {outcome}")
+    return token, repo, os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+
+
+def pending(repo: str | None, checkout: Path) -> None:
+    """Print the full SHA of each pull request merge on `origin/main` that has no record yet, oldest first.
+
+    The walk is first-parent, from the commit that added the forecast workflow. Nothing is fetched or written,
+    and nothing is printed unless every commit could be judged.
+    """
+    outcome = "nothing was listed"
+    token, repo, api_url = _api_access(repo, outcome)
+    try:
+        commits = first_parent_since_added(checkout, FORECAST_WORKFLOW)
+        recorded = recorded_merges(checkout)
+        unrecorded = [
+            sha for sha in commits if sha not in recorded and merged_pull_request(repo, sha, token, api_url) is not None
+        ]
+    except GithubError as exc:
+        raise CommandFailed(None, f"could not read {repo} from the API: {exc}; {outcome}") from None
+    except (GitHistoryError, OSError, ValueError) as exc:
+        raise CommandFailed(None, f"{exc}; {outcome}") from None
+    for sha in unrecorded:
+        print(sha)
 
 
 def forecast(
@@ -39,22 +92,18 @@ def forecast(
     controls: Path,
     ledger_out: Path,
     as_of: datetime,
+    checkout: Path,
 ) -> None:
     """Write one Change Forecast Record for the pull request `merge_commit` merged, or write nothing and say why.
 
     Nothing is written, and the exit is 0, when the commit is not the merge commit of a pull request, when it is
-    one commit of a rebase merge (a `::warning::` names it), or when the change has no Forecast. A missing token or
-    repository, an API failure and any unusable input exit 1 naming the cause, with nothing written. The Forecast is
+    one commit of a rebase merge (a `::warning::` names it), when the change has no Forecast, or when `origin/main`,
+    fetched in `checkout` just before writing, already records the merge. A missing token or repository, an API or
+    fetch failure and any unusable input exit 1 naming the cause, with nothing written. The Forecast is
     the one `check` gives for the same plans and `base`; `as_of` stamps it; `checked_head` is the head of the latest
     completed Resilience Check run of the pull request, or null.
     """
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        raise CommandFailed(None, "GITHUB_TOKEN is not set; nothing was written")
-    repo = repo or os.environ.get("GITHUB_REPOSITORY")
-    if not repo:
-        raise CommandFailed(None, "give --repo or set GITHUB_REPOSITORY; nothing was written")
-    api_url = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+    token, repo, api_url = _api_access(repo, "nothing was written")
     try:
         pull = merged_pull_request(repo, merge_commit, token, api_url)
         if pull is None:
@@ -111,6 +160,17 @@ def forecast(
             recorded_at=SystemClock().now(),
             control_map=control_map,
         )
+    except (OSError, ValueError) as exc:
+        raise CommandFailed(ledger_out, exc) from exc
+    try:
+        fetch_main(checkout)  # a parallel writer may have pushed since the checkout was made
+        recorded = recorded_merges(checkout)
+    except (GitHistoryError, OSError, ValueError) as exc:
+        raise CommandFailed(None, f"{exc}; nothing was written") from None
+    if merge_commit in recorded:
+        print(f"{merge_commit} already has a Change Forecast Record on origin/main; nothing was written")
+        return
+    try:
         written = write_record(ledger_out, record)
     except (OSError, ValueError) as exc:
         raise CommandFailed(ledger_out, exc) from exc
@@ -121,10 +181,17 @@ def register(commands: flags.Commands) -> None:
     command = commands.add_parser(
         "forecast", help="write the Change Forecast Record of the pull request a merge commit merged"
     )
-    command.add_argument("--merge-commit", required=True, help="the merge commit on the base branch")
+    command.add_argument(
+        "action",
+        nargs="?",
+        choices=["pending"],
+        help="list the pull request merges on origin/main that have no record; writes nothing",
+    )
+    # Required unless the action is `pending`, which `_run` checks: argparse cannot say that.
+    command.add_argument("--merge-commit", help="the merge commit on the base branch (required to write)")
     command.add_argument("--repo", help="OWNER/REPO (default: GITHUB_REPOSITORY)")
-    command.add_argument("--base-plan", type=Path, required=True, help="`terraform show -json` of the base plan")
-    command.add_argument("--head-plan", type=Path, required=True, help="`terraform show -json` of the head plan")
+    command.add_argument("--base-plan", type=Path, help="`terraform show -json` of the base plan (required to write)")
+    command.add_argument("--head-plan", type=Path, help="`terraform show -json` of the head plan (required to write)")
     flags.add_catalog(command)
     flags.add_base(command)
     flags.add_controls(command)
@@ -134,11 +201,29 @@ def register(commands: flags.Commands) -> None:
         default=flags.LEDGER,
         help="Evidence Ledger directory to write to (default: evidence/ledger)",
     )
-    flags.add_as_of(command, required=True)
+    command.add_argument(
+        "--checkout",
+        type=Path,
+        default=Path(),
+        help="git checkout whose origin/main says what is recorded (default: .)",
+    )
+    command.add_argument("--as-of", type=flags.rfc_3339, help="UTC RFC 3339 time with Z (required to write)")
     command.set_defaults(run=_run)
 
 
 def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    if args.action == "pending":
+        pending(args.repo, args.checkout)
+        return
+    required = {
+        "--merge-commit": args.merge_commit,
+        "--base-plan": args.base_plan,
+        "--head-plan": args.head_plan,
+        "--as-of": args.as_of,
+    }
+    missing = [flag for flag, value in required.items() if value is None]
+    if missing:
+        parser.error(f"the following arguments are required: {', '.join(missing)}")
     forecast(
         args.merge_commit,
         args.repo,
@@ -148,4 +233,5 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         args.controls,
         args.ledger_out,
         args.as_of,
+        args.checkout,
     )

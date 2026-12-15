@@ -19,6 +19,7 @@ from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.check import assess
 from tests.support import plans
 from tests.support.base_dir import base_dir
+from tests.support.git_repo import commit_all, git, init_repo
 from tests.support.github_replay import Replay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +55,18 @@ def base(tmp_path_factory) -> Path:
     return base_dir(tmp_path_factory.mktemp("forecast"))
 
 
+def scratch_checkout(parent: Path) -> Path:
+    """A clone with its own bare `origin`, so the duplicate test never reaches a real remote."""
+    origin = parent / "origin.git"
+    origin.mkdir(parents=True)
+    git(origin, "init", "--quiet", "--bare", "--initial-branch=main")
+    checkout = init_repo(parent / "checkout")
+    commit_all(checkout, "start")
+    git(checkout, "remote", "add", "origin", str(origin))
+    git(checkout, "push", "--quiet", "origin", "main")
+    return checkout
+
+
 def _write(tmp_path: Path, head: dict) -> tuple[Path, Path]:
     base_plan, head_plan = tmp_path / "base-plan.json", tmp_path / "head-plan.json"
     base_plan.write_text(json.dumps(plans.committed()), encoding="utf-8")
@@ -72,6 +85,7 @@ def _forecast(
     extra: tuple[str, ...] = (),
     extra_env: dict[str, str] | None = None,
     remove_head_plan: bool = False,
+    checkout: Path | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], Path, Replay]:
     head = plans.with_config_svc(plans.committed()) if head is None else head
     base_plan, head_plan = _write(tmp_path, head)
@@ -86,6 +100,7 @@ def _forecast(
         env["GITHUB_TOKEN"] = token
     argv = ["--merge-commit", MERGE, "--base-plan", str(base_plan), "--head-plan", str(head_plan)]
     argv += ["--catalog", str(CATALOG), "--base", str(base), "--ledger-out", str(ledger), *extra]
+    argv += ["--checkout", str(checkout or scratch_checkout(tmp_path / "git"))]
     if as_of:
         argv += ["--as-of", as_of]
     try:
