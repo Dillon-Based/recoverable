@@ -12,11 +12,14 @@ import yaml
 
 from recoverable.adapters.ledger_store import load_records
 from recoverable.adapters.slo_file import load_slos
+from recoverable.core import check
 from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.catalog import parse_catalog
 from recoverable.core.check import (
+    DURATIONS_LEAD,
     MARKER,
     NO_CHANGE,
+    NOTHING_PRICED,
     POLICY_URL,
     SCORES_THE_PLAN,
     Assessment,
@@ -25,7 +28,7 @@ from recoverable.core.check import (
     assess,
     score,
 )
-from recoverable.core.model.forecast import Forecast, Signal
+from recoverable.core.model.forecast import NO_CUSTOMER_IMPACT, CostModel, Duration, DurationSource, Forecast, Signal
 from recoverable.core.model.graph import Graph
 from recoverable.core.model.slo import SliPoint
 from recoverable.core.policy_input import PolicyFinding, TierResult
@@ -393,4 +396,117 @@ def test_the_forecast_dumps_to_identical_canonical_json_that_fits_its_schema():
         "change_risk_tier_version": "1.0.0",
         "tier": "high",
         "signals": [{"id": "stateful-replace", "message": HIGH.signals[0]["message"]}],
+        "durations": [],
+        "cost_model_version": None,
+        "cost_model_statement": None,
     }
+
+
+# The Failure Scenario durations in the section (story 14.3).
+
+COST_MODEL = CostModel.model_validate(
+    {
+        "version": 1,
+        "statement": "every range in it is invented for a synthetic estate.",
+        "durations": {
+            "alerting_delay_s": {"low": 30, "high": 120, "label": "assumed"},
+            "manual_rollback_s": {"low": 60, "high": 300, "label": "assumed"},
+            "fix_forward_multiplier": {"low": 3, "high": 6, "label": "assumed"},
+            "unmeasured_default_s": {"low": 30, "high": 600, "label": "unmeasured"},
+        },
+    }
+)
+ABORTED = load_records(ROOT / "tests/fixtures/ledgers/one-aborted-result")
+CONFIG_SVC = {"aws_ecs_service.config_svc": {"type": "aws_ecs_service", "component": "config-svc", "values": {}}}
+TABLE_HEAD = "| Business Service | Component | Contained | Likely | Bad |\n| --- | --- | --- | --- | --- |\n"
+STATEMENT = "`cost-model.yaml` version 1: every range in it is invented for a synthetic estate.\n"
+
+
+def _row(service: str, component: str, contained: str, bad: str) -> str:
+    likely = "91\u2013421 s (assumed, `alerting_delay_s`, `manual_rollback_s`)"
+    return f"| `{service}` | `{component}` | {contained} | {likely} | {bad} |\n"
+
+
+@pytest.mark.covers("14.3:AC-3", "14.3:verify")
+def test_each_duration_is_printed_with_its_label_beside_it_and_the_cost_model_statement_last():
+    assessment = _forecast(
+        HEAD,
+        records=[*RECORDS, *ABORTED],
+        planned=(PG_BASE, PG_HEAD | CONFIG_SVC),
+        cost_model=COST_MODEL,
+    )
+    aborted, untested = "01M95KKAG0F1XT0RE00000000N", "(unmeasured, `unmeasured_default_s`)"
+    rows = (
+        _row(
+            "make-a-payment",
+            "config-svc",
+            f"30\u2013600 s {untested}",
+            "1080\u20132160 s (assumed, `fix_forward_multiplier`)",
+        ),
+        _row(
+            "make-a-payment",
+            "postgres",
+            f"359\u2013360 s (lower bound (aborted), record `{aborted}`)",
+            f"1080\u20132160 s (assumed, record `{aborted}`, `fix_forward_multiplier`)",
+        ),
+        _row(
+            "view-balance",
+            "config-svc",
+            f"30\u2013600 s {untested}",
+            "1080\u20132160 s (assumed, `fix_forward_multiplier`)",
+        ),
+        _row(
+            "view-balance",
+            "postgres",
+            f"359\u2013360 s (lower bound (aborted), record `{aborted}`)",
+            f"1080\u20132160 s (assumed, record `{aborted}`, `fix_forward_multiplier`)",
+        ),
+    )
+    assert assessment.comment.endswith(f"{HIGH_TEXT}\n{DURATIONS_LEAD}\n\n{TABLE_HEAD}{''.join(rows)}\n{STATEMENT}")
+
+
+@pytest.mark.covers("14.3:verify")
+def test_a_zero_second_anchor_prints_the_no_impact_note():
+    calm = RECORDS[3].model_dump(mode="json")  # postgres, 12 s
+    assert calm["body"]["target_component"] == "postgres"
+    for result in calm["body"]["results"]:
+        result["disruption_duration_s"] = 0.0
+    records = [*RECORDS[:3], type(RECORDS[3]).model_validate_json(json.dumps(calm)), *RECORDS[4:]]
+    comment = _forecast(records=records, cost_model=COST_MODEL).comment
+    assert f"| 0 s (measured, record `{calm['record_id']}`; {NO_CUSTOMER_IMPACT}) |" in comment
+
+
+@pytest.mark.covers("14.3:verify")
+def test_without_a_cost_model_the_section_is_the_tier_alone():
+    assert _forecast(cost_model=None).comment == f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n{HIGH_TEXT}"
+
+
+@pytest.mark.covers("14.3:verify")
+def test_changed_components_that_reach_no_business_service_say_nothing_is_priced():
+    data = json.loads((ROOT / "tests/fixtures/discovery/graph.json").read_text(encoding="utf-8"))
+    data["components"].append(component("config-svc"))  # no Business Service depends on it
+    head = Graph.model_validate_json(json.dumps(data))
+    assessment = _forecast(head, planned=({}, CONFIG_SVC), cost_model=COST_MODEL)
+    assert assessment.forecast is not None and assessment.forecast.durations == ()
+    assert assessment.comment.endswith(f"{HIGH_TEXT}\n{NOTHING_PRICED}\n")
+    assert not assessment.gates
+
+
+@pytest.mark.covers("14.3:AC-2", "14.3:verify")
+def test_the_section_renders_from_the_forecast_canonical_json_alone():
+    assessment = _forecast(
+        HEAD, records=[*RECORDS, *ABORTED], planned=(PG_BASE, PG_HEAD | CONFIG_SVC), cost_model=COST_MODEL
+    )
+    assert assessment.forecast is not None
+    raw = canonical_json_bytes(assessment.forecast.model_dump(mode="json"))
+    text = check._forecast_text(Forecast.model_validate_json(raw), graph_unchanged=False)
+    assert assessment.comment.endswith(f"\n## Change Cost Forecast\n\n{text}\n")
+
+
+@pytest.mark.covers("14.3:verify")
+def test_a_range_that_rounds_to_one_figure_prints_one_figure():
+    source = DurationSource(label="lower bound (aborted)", record_id="01M95KKAG0F1XT0RE00000000N", keys=())
+    duration = Duration(low_s=359.96, high_s=360.0, source=source)
+    assert check._duration(duration) == "360 s (lower bound (aborted), record `01M95KKAG0F1XT0RE00000000N`)"
+    wider = Duration(low_s=359.9, high_s=360.0, source=source)
+    assert check._duration(wider).startswith("359.9\u2013360 s ")

@@ -133,7 +133,8 @@ def test_check_gets_graphs_or_plans_with_the_shared_defaults(calls):
         None,
         Path("policies"),
     )
-    assert graphs_kw == plans_kw == {"slos": flags.SLOS, "sli": flags.SLI}
+    assert graphs_kw == plans_kw == {"slos": flags.SLOS, "sli": flags.SLI, "cost_model": flags.COST_MODEL}
+    assert Path("cost-model.yaml") == flags.COST_MODEL
     assert plans[0] == check.Plans(Path("a"), Path("b"), Path("o"))
     assert plans[4] == ("octo/demo", 7)
 

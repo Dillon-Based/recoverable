@@ -1,7 +1,7 @@
 """The Resilience Check's Assessment of one proposed change (AD-1): the comment, its Policy Findings, its Change Cost
 Forecast and whether it gates.
 
-Graphs, catalog, templates, records, SLOs, planned values, tier data and `as_of` come in; Policies are evaluated
+Graphs, catalog, templates, records, SLOs, planned values, tier data, the cost model and `as_of` come in; Policies are evaluated
 through a PolicyEvaluator port, so this module stays pure.
 """
 
@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from recoverable.core.forecast import forecast as build_forecast
 from recoverable.core.graph import concentration_risks, critical_blast_radius
 from recoverable.core.model.catalog import Catalog, MissingDependencies
-from recoverable.core.model.forecast import Forecast
+from recoverable.core.model.forecast import CostModel, Duration, Forecast
 from recoverable.core.model.graph import Graph
 from recoverable.core.policy_input import CHANGE_RISK_TIER, PlannedValues, PolicyEvaluator, PolicyFinding, TierResult
 from recoverable.core.policy_input import build as build_policy_input
@@ -35,6 +35,8 @@ FORECAST_TITLE = "Change Cost Forecast"
 SCORES_THE_PLAN = (
     "The Change Risk Tier scores the planned resource changes themselves, not changes to the dependency graph."
 )
+NOTHING_PRICED = "No Business Service is in the Blast Radius of a changed Component, so nothing is priced."
+DURATIONS_LEAD = "Failure Scenario durations, each with its source:"
 
 Section = tuple[str, str]
 Side = Literal["base", "head"]
@@ -136,13 +138,56 @@ def _error_budget(slos: Sequence[SloDefinition], points: Iterable[SliPoint], as_
 _TIER_NAMES = {"low": "Low", "medium": "Medium", "high": "High"}
 
 
+def _seconds(value: float) -> str:
+    return f"{value:.1f}".removesuffix(".0")
+
+
+def _duration(duration: Duration) -> str:
+    """`low-high s` with an en dash (one figure when they are equal), then its label, the anchor record and any note."""
+    figure, high = _seconds(duration.low_s), _seconds(duration.high_s)
+    if high != figure:  # compared as printed, so 359.96-360 shows one figure
+        figure += f"\u2013{high}"
+    source = duration.source
+    details = [source.label]
+    if source.record_id is not None:
+        details.append(f"record `{source.record_id}`")
+    details += [f"`{key}`" for key in source.keys]
+    text = f"{figure} s ({', '.join(details)}"
+    return f"{text}; {source.note})" if source.note else f"{text})"
+
+
+def _durations_text(forecast: Forecast) -> list[str]:
+    """The Failure Scenario durations table and the cost model's statement; nothing without a cost model."""
+    if forecast.cost_model_version is None:
+        return []
+    if not forecast.durations:
+        return ["", NOTHING_PRICED]
+    rows = [
+        f"| `{entry.business_service}` | `{entry.component}` | "
+        f"{_duration(entry.contained)} | {_duration(entry.likely)} | {_duration(entry.bad)} |"
+        for entry in forecast.durations
+    ]
+    return [
+        "",
+        DURATIONS_LEAD,
+        "",
+        "| Business Service | Component | Contained | Likely | Bad |",
+        "| --- | --- | --- | --- | --- |",
+        *rows,
+        "",
+        f"`cost-model.yaml` version {forecast.cost_model_version}: {forecast.cost_model_statement}",
+    ]
+
+
 def _forecast_text(forecast: Forecast, graph_unchanged: bool) -> str:
+    """The section's text, rendered from the Forecast alone."""
     lines = [SCORES_THE_PLAN, ""] if graph_unchanged else []
     lines.append(
         f"Change Risk Tier: **{_TIER_NAMES[forecast.tier]}** (`{CHANGE_RISK_TIER}` {forecast.change_risk_tier_version})"
     )
     if forecast.signals:
         lines += ["", *(f"- `{signal.id}`: {signal.message}" for signal in forecast.signals)]
+    lines += _durations_text(forecast)
     return "\n".join(lines)
 
 
@@ -219,13 +264,15 @@ def assess(
     base_planned: PlannedValues | None = None,
     head_planned: PlannedValues | None = None,
     tier_data: Mapping[str, Any] | None = None,
+    cost_model: CostModel | None = None,
 ) -> Assessment:
     """Assess the change from `base` to `head`; the same arguments and Policies give the same Assessment.
 
     Raises InvalidGraph when either graph lacks a Dependency the catalog declares, before any Policy runs.
     `planned_resources` are the head plan's taggable resources; a check from graphs has none.
     `base_planned` and `head_planned` are the plans' planned values by address and `tier_data` the base's
-    `change-risk-tier` data, or None when the base has none (then there is no forecast).
+    `change-risk-tier` data, or None when the base has none (then there is no forecast). `cost_model` is the base's
+    `cost-model.yaml`, or None when the base has none (then the forecast holds the tier alone).
     Raises TierResultCount when the Policies' tier results do not fit the tier data.
     Errors from `evaluate` and from rendering the templates pass through unchanged.
     """
@@ -249,7 +296,11 @@ def assess(
     )
     results = evaluate(policy_input)
     tier = score(policy_input, results.tiers)
-    forecast = None if tier is None else build_forecast(policy_input, tier)
+    forecast = (
+        None
+        if tier is None
+        else build_forecast(policy_input, tier, records=records, cost_model=cost_model, as_of=as_of)
+    )
     findings = tuple(results.findings)
     comment = _comment(
         base, head, catalog, templates, as_of, records, findings, slos=slos, points=points, forecast=forecast

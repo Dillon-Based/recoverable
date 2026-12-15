@@ -28,6 +28,7 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
         sli=ROOT / "slo/sli",
         runbook_templates=ROOT / "templates/runbook",
         tier_data=ROOT / "policies/change-risk-tier.yaml",
+        cost_model=ROOT / "cost-model.yaml",
     )
 
     assert set(inputs.catalog.services)
@@ -36,6 +37,7 @@ def test_every_named_input_loads_from_the_committed_files() -> None:
     assert inputs.records and inputs.control_map.frameworks and inputs.slos and inputs.sli_points
     assert {"runbook.md.j2", "recovery/generic.md.j2"} <= set(inputs.runbook_templates)
     assert inputs.tier_data is not None and "aws_db_instance" in inputs.tier_data["stateful_types"]
+    assert inputs.cost_model is not None and inputs.cost_model.durations.unmeasured_default_s.label
 
 
 def test_an_input_that_was_not_named_is_a_programming_error() -> None:
@@ -53,6 +55,11 @@ def test_a_missing_ledger_or_sli_directory_is_empty(tmp_path: Path) -> None:
 
 def test_missing_tier_data_is_none_a_base_from_before_the_forecast(tmp_path: Path) -> None:
     assert load_inputs(tier_data=tmp_path / "change-risk-tier.yaml").tier_data is None
+
+
+@pytest.mark.covers("14.3:verify")
+def test_a_missing_cost_model_is_none_a_base_from_before_the_durations(tmp_path: Path) -> None:
+    assert load_inputs(cost_model=tmp_path / "cost-model.yaml").cost_model is None
 
 
 def test_only_the_incomplete_catalog_accepts_a_business_service_without_probe_or_impact_tolerance(
@@ -181,6 +188,23 @@ def _tier_data_not_utf8(tmp: Path):
     return {"tier_data": path}, path, "codec can't decode"
 
 
+def _cost_model_bad_yaml(tmp: Path):
+    path = _file(tmp / "cost-model.yaml", "durations: [\n")
+    return {"cost_model": path}, path, "while parsing"
+
+
+def _cost_model_unknown_key(tmp: Path):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8") + "  breach_minutes: {low: 1, high: 2, label: x}\n"
+    path = _file(tmp / "cost-model.yaml", text)
+    return {"cost_model": path}, path, "not valid cost model: 1 error(s), first: durations.breach_minutes: "
+
+
+def _cost_model_low_above_high(tmp: Path):
+    text = (ROOT / "cost-model.yaml").read_text(encoding="utf-8").replace("low: 30\n", "low: 3000\n", 1)
+    path = _file(tmp / "cost-model.yaml", text)
+    return {"cost_model": path}, path, "is above high"
+
+
 def _templates_without_runbook(tmp: Path):
     path = tmp / "templates"
     path.mkdir()
@@ -215,6 +239,9 @@ def _templates_without_generic_recovery(tmp: Path):
         _tier_data_bad_field,
         _tier_data_force_replace_not_stateful,
         _tier_data_not_utf8,
+        _cost_model_bad_yaml,
+        _cost_model_unknown_key,
+        _cost_model_low_above_high,
     ],
 )
 def test_an_unusable_input_is_reported_once_at_its_exact_path(tmp_path: Path, fault: Fault) -> None:

@@ -74,6 +74,7 @@ def check(
     policies: Path,
     slos: Path,
     sli: Path,
+    cost_model: Path,
 ) -> None:
     """Print the Resilience Check comment; exit 1 naming the path of any unusable input, printing nothing.
 
@@ -83,7 +84,9 @@ def check(
     adds the advisory Error budget section and never changes the exit code.
     The `change-risk-tier` data comes from `policies` (the base checkout in CI); with it and a planned change to a
     Component, the comment ends with the advisory Change Cost Forecast section. Policies that give other than one
-    tier result with that data exit 1 naming `policies`.
+    tier result with that data exit 1 naming `policies`. With `cost_model` (the base checkout's in CI) the section also
+    gives each Failure Scenario duration and its source; a missing file gives the tier alone, an unusable one exits 1
+    naming it.
     """
     token = os.environ.get("GITHUB_TOKEN") or ""
     if post_to is not None and not token:
@@ -103,7 +106,12 @@ def check(
         head_snapshot, resources, head_values = _read(change.head, read_plan_with_resources)
         head = _plan_graph(head_snapshot, change.head, data, edges, as_of, catalog)
     inputs = load_inputs(
-        ledger=ledger, slos=slos, sli=sli, runbook_templates=RUNBOOK_TEMPLATES, tier_data=policies / TIER_DATA
+        ledger=ledger,
+        slos=slos,
+        sli=sli,
+        runbook_templates=RUNBOOK_TEMPLATES,
+        tier_data=policies / TIER_DATA,
+        cost_model=cost_model,
     )
     try:
         assessment = assess(
@@ -120,6 +128,7 @@ def check(
             base_planned=base_values,
             head_planned=head_values,
             tier_data=inputs.tier_data,
+            cost_model=inputs.cost_model,
         )
     except InvalidGraph as exc:
         raise UnusableInput(change.base if exc.side == "base" else change.head, exc) from exc
@@ -167,6 +176,7 @@ def register(commands: flags.Commands) -> None:
     )
     flags.add_slos(check)
     flags.add_sli(check)
+    flags.add_cost_model(check)
     flags.add_as_of(check, required=True)
     check.add_argument(
         "--post-to",
@@ -200,4 +210,5 @@ def _run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
         args.policies,
         slos=args.slos,
         sli=args.sli,
+        cost_model=args.cost_model,
     )

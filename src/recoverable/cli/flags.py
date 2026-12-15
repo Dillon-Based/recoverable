@@ -21,6 +21,7 @@ SLOS = Path("slo/slos.yaml")
 SLI = Path("slo/sli")
 RUNBOOK_TEMPLATES = Path("templates/runbook")
 RUNBOOKS = Path("runbooks")
+COST_MODEL = Path("cost-model.yaml")
 
 _MOST_MINUTES = 5_256_000  # ten years, which keeps the window's start a real date
 _UNTESTED = "Evidence Ledger directory; a missing one means all Untested (default: evidence/ledger)"
@@ -83,6 +84,15 @@ def add_slos(parser: argparse.ArgumentParser) -> None:
 def add_sli(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--sli", type=Path, default=SLI, help="SLI points directory; a missing one means no points (default: slo/sli)"
+    )
+
+
+def add_cost_model(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--cost-model",
+        type=Path,
+        default=COST_MODEL,
+        help="cost model; a missing one means a forecast of the tier alone (default: cost-model.yaml)",
     )
 
 

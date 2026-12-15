@@ -1,0 +1,35 @@
+# Cost model for the Change Cost Forecast (epic-change-forecast R4; spine AD-6). `core.forecast` reads it
+# through `recoverable check --cost-model`, from the base checkout in CI, so a pull request cannot change
+# the figures it is forecast with (AD-8). A base without this file gives a forecast of the tier alone.
+#
+# Every figure here is invented for a synthetic estate: it is a labelled low–high range, never a measurement.
+# The durations are scaled for the demo, like the Impact Tolerances in services.yaml (50 s).
+# The forecast labels each duration built from these keys `assumed` or `unmeasured` beside the figure.
+version: 1
+statement: >-
+  every range in it is invented for a synthetic estate, not taken from a real system; durations built from it
+  are labelled assumed or unmeasured.
+
+durations:
+  # Seconds from the first failed Probe until a person is alerted; added to one Probe interval (1 s) to give
+  # the time to detect in the likely Failure Scenario.
+  alerting_delay_s:
+    low: 30
+    high: 120
+    label: "assumed: an alarm on the failing Probe pages someone within half a minute to two minutes"
+  # Seconds to roll the change back by hand once someone is alerted (likely Failure Scenario).
+  manual_rollback_s:
+    low: 60
+    high: 300
+    label: "assumed: a prepared revert applied by hand in one to five minutes"
+  # Times the abort ceiling, for the bad Failure Scenario: no rollback, so the fix goes forward.
+  fix_forward_multiplier:
+    low: 3
+    high: 6
+    label: "assumed: fixing forward takes three to six times the abort ceiling"
+  # Seconds of the contained Failure Scenario for a pair with no Experiment Record to anchor it
+  # (an Untested Dependency); a wide range, labelled unmeasured.
+  unmeasured_default_s:
+    low: 30
+    high: 600
+    label: "unmeasured: no Experiment has measured this Dependency"
