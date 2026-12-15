@@ -1,0 +1,354 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-10T02:29:44Z",
+  "graph": {
+    "basis": "state",
+    "as_of": "2026-12-09T16:43:09Z"
+  },
+  "concentration_risks": [
+    {
+      "component": "api",
+      "business_services": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "component": "ledger-svc",
+      "business_services": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "component": "postgres",
+      "business_services": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "third_party_components": [
+    {
+      "component": "card-network",
+      "business_services": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "coverage": {
+    "passing": 1,
+    "total": 4,
+    "text": "1/4"
+  },
+  "business_services": [
+    {
+      "id": "make-a-payment",
+      "name": "Make a payment",
+      "coverage": {
+        "passing": 1,
+        "total": 4,
+        "text": "1/4"
+      },
+      "impact_tolerance": {
+        "seconds": 180,
+        "label": "180 s",
+        "text": "180 s"
+      },
+      "disruption": {
+        "component": "postgres",
+        "lower_bound": true,
+        "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
+        "recorded_at": "2026-12-09T21:29:04.349979Z",
+        "seconds": 190,
+        "text": "at least 190 s"
+      },
+      "dependencies": [
+        {
+          "component": "api",
+          "status": "Passing",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        },
+        {
+          "component": "postgres",
+          "status": "Untested",
+          "evidence": null
+        },
+        {
+          "component": "redis",
+          "status": "Failing",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF32",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        },
+        {
+          "component": "card-network",
+          "status": "Stale",
+          "evidence": {
+            "record_id": "01M9EB833E2B9SVXRGS3V9ZF33",
+            "recorded_at": "2026-12-09T21:29:04.349979Z"
+          }
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "api",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "card-network",
+      "third_party": true,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "postgres",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "redis",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    },
+    {
+      "id": "ledger-svc",
+      "third_party": false,
+      "entry_point": false,
+      "blast_radius": [
+        "make-a-payment"
+      ]
+    }
+  ],
+  "edges": [],
+  "controls": [],
+  "slos": [],
+  "forecasts": [
+    {
+      "record_id": "01M9EB833E2B9SVXRGS3V9ZF40",
+      "pr": 41,
+      "merge_commit": "0c0d5918a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "as_of": "2026-12-11T09:00:00Z",
+      "tier": "high",
+      "cost": {
+        "currency": "USD",
+        "expected": {
+          "low": 1234,
+          "high": 5678.5,
+          "label": "assumed",
+          "keys": [
+            "pricing"
+          ],
+          "record_ids": []
+        },
+        "worst_case": {
+          "low": 9000,
+          "high": 9000,
+          "label": "unmeasured",
+          "keys": [
+            "pricing"
+          ],
+          "record_ids": []
+        },
+        "services": [
+          {
+            "business_service": "make-a-payment",
+            "impact_tolerance_s": 180,
+            "contained": {
+              "low_s": 0,
+              "high_s": 0
+            },
+            "likely": {
+              "low_s": 3,
+              "high_s": 90
+            },
+            "bad": {
+              "low_s": 180,
+              "high_s": 720
+            }
+          },
+          {
+            "business_service": "view-statement",
+            "impact_tolerance_s": null,
+            "contained": null,
+            "likely": null,
+            "bad": null
+          }
+        ],
+        "services_without_pricing": [
+          "view-statement"
+        ]
+      },
+      "pairs": [
+        {
+          "business_service": "make-a-payment",
+          "component": "postgres",
+          "contained": {
+            "low_s": 0,
+            "high_s": 0,
+            "source": {
+              "label": "measured",
+              "record_id": null,
+              "keys": [],
+              "note": "no customer impact"
+            }
+          },
+          "likely": {
+            "low_s": 90,
+            "high_s": 270,
+            "source": {
+              "label": "assumed",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "bad": {
+            "low_s": 360,
+            "high_s": 900,
+            "source": {
+              "label": "unmeasured",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "impact_tolerance_s": 180,
+          "beyond_tolerance": {
+            "contained": {
+              "low_s": 0,
+              "high_s": 0
+            },
+            "likely": {
+              "low_s": 0,
+              "high_s": 90
+            },
+            "bad": {
+              "low_s": 180,
+              "high_s": 720
+            }
+          },
+          "measured": [
+            {
+              "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
+              "started_at": "2026-12-12T21:29:04Z",
+              "seconds": 142.5,
+              "lower_bound": false
+            },
+            {
+              "record_id": "01M9EB833E2B9SVXRGS3V9ZF32",
+              "started_at": "2026-12-13T08:00:00Z",
+              "seconds": 190,
+              "lower_bound": true
+            }
+          ]
+        },
+        {
+          "business_service": "make-a-payment",
+          "component": "redis",
+          "contained": {
+            "low_s": 0,
+            "high_s": 0,
+            "source": {
+              "label": "measured",
+              "record_id": null,
+              "keys": [],
+              "note": "no customer impact"
+            }
+          },
+          "likely": {
+            "low_s": 90,
+            "high_s": 270,
+            "source": {
+              "label": "assumed",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "bad": {
+            "low_s": 360,
+            "high_s": 900,
+            "source": {
+              "label": "unmeasured",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "impact_tolerance_s": 180,
+          "beyond_tolerance": {
+            "contained": {
+              "low_s": 0,
+              "high_s": 0
+            },
+            "likely": {
+              "low_s": 0,
+              "high_s": 90
+            },
+            "bad": {
+              "low_s": 180,
+              "high_s": 720
+            }
+          },
+          "measured": []
+        },
+        {
+          "business_service": "view-statement",
+          "component": "postgres",
+          "contained": {
+            "low_s": 0,
+            "high_s": 0,
+            "source": {
+              "label": "measured",
+              "record_id": null,
+              "keys": [],
+              "note": "no customer impact"
+            }
+          },
+          "likely": {
+            "low_s": 90,
+            "high_s": 270,
+            "source": {
+              "label": "assumed",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "bad": {
+            "low_s": 360,
+            "high_s": 900,
+            "source": {
+              "label": "unmeasured",
+              "record_id": null,
+              "keys": []
+            }
+          },
+          "impact_tolerance_s": null,
+          "beyond_tolerance": null,
+          "measured": []
+        }
+      ]
+    },
+    {
+      "record_id": "01M9EB833E2B9SVXRGS3V9ZF41",
+      "pr": 42,
+      "merge_commit": "258a29ea9a08f60353be8c5cb2485dc6efabb5bc",
+      "as_of": "2026-12-14T09:00:00Z",
+      "tier": "low",
+      "cost": null,
+      "pairs": []
+    }
+  ]
+}

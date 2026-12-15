@@ -1,7 +1,19 @@
-import type { ComponentRisk, ControlView, DependencyView, SiteData, SloView } from "./generated/site-data";
+import type {
+  ComponentRisk,
+  ControlView,
+  DependencyView,
+  Duration,
+  ForecastCostView,
+  ForecastPairView,
+  ForecastView,
+  MeasuredView,
+  Money,
+  SiteData,
+  SloView,
+} from "./generated/site-data";
 import { componentDetail, LEDGER_URL, mountGraph, NO_COMPONENTS, type MountedGraph } from "./graph";
 
-export type View = "overview" | "graph" | "controls";
+export type View = "overview" | "graph" | "controls" | "forecasts";
 export interface RenderOptions {
   view?: View;
   /** Run Cytoscape without a canvas; for tests. */
@@ -51,6 +63,7 @@ function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
     ["Overview", "overview"],
     ["Dependency graph", "graph"],
     ["Control status", "controls"],
+    ["Forecasts", "forecasts"],
   ];
   for (const [name, view] of views) {
     const active = view === current;
@@ -105,6 +118,14 @@ function mount(
 /** A date is the exported timestamp cut to its YYYY-MM-DD prefix. */
 function day(recordedAt: string): string {
   return recordedAt.slice(0, 10);
+}
+
+function recordLink(doc: Document, id: string): HTMLAnchorElement {
+  const link = el(doc, "a", id, "record-link");
+  link.href = LEDGER_URL;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return link;
 }
 
 function figure(doc: Document, label: string, className: string): HTMLElement {
@@ -257,13 +278,7 @@ function controlItem(doc: Document, control: ControlView): HTMLElement {
   const mark = el(doc, "span", CONTROL_MARKS[control.status], "mark");
   mark.setAttribute("aria-hidden", "true");
   const records = el(doc, "span", undefined, "control-records");
-  for (const id of control.record_ids) {
-    const link = el(doc, "a", id, "record-link");
-    link.href = LEDGER_URL;
-    link.target = "_blank";
-    link.rel = "noopener";
-    records.append(link, " ");
-  }
+  for (const id of control.record_ids) records.append(recordLink(doc, id), " ");
   item.append(
     el(doc, "span", control.id, "control-id"),
     mark,
@@ -320,6 +335,173 @@ function controlsContent(doc: Document, data: SiteData): HTMLElement[] {
   return [h1, filters, groups];
 }
 
+export const STAND_IN =
+  "Stand-in evidence: this is a demo estate, so Experiments stand in for incidents. No measurement here comes from a real incident.";
+export const NO_FORECASTS = "No Change Forecast Records in the export";
+export const NO_DURATIONS = "No durations recorded";
+export const NO_COST = "No cost recorded";
+export const UNMATCHED = "Unmatched";
+export const NO_TOLERANCE = "No Impact Tolerance";
+
+const SCENARIO_NAMES = { contained: "Contained", likely: "Likely", bad: "Bad" } as const;
+type Scenario = keyof typeof SCENARIO_NAMES;
+const SCENARIOS = Object.keys(SCENARIO_NAMES) as Scenario[];
+const TIER_NAMES: Record<ForecastView["tier"], string> = { low: "Low", medium: "Medium", high: "High" };
+
+// The formats below mirror the PR comment's (its `_minutes` and `_money`), so the two read alike.
+
+/** One decimal without `.0`; an exact tie rounds to even, as the PR comment's does. */
+function oneDecimal(value: number): string {
+  return (value % 1 === 0.25 ? value - 0.05 : value).toFixed(1).replace(/\.0$/, "");
+}
+
+/** `low–high`, or one figure when both ends print alike. */
+function span(low: string, high: string): string {
+  return low === high ? low : `${low}\u2013${high}`;
+}
+
+/** Seconds as minutes; a breach too small to print is `<0.1`, never `0`. */
+function minutes(seconds: number): string {
+  if (seconds === 0) return "0";
+  const value = seconds / 60;
+  return value < 0.1 ? "<0.1" : oneDecimal(value);
+}
+
+function predicted(duration: Duration): string {
+  const { label, note } = duration.source;
+  const figure = span(oneDecimal(duration.low_s), oneDecimal(duration.high_s));
+  return `${figure} s (${note ? `${label}; ${note}` : label})`;
+}
+
+/** Both ends of the range, even when equal, then its label. */
+function money(value: Money, currency: string): string {
+  const format = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${currency} ${format(value.low)}\u2013${format(value.high)} (${value.label})`;
+}
+
+/** A table that scrolls inside its own focusable, labelled wrapper, so a narrow page does not. */
+function table(doc: Document, label: string, headings: string[], rows: HTMLTableRowElement[]): HTMLElement {
+  const wrap = el(doc, "div", undefined, "table-scroll");
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", label);
+  wrap.tabIndex = 0;
+  const node = el(doc, "table");
+  const head = el(doc, "tr");
+  for (const heading of headings) {
+    const cell = el(doc, "th", heading);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  const thead = el(doc, "thead");
+  thead.append(head);
+  const tbody = el(doc, "tbody");
+  tbody.append(...rows);
+  node.append(thead, tbody);
+  wrap.append(node);
+  return wrap;
+}
+
+function measuredCell(doc: Document, measured: MeasuredView[]): HTMLTableCellElement {
+  const cell = el(doc, "td", undefined, "measured");
+  if (measured.length === 0) {
+    cell.append(el(doc, "span", UNMATCHED, "unmatched"));
+    return cell;
+  }
+  const list = el(doc, "ul");
+  for (const m of measured) {
+    const item = el(doc, "li");
+    item.append(
+      el(doc, "span", `${m.lower_bound ? "at least " : ""}${oneDecimal(m.seconds)} s`, "seconds"),
+      " ",
+      el(doc, "span", day(m.started_at), "date"),
+      " ",
+      recordLink(doc, m.record_id),
+    );
+    list.append(item);
+  }
+  cell.append(list);
+  return cell;
+}
+
+function pairTable(doc: Document, pr: number, pairs: ForecastPairView[]): HTMLElement {
+  if (pairs.length === 0) return el(doc, "p", NO_DURATIONS, "empty");
+  const rows = pairs.map((pair) => {
+    const row = el(doc, "tr");
+    const service = el(doc, "th", pair.business_service);
+    service.scope = "row";
+    row.append(service, el(doc, "td", pair.component));
+    for (const scenario of SCENARIOS) row.append(el(doc, "td", predicted(pair[scenario]), scenario));
+    row.append(measuredCell(doc, pair.measured));
+    return row;
+  });
+  const headings = ["Business Service", "Component", ...SCENARIOS.map((s) => `Predicted ${s}`), "Measured"];
+  return table(doc, `PR #${pr} durations`, headings, rows);
+}
+
+/** Money and the minutes beyond Impact Tolerance, in the same row. */
+function costBlock(doc: Document, pr: number, cost: ForecastCostView): HTMLElement[] {
+  // The export carries no scenario weights, so the expected cost shows all three breaches.
+  const figures: [string, Money, Scenario[]][] = [
+    ["Expected cost", cost.expected, SCENARIOS],
+    ["Worst case (bad, not weighted)", cost.worst_case, ["bad"]],
+  ];
+  const rows = figures.map(([name, value, scenarios]) => {
+    const row = el(doc, "tr");
+    const heading = el(doc, "th", name);
+    heading.scope = "row";
+    row.append(heading, el(doc, "td", money(value, cost.currency), "money"));
+    for (const service of cost.services) {
+      const cell = el(doc, "td", undefined, "breach");
+      const lines = scenarios.flatMap((scenario) => {
+        const beyond = service[scenario];
+        if (beyond === null) return [];
+        const figure = span(minutes(beyond.low_s), minutes(beyond.high_s));
+        return [el(doc, "div", `${SCENARIO_NAMES[scenario]} ${figure} min`)];
+      });
+      if (lines.length === 0) cell.textContent = NO_TOLERANCE;
+      else cell.append(...lines);
+      row.append(cell);
+    }
+    return row;
+  });
+  const headings = ["Figure", "Cost", ...cost.services.map((s) => `${s.business_service} beyond tolerance`)];
+  const notes = cost.services_without_pricing.map((service) =>
+    el(
+      doc,
+      "p",
+      `${service} has no pricing entry, so no lost payments, support load or SLA credits are priced for it.`,
+      "unpriced",
+    ),
+  );
+  return [table(doc, `PR #${pr} cost`, headings, rows), ...notes];
+}
+
+function forecastBlock(doc: Document, forecast: ForecastView): HTMLElement {
+  const block = el(doc, "article", undefined, "forecast");
+  block.append(
+    el(doc, "h2", `PR #${forecast.pr}`),
+    el(
+      doc,
+      "p",
+      `Merge commit ${forecast.merge_commit} \u00b7 as of ${day(forecast.as_of)} \u00b7 ` +
+        `Change Risk Tier ${TIER_NAMES[forecast.tier]}`,
+      "forecast-meta",
+    ),
+    pairTable(doc, forecast.pr, forecast.pairs),
+    ...(forecast.cost ? costBlock(doc, forecast.pr, forecast.cost) : [el(doc, "p", NO_COST, "empty")]),
+  );
+  return block;
+}
+
+function forecastsContent(doc: Document, data: SiteData): HTMLElement[] {
+  const panel = el(doc, "section", undefined, "forecasts");
+  panel.setAttribute("aria-label", "Forecasts");
+  panel.append(el(doc, "p", STAND_IN, "stand-in"));
+  if (data.forecasts.length === 0) panel.append(el(doc, "p", NO_FORECASTS, "empty"));
+  else panel.append(...data.forecasts.map((forecast) => forecastBlock(doc, forecast)));
+  return [el(doc, "h1", "Forecasts"), panel];
+}
+
 function fillDetail(doc: Document, panel: Element, data: SiteData, id: string | null): void {
   const detail = id ? componentDetail(data, id) : null;
   if (!detail) {
@@ -343,11 +525,7 @@ function fillDetail(doc: Document, panel: Element, data: SiteData, id: string | 
       item.classList.add(`status-${s.status.toLowerCase()}`);
       item.append(mark, el(doc, "span", s.status, "status"));
       if (s.recordId) {
-        const link = el(doc, "a", s.recordId, "record-link");
-        link.href = LEDGER_URL;
-        link.target = "_blank";
-        link.rel = "noopener";
-        item.append(link);
+        item.append(recordLink(doc, s.recordId));
       }
     }
     list.append(item);
@@ -432,6 +610,8 @@ export function render(root: HTMLElement, data: SiteData, options: RenderOptions
     start(root);
   } else if (view === "controls") {
     mount(root, figuresStrip(doc, data), controlsContent(doc, data), view, navigate);
+  } else if (view === "forecasts") {
+    mount(root, figuresStrip(doc, data), forecastsContent(doc, data), view, navigate);
   } else {
     mount(root, figuresStrip(doc, data), overviewContent(doc, data), view, navigate);
   }

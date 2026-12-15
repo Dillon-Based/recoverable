@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type SiteData = { coverage: { text: string } };
+type SiteData = { coverage: { text: string }; forecasts: unknown[] };
 
 async function siteData(page: Page, path: string): Promise<SiteData> {
   const response = await page.request.get(path);
@@ -29,6 +29,23 @@ test.describe("built site smoke", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Recoverable report" })).toBeVisible();
     await expect(page.locator('[data-coverage="overall"]')).toHaveText(exported.coverage.text);
+  });
+
+  test("[15.6:AC-1][15.6:verify] the rail opens Forecasts with the stand-in banner", async ({ page }) => {
+    const exported = await siteData(page, "/data/site-data.json");
+
+    await page.goto("/");
+    await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Forecasts" }).click();
+
+    await expect(page.getByRole("heading", { level: 1, name: "Forecasts" })).toBeVisible();
+    const panel = page.getByRole("region", { name: "Forecasts", exact: true });
+    await expect(panel.getByText("Experiments stand in for incidents")).toBeVisible();
+    if (exported.forecasts.length === 0) {
+      await expect(panel.getByText("No Change Forecast Records in the export")).toBeVisible();
+    } else {
+      await expect(panel.getByRole("article")).toHaveCount(exported.forecasts.length);
+    }
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   // P2-016: the built pages make only static-file requests, every one to the page's own origin.
