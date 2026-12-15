@@ -34,6 +34,20 @@ added_third_parties contains c.id if {
 	not c.id in {x.id | some x in input.base.components}
 }
 
+# The message of each new or widened Concentration Risk, worded alike by Policy (b) and the change-risk-tier signal.
+concentration_risk_messages contains sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)]) if {
+	some component, services in new_risks
+}
+
+concentration_risk_messages contains sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)]) if {
+	some component, services in widened_risks
+}
+
+# The message of each added Third-Party Component, worded alike by Policy (e) and the change-risk-tier signal.
+added_third_party_messages contains sprintf("added Third-Party Component %s", [id]) if {
+	some id in added_third_parties
+}
+
 # The tier-control Policies: the Change Risk Tier, when the change-risk-tier Policy gave its result for a change to
 # a Component, if that tier expects the control's label and the pull request does not have it. The tier comes from
 # the Policy's result, never from `tier` alone, which is defined for a stateful change even with incomplete tier data.
