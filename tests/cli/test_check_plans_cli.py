@@ -16,6 +16,7 @@ from tests.support import plans
 from tests.support.github_replay import COMMENTS, Replay
 from tests.support.policies import (
     policies_before_the_tier,
+    policies_with_tier_data,
     policies_with_two_tier_policies,
     policies_without_the_tier_policy,
     promoted_policies,
@@ -322,6 +323,18 @@ def test_unusable_tier_data_exits_1_naming_the_file(tmp_path):
 
     assert result.returncode == 1 and result.stdout == ""
     assert str(data) in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("14.2:verify")
+def test_tier_data_without_points_for_a_signal_exits_1_naming_the_policies_and_prints_nothing(tmp_path):
+    policies = policies_with_tier_data(tmp_path, lambda d: d["combine"]["points"].pop("large-change"))
+    head = _write(tmp_path, "head.json", plans.with_postgres_replaced(plans.committed()))
+
+    result = _from_plans(head, policies=policies)
+
+    assert result.returncode == 1 and result.stdout == ""
+    assert f"{policies}: " in result.stderr and "change-risk-tier" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 # The Failure Scenario durations in the section (story 14.3).

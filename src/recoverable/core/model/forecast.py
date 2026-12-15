@@ -115,14 +115,47 @@ class CostModel(BaseModel):
     durations: CostDurations
 
 
+class TierThresholds(BaseModel):
+    """The point totals at which the Change Risk Tier becomes Medium and High."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    medium: Annotated[int, Strict(), Field(ge=1)]
+    high: Annotated[int, Strict(), Field(ge=1)]
+
+    @model_validator(mode="after")
+    def _high_at_least_medium(self) -> Self:
+        if self.high < self.medium:
+            raise ValueError(f"high {self.high} is below medium {self.medium}")
+        return self
+
+
+class TierCombine(BaseModel):
+    """The rule that combines the signals into a tier: points per signal id, and the thresholds.
+
+    The Policy owns the signal ids, and gives no tier when one has no points or `thresholds` is absent.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    points: dict[_NonEmpty, Annotated[int, Strict(), Field(ge=0)]] = Field(default_factory=dict)
+    thresholds: TierThresholds | None = None
+
+
 class TierData(BaseModel):
-    """`policies/change-risk-tier.yaml`: the stateful resource types and, per type, the attributes that force a replace."""
+    """`policies/change-risk-tier.yaml`: the stateful resource types and, per type, the attributes that force a replace,
+    then the large-change size and the combining rule.
+
+    The last two are optional, so a base from before them still loads.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     version: Annotated[VersionOne, Strict()]  # so `true` is refused
     stateful_types: tuple[_NonEmpty, ...]
     force_replace: dict[_NonEmpty, tuple[_NonEmpty, ...]]
+    large_change_resources: Annotated[int, Strict(), Field(ge=1)] | None = None
+    combine: TierCombine | None = None
 
     @model_validator(mode="after")
     def _force_replace_types_are_stateful(self) -> Self:

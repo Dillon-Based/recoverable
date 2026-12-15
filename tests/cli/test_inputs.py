@@ -57,6 +57,18 @@ def test_missing_tier_data_is_none_a_base_from_before_the_forecast(tmp_path: Pat
     assert load_inputs(tier_data=tmp_path / "change-risk-tier.yaml").tier_data is None
 
 
+@pytest.mark.covers("14.2:verify")
+def test_tier_data_from_before_the_combining_rule_still_loads(tmp_path: Path) -> None:
+    path = _file(
+        tmp_path / "change-risk-tier.yaml", "version: 1\nstateful_types: [aws_db_instance]\nforce_replace: {}\n"
+    )
+
+    data = load_inputs(tier_data=path).tier_data
+
+    assert data is not None and data["stateful_types"] == ["aws_db_instance"]
+    assert data["large_change_resources"] is None and data["combine"] is None
+
+
 @pytest.mark.covers("14.3:verify")
 def test_a_missing_cost_model_is_none_a_base_from_before_the_durations(tmp_path: Path) -> None:
     assert load_inputs(cost_model=tmp_path / "cost-model.yaml").cost_model is None
@@ -188,6 +200,28 @@ def _tier_data_not_utf8(tmp: Path):
     return {"tier_data": path}, path, "codec can't decode"
 
 
+def _tier_data_with_combine(tmp: Path, combine: str, problem: str):
+    text = f"version: 1\nstateful_types: []\nforce_replace: {{}}\ncombine: {combine}\n"
+    path = _file(tmp / "change-risk-tier.yaml", text)
+    return {"tier_data": path}, path, problem
+
+
+def _tier_data_negative_points(tmp: Path):
+    return _tier_data_with_combine(tmp, "{points: {large-change: -1}}", "combine.points.large-change: ")
+
+
+def _tier_data_medium_below_one(tmp: Path):
+    return _tier_data_with_combine(tmp, "{thresholds: {medium: 0, high: 3}}", "combine.thresholds.medium: ")
+
+
+def _tier_data_high_below_medium(tmp: Path):
+    return _tier_data_with_combine(tmp, "{thresholds: {medium: 3, high: 2}}", "high 2 is below medium 3")
+
+
+def _tier_data_unknown_combine_key(tmp: Path):
+    return _tier_data_with_combine(tmp, "{weights: {}}", "combine.weights: ")
+
+
 def _cost_model_bad_yaml(tmp: Path):
     path = _file(tmp / "cost-model.yaml", "durations: [\n")
     return {"cost_model": path}, path, "while parsing"
@@ -239,6 +273,10 @@ def _templates_without_generic_recovery(tmp: Path):
         _tier_data_bad_field,
         _tier_data_force_replace_not_stateful,
         _tier_data_not_utf8,
+        _tier_data_negative_points,
+        _tier_data_medium_below_one,
+        _tier_data_high_below_medium,
+        _tier_data_unknown_combine_key,
         _cost_model_bad_yaml,
         _cost_model_unknown_key,
         _cost_model_low_above_high,

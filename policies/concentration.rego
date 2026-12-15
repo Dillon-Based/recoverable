@@ -13,15 +13,11 @@ version := "1.0.0"
 severity := "advisory"
 
 deny contains result if {
-	some component, services in input.concentration_risks.proposed
-	not component in object.keys(input.concentration_risks.base)
+	some component, services in lib.new_risks
 	result := lib.finding(sprintf("new Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
 }
 
 deny contains result if {
-	some component, services in input.concentration_risks.proposed
-	before := input.concentration_risks.base[component]
-	added := {s | some s in services} - {s | some s in before}
-	count(added) > 0
+	some component, services in lib.widened_risks
 	result := lib.finding(sprintf("widened Concentration Risk %s: %s", [component, concat(", ", services)]), policy_id, version, severity)
 }

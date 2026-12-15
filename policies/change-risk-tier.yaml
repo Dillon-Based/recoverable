@@ -3,6 +3,28 @@
 # Python puts it in the policy input as `change_risk_tier`; Rego reads it from there.
 version: 1
 
+# The `large-change` signal fires when a plan changes at least this many resources.
+large_change_resources: 10
+
+# How the signals combine into the tier. Each distinct signal id that fires adds its points once, however many
+# resources or Components it names. The sum gives High at `thresholds.high` or more, else Medium at
+# `thresholds.medium` or more, else Low. A replace or delete of a stateful resource is High whatever these say;
+# the Policy fixes that floor. Every signal id needs points, or the Policy gives no tier and the check fails.
+# As shipped, one signal is Medium and a second is High; a large change is weak: alone it stays Low.
+combine:
+  points:
+    all-business-services-reached: 2
+    concentration-risk-new-or-widened: 2
+    irreversible-change: 2
+    large-change: 1
+    stateful-delete: 2
+    stateful-replace: 2
+    third-party-added: 2
+    untested-or-failing-dependency: 2
+  thresholds:
+    medium: 2
+    high: 3
+
 # Resource types whose replace or delete loses data: a replace or delete on one scores at least High.
 stateful_types:
   - aws_db_instance
