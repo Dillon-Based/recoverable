@@ -18,6 +18,7 @@ from recoverable.core.evidence import control_statuses
 from recoverable.core.export import build, site_data_schema, to_bytes
 from recoverable.core.model.catalog import MissingDependencies
 from recoverable.core.model.graph import Graph
+from recoverable.core.report import render
 from recoverable.core.slo import evaluate, parse_points, points_to_bytes
 from tests import builders
 
@@ -221,3 +222,130 @@ def test_seeded_files_are_28_consecutive_canonical_seeded_days():
 def test_missing_or_empty_sli_directory_has_no_points(tmp_path):
     assert load_sli_points(tmp_path / "absent") == ()
     assert load_sli_points(tmp_path) == ()
+
+
+_, FORECAST_EXPERIMENT = load_records(ROOT / "tests/fixtures/ledgers/records-30-days-old")
+[FORECAST] = load_records(ROOT / "tests/fixtures/ledgers/one-forecast")
+FORECAST_AS_OF = FORECAST.body.as_of
+TEMPLATES = {p.name: p.read_text(encoding="utf-8") for p in (ROOT / "templates/report").glob("*.j2")}
+
+
+def _experiment(
+    record_id: str,
+    *,
+    after_s: float = 60,
+    target: str = "postgres",
+    results: tuple[tuple[str, float, bool], ...] = (("make-a-payment", 42.0, False),),
+    recorded_at: datetime = AS_OF,
+):
+    """The fixture Experiment Record on `target`, started `after_s` after the forecast, with (service, s, aborted)."""
+    [template, *_] = FORECAST_EXPERIMENT.body.results
+    body = FORECAST_EXPERIMENT.body.model_copy(
+        update={
+            "target_component": target,
+            "started_at": FORECAST_AS_OF + timedelta(seconds=after_s),
+            "results": tuple(
+                template.model_copy(
+                    update={
+                        "business_service": service,
+                        "component": target,
+                        "disruption_duration_s": seconds,
+                        "aborted": aborted,
+                        "passed": False,
+                    }
+                )
+                for service, seconds, aborted in results
+            ),
+        }
+    )
+    return FORECAST_EXPERIMENT.model_copy(update={"record_id": record_id, "recorded_at": recorded_at, "body": body})
+
+
+def _forecast_export(*records, as_of=AS_OF):
+    document = json.loads(to_bytes(build(GRAPH, CATALOG, records, as_of, control_map=CONTROL_MAP)))
+    jsonschema.validate(document, site_data_schema())
+    return document["forecasts"]
+
+
+def _measured(*experiments) -> dict[str, list[str]]:
+    [entry] = _forecast_export(FORECAST, *experiments)
+    return {p["business_service"]: [m["record_id"] for m in p["measured"]] for p in entry["pairs"]}
+
+
+UNMATCHED = {"make-a-payment": [], "view-balance": []}
+
+
+@pytest.mark.covers("15.5:verify")
+def test_a_forecast_carries_the_recorded_values_and_the_later_measurement():
+    experiment = _experiment("A", results=(("make-a-payment", 42.0, False), ("view-balance", 7.0, True)))
+    [entry] = _forecast_export(experiment, FORECAST)
+    body, recorded = FORECAST.body, FORECAST.body.forecast.model_dump(mode="json")
+    assert {k: entry[k] for k in ("record_id", "pr", "merge_commit", "tier")} == {
+        "record_id": FORECAST.record_id,
+        "pr": body.pr,
+        "merge_commit": body.merge_commit,
+        "tier": recorded["tier"],
+    }
+    assert datetime.fromisoformat(entry["as_of"]) == body.as_of
+    assert entry["cost"] == {
+        key: recorded["cost"][key]
+        for key in ("currency", "expected", "worst_case", "services", "services_without_pricing")
+    }
+    assert [{k: v for k, v in pair.items() if k != "measured"} for pair in entry["pairs"]] == recorded["durations"]
+    measured = {p["business_service"]: p["measured"] for p in entry["pairs"]}
+    assert measured == {
+        "make-a-payment": [
+            {"record_id": "A", "started_at": "2026-12-06T11:56:00Z", "seconds": 42.0, "lower_bound": False}
+        ],
+        "view-balance": [{"record_id": "A", "started_at": "2026-12-06T11:56:00Z", "seconds": 7.0, "lower_bound": True}],
+    }
+
+
+@pytest.mark.parametrize("after_s", [0, -1])
+@pytest.mark.covers("15.5:verify")
+def test_an_experiment_not_strictly_after_the_forecast_is_not_listed(after_s):
+    assert _measured(_experiment("A", after_s=after_s)) == UNMATCHED
+
+
+@pytest.mark.parametrize("elsewhere", [{"target": "redis"}, {"results": (("other-service", 1.0, False),)}])
+@pytest.mark.covers("15.5:verify")
+def test_another_component_or_no_result_for_the_service_is_not_listed(elsewhere):
+    assert _measured(_experiment("A", **elsewhere)) == UNMATCHED
+
+
+def test_several_later_experiments_are_listed_by_start_then_record_id():
+    experiments = (_experiment("C", after_s=60), _experiment("A", after_s=120), _experiment("B", after_s=60))
+    assert _measured(*experiments)["make-a-payment"] == ["B", "C", "A"]
+
+
+def test_records_recorded_after_the_export_as_of_are_left_out():
+    assert _measured(_experiment("A", recorded_at=AS_OF + timedelta(seconds=1))) == UNMATCHED
+    assert _forecast_export(FORECAST, as_of=FORECAST.recorded_at - timedelta(seconds=1)) == []
+
+
+def test_a_forecast_without_durations_or_cost_has_no_pairs():
+    bare = FORECAST.body.forecast.model_copy(update={"durations": (), "cost": None})
+    record = FORECAST.model_copy(update={"body": FORECAST.body.model_copy(update={"forecast": bare})})
+    [entry] = _forecast_export(record, _experiment("A"))
+    assert (entry["pairs"], entry["cost"]) == ([], None)
+
+
+def test_forecasts_are_ordered_by_as_of_then_record_id():
+    def at(record_id: str, seconds: int):
+        body = FORECAST.body.model_copy(update={"as_of": FORECAST_AS_OF + timedelta(seconds=seconds)})
+        return FORECAST.model_copy(update={"record_id": record_id, "body": body})
+
+    assert [e["record_id"] for e in _forecast_export(at("A", 1), at("C", 0), at("B", 0))] == ["B", "C", "A"]
+
+
+@pytest.mark.covers("15.5:verify")
+def test_a_ledger_without_forecasts_exports_an_empty_list():
+    assert _export_json()["forecasts"] == []
+
+
+@pytest.mark.covers("15.5:verify")
+def test_the_report_page_ignores_forecasts():
+    data = build(GRAPH, CATALOG, [FORECAST, _experiment("A")], AS_OF, control_map=CONTROL_MAP)
+    document = json.loads(to_bytes(data))
+    assert document["forecasts"]
+    assert render(document, TEMPLATES).encode() == render(document | {"forecasts": []}, TEMPLATES).encode()

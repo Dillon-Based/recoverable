@@ -41,6 +41,39 @@ export type Kind = "declared" | "observed" | "both";
 export type To = string;
 export type Edges = EdgeView[];
 export type AsOf1 = string;
+export type Currency = string;
+export type High = number;
+export type Keys = string[];
+export type Label1 = "assumed" | "unmeasured";
+export type Low = number;
+export type RecordIds1 = string[];
+export type HighS = number;
+export type LowS = number;
+export type BusinessService = string;
+export type ImpactToleranceS = number | null;
+export type Services = ServiceBreach[];
+export type ServicesWithoutPricing = string[];
+export type MergeCommit = string;
+export type HighS1 = number;
+export type LowS1 = number;
+export type Keys1 = string[];
+export type Label2 = "measured" | "assumed" | "unmeasured" | "lower bound (aborted)";
+export type Note = string | null;
+export type RecordId2 = string | null;
+export type BusinessService1 = string;
+export type Component3 = string;
+export type ImpactToleranceS1 = number | null;
+export type LowerBound1 = boolean;
+export type RecordId3 = string;
+export type Seconds2 = number;
+export type StartedAt = string;
+export type Measured = MeasuredView[];
+export type Pairs = ForecastPairView[];
+export type Pr = number;
+export type RecordId4 = string;
+export type Tier = "low" | "medium" | "high";
+export type Forecasts = ForecastView[];
+export type AsOf2 = string;
 export type Basis = "state" | "plan";
 export type SchemaVersion = number;
 export type Attainment = number | null;
@@ -60,6 +93,7 @@ export interface SiteData {
   controls: Controls;
   coverage: Coverage;
   edges: Edges;
+  forecasts: Forecasts;
   graph: GraphStamp;
   schema_version: SchemaVersion;
   slos: Slos;
@@ -149,8 +183,106 @@ export interface EdgeView {
   kind: Kind;
   to: To;
 }
-export interface GraphStamp {
+/**
+ * One Change Forecast Record; `cost` is null when the recorded Forecast priced nothing.
+ */
+export interface ForecastView {
   as_of: AsOf1;
+  cost: ForecastCostView | null;
+  merge_commit: MergeCommit;
+  pairs: Pairs;
+  pr: Pr;
+  record_id: RecordId4;
+  tier: Tier;
+}
+/**
+ * The recorded Cost at Risk of the whole change, with the seconds beyond Impact Tolerance beside the money.
+ */
+export interface ForecastCostView {
+  currency: Currency;
+  expected: Money;
+  services: Services;
+  services_without_pricing: ServicesWithoutPricing;
+  worst_case: Money;
+}
+/**
+ * A low-high money range in the pricing currency, with its label and what it came from.
+ */
+export interface Money {
+  high: High;
+  keys: Keys;
+  label: Label1;
+  low: Low;
+  record_ids: RecordIds1;
+}
+/**
+ * The seconds by which the longest duration of one Business Service's pairs runs past its Impact Tolerance.
+ *
+ * All four fields are null when the base Catalog gives the Business Service no Impact Tolerance.
+ */
+export interface ServiceBreach {
+  bad: SecondsRange | null;
+  business_service: BusinessService;
+  contained: SecondsRange | null;
+  impact_tolerance_s: ImpactToleranceS;
+  likely: SecondsRange | null;
+}
+/**
+ * A low-high range of seconds.
+ */
+export interface SecondsRange {
+  high_s: HighS;
+  low_s: LowS;
+}
+/**
+ * A pair's predicted durations as recorded, and what later Experiments measured; empty `measured` is unmatched.
+ */
+export interface ForecastPairView {
+  bad: Duration;
+  beyond_tolerance: BeyondTolerance | null;
+  business_service: BusinessService1;
+  component: Component3;
+  contained: Duration;
+  impact_tolerance_s: ImpactToleranceS1;
+  likely: Duration;
+  measured: Measured;
+}
+/**
+ * A low-high range of seconds, with its source.
+ */
+export interface Duration {
+  high_s: HighS1;
+  low_s: LowS1;
+  source: DurationSource;
+}
+/**
+ * Where one duration comes from: its label, the anchor Experiment Record (or null) and the cost-model keys used.
+ */
+export interface DurationSource {
+  keys: Keys1;
+  label: Label2;
+  note?: Note;
+  record_id: RecordId2;
+}
+/**
+ * The seconds by which each Failure Scenario runs past the Impact Tolerance: max(0, duration - tolerance).
+ */
+export interface BeyondTolerance {
+  bad: SecondsRange;
+  contained: SecondsRange;
+  likely: SecondsRange;
+}
+/**
+ * One later Experiment Record's Result for a pair; `lower_bound` is set when that Result aborted.
+ */
+export interface MeasuredView {
+  lower_bound: LowerBound1;
+  record_id: RecordId3;
+  seconds: Seconds2;
+  started_at: StartedAt;
+}
+export interface GraphStamp {
+  as_of: AsOf2;
   basis: Basis;
 }
 /**

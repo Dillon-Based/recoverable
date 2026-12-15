@@ -91,7 +91,13 @@ def test_only_the_change_risk_control_gains_evidence(repo_root, tmp_path, repo_m
         latest_recorded_at=change.recorded_at,
     )
     expected = (*site.controls[:index], active, *site.controls[index + 1 :])
-    assert published == site.model_copy(update={"controls": expected})
+    [entry] = published.forecasts
+    assert (entry.record_id, entry.tier) == (change.record_id, change.body.forecast.tier)
+    assert [(p.business_service, p.component, p.measured) for p in entry.pairs] == [
+        (p.business_service, p.component, ()) for p in change.body.forecast.durations
+    ]
+    assert site.forecasts == ()
+    assert published == site.model_copy(update={"controls": expected, "forecasts": (entry,)})
 
     def query(root, sql):
         return query_ledger(root, sql, as_of=as_of, controls=[row.control for row in old], graph=repo_root / GRAPH)

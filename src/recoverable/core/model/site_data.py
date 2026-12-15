@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from recoverable.core.model.forecast import BeyondTolerance, Duration, Money, ServiceBreach, Tier
 from recoverable.core.model.graph import Basis
 from recoverable.core.model.types import KebabId, UtcDatetime, VersionOne
 
@@ -119,6 +120,50 @@ class SloView(_Frozen):
     seeded: bool
 
 
+class MeasuredView(_Frozen):
+    """One later Experiment Record's Result for a pair; `lower_bound` is set when that Result aborted."""
+
+    record_id: str
+    started_at: UtcDatetime
+    seconds: float
+    lower_bound: bool
+
+
+class ForecastPairView(_Frozen):
+    """A pair's predicted durations as recorded, and what later Experiments measured; empty `measured` is unmatched."""
+
+    business_service: KebabId
+    component: KebabId
+    contained: Duration
+    likely: Duration
+    bad: Duration
+    impact_tolerance_s: float | None
+    beyond_tolerance: BeyondTolerance | None
+    measured: tuple[MeasuredView, ...]  # by `started_at`, then record id
+
+
+class ForecastCostView(_Frozen):
+    """The recorded Cost at Risk of the whole change, with the seconds beyond Impact Tolerance beside the money."""
+
+    currency: str
+    expected: Money
+    worst_case: Money
+    services: tuple[ServiceBreach, ...]
+    services_without_pricing: tuple[KebabId, ...]
+
+
+class ForecastView(_Frozen):
+    """One Change Forecast Record; `cost` is null when the recorded Forecast priced nothing."""
+
+    record_id: str
+    pr: int
+    merge_commit: str
+    as_of: UtcDatetime
+    tier: Tier
+    cost: ForecastCostView | None
+    pairs: tuple[ForecastPairView, ...]
+
+
 class SiteData(_Frozen):
     schema_version: VersionOne
     as_of: UtcDatetime
@@ -131,3 +176,4 @@ class SiteData(_Frozen):
     edges: tuple[EdgeView, ...]
     controls: tuple[ControlView, ...]
     slos: tuple[SloView, ...]
+    forecasts: tuple[ForecastView, ...]  # by `as_of`, then record id

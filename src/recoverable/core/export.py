@@ -24,8 +24,12 @@ from recoverable.core.model.site_data import (
     DisruptionView,
     EdgeView,
     Evidence,
+    ForecastCostView,
+    ForecastPairView,
+    ForecastView,
     GraphStamp,
     ImpactToleranceView,
+    MeasuredView,
     SiteData,
     SloView,
 )
@@ -35,7 +39,8 @@ from recoverable.core.status import Coverage as StatusCoverage
 from recoverable.core.status import DependencyState, dependency_statuses
 
 if TYPE_CHECKING:
-    from recoverable.core.model.record import Record
+    from recoverable.core.model.forecast import CostAtRisk, ScenarioDurations
+    from recoverable.core.model.record import ExperimentRecord, Record
 
 
 def _coverage(value: StatusCoverage) -> Coverage:
@@ -65,6 +70,65 @@ def _disruption(states: Iterable[DependencyState]) -> DisruptionView | None:
 
 def _risk(critical: dict[str, tuple[str, ...]], component: str) -> ComponentRisk:
     return ComponentRisk(component=component, business_services=critical.get(component, ()))
+
+
+def _measured(pair: ScenarioDurations, after: datetime, experiments: Iterable[ExperimentRecord]) -> list[MeasuredView]:
+    """The pair's Business Service Result in each Experiment on its Component started strictly after `after`."""
+    return [
+        MeasuredView(
+            record_id=record.record_id,
+            started_at=record.body.started_at,
+            seconds=result.disruption_duration_s,
+            lower_bound=result.aborted,
+        )
+        for record in experiments
+        if record.body.target_component == pair.component and record.body.started_at > after
+        for result in record.body.results
+        if result.business_service == pair.business_service
+    ]
+
+
+def _cost(cost: CostAtRisk | None) -> ForecastCostView | None:
+    if cost is None:
+        return None
+    return ForecastCostView(
+        currency=cost.currency,
+        expected=cost.expected,
+        worst_case=cost.worst_case,
+        services=cost.services,
+        services_without_pricing=cost.services_without_pricing,
+    )
+
+
+def _forecasts(records: Iterable[Record], as_of: datetime) -> tuple[ForecastView, ...]:
+    """Each Change Forecast Record recorded by `as_of`, matched to later Experiment Records; nothing is re-priced."""
+    known = [r for r in records if r.recorded_at <= as_of]
+    experiments = sorted((r for r in known if r.kind == "experiment"), key=lambda r: (r.body.started_at, r.record_id))
+    forecasts = sorted((r for r in known if r.kind == "forecast"), key=lambda r: (r.body.as_of, r.record_id))
+    return tuple(
+        ForecastView(
+            record_id=record.record_id,
+            pr=record.body.pr,
+            merge_commit=record.body.merge_commit,
+            as_of=record.body.as_of,
+            tier=record.body.forecast.tier,
+            cost=_cost(record.body.forecast.cost),
+            pairs=tuple(
+                ForecastPairView(
+                    business_service=pair.business_service,
+                    component=pair.component,
+                    contained=pair.contained,
+                    likely=pair.likely,
+                    bad=pair.bad,
+                    impact_tolerance_s=pair.impact_tolerance_s,
+                    beyond_tolerance=pair.beyond_tolerance,
+                    measured=tuple(_measured(pair, record.body.as_of, experiments)),
+                )
+                for pair in record.body.forecast.durations
+            ),
+        )
+        for record in forecasts
+    )
 
 
 def build(
@@ -149,6 +213,7 @@ def build(
             )
             for definition, status in zip(slos, evaluate(slos, points, as_of), strict=True)
         ),
+        forecasts=_forecasts(records, as_of),
     )
 
 
