@@ -43,6 +43,7 @@ resource "aws_db_instance" "postgres" {
   instance_class          = "db.t4g.micro"
   allocated_storage       = 20
   storage_type            = "gp3"
+  storage_encrypted       = true
   db_name                 = "ledger"
   username                = "recoverable"
   password                = random_password.postgres.result
