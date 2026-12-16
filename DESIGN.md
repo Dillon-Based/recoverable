@@ -203,7 +203,7 @@ Each Business Service has a head (name, latest Disruption Duration, Impact Toler
 ### Decision plaque
 Inherited. Lacquer ground, ivory text, gold border and inset outline. A pale gold Josefin topic, then the decision in italic Bodoni at 1.5rem, then a Garamond note under a lacquer-line rule saying what was turned down or how it holds. Four sit together on the Tolerance view under the heading "Decisions I owned", which has its own plinth. No other view carries one.
 
-### Case frame
+### Entrance\nAdded. A whole frame that is a button, three in a row under the opening on the Tolerance view and one column below 800px. A tracked Josefin view name with an arrow, a Bodoni line saying what is inside, and an italic muted figure or summary from the export. Hover fills with the panel tone; focus takes the 2px accent outline.\n\n### Case frame
 The bordered and inset-outlined container for the fallback value, comparisons, forecasts, third parties, SLOs, figures, control groups and graph detail. Padding 1.6rem by 1.75rem. Brackets only on the fallback value, fallback comparison and forecast frames.
 
 ### Buttons

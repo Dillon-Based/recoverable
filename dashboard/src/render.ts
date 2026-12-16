@@ -460,7 +460,50 @@ function sloPanel(doc: Document, data: SiteData): HTMLElement {
   return panel;
 }
 
-function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
+const FRAMEWORK_NAMES: Record<string, string> = { dora: "DORA", "pra-fca": "UK\u00a0PRA/FCA", "nist-csf-2.0": "NIST CSF 2.0" };
+
+/** The other three views, each named by what is in it, so none hides behind its menu word. */
+function entrances(doc: Document, data: SiteData, navigate: Navigate): HTMLElement {
+  const frameworks = [...new Set(data.controls.map((c) => c.framework))].map((id) => FRAMEWORK_NAMES[id] ?? id);
+  const evidenced = data.controls.filter((c) => c.status === "Evidenced").length;
+  const hidden = data.edges.filter((e) => e.hidden_coupling).length;
+  const doors: [string, View, string, string][] = [
+    [
+      "Controls",
+      "controls",
+      frameworks.join(" · ") || "Regulatory frameworks",
+      data.controls.length ? `${evidenced} of ${data.controls.length} mapped controls have evidence` : NO_CONTROLS,
+    ],
+    ["Changes", "forecasts", "What each change puts at risk", "Cost at Risk and minutes past tolerance, per change"],
+    [
+      "Graph",
+      "graph",
+      "What depends on what",
+      hidden === 0
+        ? "Components and the calls between them"
+        : `Includes ${hidden === 1 ? "the coupling" : `${hidden} couplings`} Terraform didn't show`,
+    ],
+  ];
+  const nav = el(doc, "nav", undefined, "entrances");
+  nav.setAttribute("aria-label", "Explore");
+  for (const [name, view, lead, line] of doors) {
+    const door = el(doc, "button", undefined, "entrance");
+    door.type = "button";
+    door.append(
+      el(doc, "span", name, "entrance-name"),
+      el(doc, "span", lead, "entrance-lead"),
+      el(doc, "span", line, "entrance-line"),
+    );
+    door.addEventListener("click", () => {
+      navigate(view);
+      doc.defaultView?.scrollTo?.(0, 0);
+    });
+    nav.append(door);
+  }
+  return nav;
+}
+
+function overviewContent(doc: Document, data: SiteData, navigate: Navigate): HTMLElement[] {
   const opening = el(doc, "div", undefined, "opening");
   opening.append(el(doc, "h1", headline(data)), el(doc, "p", LEDE, "lede"), el(doc, "p", DEMO_NOTE, "demo-note"));
 
@@ -480,7 +523,7 @@ function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
     riskList(doc, data.third_party_components, "No Third-Party Components"),
   );
 
-  return [opening, ...services.slice(0, 1), ...fix, ...services.slice(1), figuresStrip(doc, data), third, sloPanel(doc, data)];
+  return [opening, entrances(doc, data, navigate), ...services.slice(0, 1), ...fix, ...services.slice(1), figuresStrip(doc, data), third, sloPanel(doc, data)];
 }
 
 function controlItem(doc: Document, control: ControlView): HTMLElement {
@@ -927,7 +970,7 @@ function graphContent(
   };
 }
 
-/** Prints the export's own strings; only the drawing's scale, the headline's count and rounded money are worked out here. */
+/** Prints the export's own strings; only the drawing's scale, the counts in the headline and entrances, and rounded money are worked out here. */
 export function render(root: HTMLElement, data: SiteData, options: RenderOptions = {}): void {
   const doc = root.ownerDocument;
   const view = options.view ?? "overview";
@@ -945,7 +988,7 @@ export function render(root: HTMLElement, data: SiteData, options: RenderOptions
   } else if (view === "forecasts") {
     mount(root, data, forecastsContent(doc, data), view, navigate);
   } else {
-    mount(root, data, overviewContent(doc, data), view, navigate);
+    mount(root, data, overviewContent(doc, data, navigate), view, navigate);
   }
 }
 
