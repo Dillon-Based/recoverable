@@ -9,6 +9,7 @@ import yaml
 
 from recoverable.adapters.ledger_store import mint_ulid
 from scripts import forecast_workflow as workflow
+from tests.builders import forecast_file
 
 pytestmark = pytest.mark.p1
 
@@ -67,7 +68,7 @@ def batch(tmp_path, monkeypatch, repo_root):
     git("add", ".")
     files = tmp_path / "candidates"
     files.mkdir()
-    template = next((repo_root / "tests/fixtures/ledgers/one-forecast").rglob("*.jsonl"))
+    template = forecast_file(repo_root)
     shas = []
     for i in range(3):
         git("commit", "--allow-empty", "-m", str(i))

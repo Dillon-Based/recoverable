@@ -49,3 +49,15 @@ def commit_all(repo: Path, message: str = "change") -> str:
     git(repo, "add", "--all")
     git(repo, "commit", "--quiet", "--allow-empty", "-m", message)
     return git(repo, "rev-parse", "HEAD")
+
+
+def scratch_checkout(parent: Path) -> Path:
+    """A clone with its own bare `origin`, so a test that fetches never reaches a real remote."""
+    origin = parent / "origin.git"
+    origin.mkdir(parents=True)
+    git(origin, "init", "--quiet", "--bare", "--initial-branch=main")
+    checkout = init_repo(parent / "checkout")
+    commit_all(checkout, "start")
+    git(checkout, "remote", "add", "origin", str(origin))
+    git(checkout, "push", "--quiet", "origin", "main")
+    return checkout

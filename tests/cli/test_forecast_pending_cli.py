@@ -3,22 +3,20 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from tests.cli.test_forecast_cli import MERGE, ROOT, _forecast, _repo, _routes, base, scratch_checkout
-from tests.support.git_repo import commit_all, git, write
+from tests.builders import forecast_file
+from tests.cli.test_forecast_cli import MERGE, ROOT, _forecast, _repo, _routes, base
+from tests.support.cli import run_cli
+from tests.support.git_repo import commit_all, git, scratch_checkout, write
 from tests.support.github_replay import Replay, recorded
 
 __all__ = ["base"]  # the module-scoped base checkout fixture, shared with the `forecast` tests
 
 WORKFLOW = ".github/workflows/forecast.yml"
-FIXTURE_LEDGER = ROOT / "tests/fixtures/ledgers/one-forecast"
 
 pytestmark = [pytest.mark.p0, pytest.mark.covers("15.3:verify")]
 
@@ -48,19 +46,12 @@ class Merges(Replay):
 
 def _pending(checkout: Path, replay: Replay, *, token: str | None = "tok", repo: str | None = "octo/demo"):
     server, api = replay.serve()
-    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL", "GITHUB_REPOSITORY")}
-    env["GITHUB_API_URL"] = api
+    env = {"GITHUB_API_URL": api}
     if token:
         env["GITHUB_TOKEN"] = token
     argv = ["forecast", "pending", "--checkout", str(checkout), *(("--repo", repo) if repo else ())]
     try:
-        return subprocess.run(
-            [sys.executable, "-c", "from recoverable.cli.main import main; main()", *argv],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
+        return run_cli(*argv, env=env)
     finally:
         server.shutdown()
 
@@ -85,8 +76,7 @@ def _push(checkout: Path) -> None:
 
 def _add_record(checkout: Path, merge_commit: str, *, name: str | None = None, ulid_end: str = "0") -> None:
     """Commit and push a `forecast` record for `merge_commit`, made from the fixture ledger's one."""
-    (source,) = FIXTURE_LEDGER.rglob("*-forecast-*.jsonl")
-    record = json.loads(source.read_text(encoding="utf-8"))
+    record = json.loads(forecast_file(ROOT).read_text(encoding="utf-8"))
     record["body"]["merge_commit"] = merge_commit
     record["record_id"] = record["record_id"][:-1] + ulid_end
     write(checkout, f"evidence/ledger/2026/{name or f'{merge_commit}-{ulid_end}'}.jsonl", json.dumps(record))
@@ -183,8 +173,7 @@ def test_only_what_is_committed_on_origin_main_counts_not_file_names_or_the_work
     # Named after the squash commit, but recording the merge commit.
     _add_record(history.checkout, history.merge, name=history.squash)
     # A record for the squash commit, committed locally and never pushed.
-    (source,) = FIXTURE_LEDGER.rglob("*-forecast-*.jsonl")
-    record = json.loads(source.read_text(encoding="utf-8"))
+    record = json.loads(forecast_file(ROOT).read_text(encoding="utf-8"))
     record["body"]["merge_commit"] = history.squash
     write(history.checkout, "evidence/ledger/2026/local.jsonl", json.dumps(record))
     commit_all(history.checkout, "unpushed")
@@ -306,12 +295,7 @@ def test_forecast_writes_nothing_when_it_cannot_tell_whether_the_merge_is_record
 
 
 def test_without_the_action_the_record_flags_are_still_required(tmp_path):
-    done = subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", "forecast"],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-    )
+    done = run_cli("forecast", cwd=tmp_path)
     assert done.returncode == 2
     for flag in ("--merge-commit", "--base-plan", "--head-plan", "--as-of"):
         assert flag in done.stderr

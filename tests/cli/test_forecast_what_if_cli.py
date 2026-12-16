@@ -6,7 +6,6 @@ import ast
 import json
 import shutil
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -16,6 +15,7 @@ import yaml
 from recoverable.adapters.ledger_store import load_records, load_what_if
 from tests.support import forecast_oracle
 from tests.support.base_dir import base_dir
+from tests.support.cli import run_cli
 
 ROOT = Path(__file__).resolve().parents[2]
 WHAT_IF = ROOT / "what-if"
@@ -25,15 +25,6 @@ LEDGER = ROOT / "evidence/ledger"
 SIDES = ("without_fallback", "with_fallback")
 
 pytestmark = pytest.mark.p1
-
-
-def _cli(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-c", "from recoverable.cli.main import main; main()", *args],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
 
 
 def _inputs(tmp_path: Path) -> Path:
@@ -68,7 +59,7 @@ def _add_redis_record(base: Path, started_at: str, record_id: str) -> None:
 def test_two_runs_over_the_real_ledger_write_the_committed_bytes(tmp_path):
     directory = _inputs(tmp_path)
     for _ in range(2):
-        done = _cli("forecast", "--what-if", str(directory))
+        done = run_cli("forecast", "--what-if", str(directory))
         assert done.returncode == 0, done.stderr
         assert (directory / COMPARISON).read_bytes() == (WHAT_IF / COMPARISON).read_bytes()
 
@@ -76,7 +67,7 @@ def test_two_runs_over_the_real_ledger_write_the_committed_bytes(tmp_path):
 def test_a_redis_record_after_as_of_changes_nothing(tmp_path):
     directory, base = _inputs(tmp_path), _base(tmp_path)
     _add_redis_record(base, "2026-12-20T00:00:00Z", "01MB0000000000000000000000")
-    done = _cli("forecast", "--what-if", str(directory), "--base", str(base))
+    done = run_cli("forecast", "--what-if", str(directory), "--base", str(base))
 
     assert done.returncode == 0, done.stderr
     assert (directory / COMPARISON).read_bytes() == (WHAT_IF / COMPARISON).read_bytes()
@@ -85,7 +76,7 @@ def test_a_redis_record_after_as_of_changes_nothing(tmp_path):
 def test_a_ledger_record_newer_than_the_hypothetical_one_is_refused(tmp_path):
     directory, base = _inputs(tmp_path), _base(tmp_path)
     _add_redis_record(base, "2026-12-14T12:00:00Z", "01MB0000000000000000000000")
-    done = _cli("forecast", "--what-if", str(directory), "--base", str(base))
+    done = run_cli("forecast", "--what-if", str(directory), "--base", str(base))
 
     assert done.returncode == 1
     assert str(directory / RECORD) in done.stderr
@@ -117,7 +108,7 @@ def test_a_bad_what_if_input_exits_1_naming_it_and_writes_nothing(tmp_path, case
     directory = _inputs(tmp_path)
     name, damage = BAD_INPUTS[case]
     damage(directory / name)
-    done = _cli("forecast", "--what-if", str(directory))
+    done = run_cli("forecast", "--what-if", str(directory))
 
     assert done.returncode == 1, done.stderr
     assert str(directory / name) in done.stderr
@@ -138,7 +129,7 @@ def test_a_bad_what_if_input_exits_1_naming_it_and_writes_nothing(tmp_path, case
 def test_what_if_refuses_the_recording_arguments(tmp_path, extra):
     directory = _inputs(tmp_path)
     # `pending` is positional, so it goes first; after `--what-if DIR` or before it is the same to argparse.
-    done = _cli("forecast", *extra, "--what-if", str(directory))
+    done = run_cli("forecast", *extra, "--what-if", str(directory))
 
     assert done.returncode == 2
     assert f"--what-if takes no {extra[0]}" in done.stderr
@@ -146,7 +137,7 @@ def test_what_if_refuses_the_recording_arguments(tmp_path, extra):
 
 
 def test_pending_after_what_if_is_refused_too():
-    done = _cli("forecast", "--what-if", "pending")
+    done = run_cli("forecast", "--what-if", "pending")
 
     assert done.returncode == 2 and "--what-if takes no pending" in done.stderr
 
@@ -199,7 +190,9 @@ def test_the_hypothetical_duration_is_the_slowest_measured_passing_recovery_and_
 
 
 def _export(tmp_path: Path, name: str, fallback: Path) -> subprocess.CompletedProcess[str]:
-    return _cli("report", "--as-of", "2026-12-15T12:00:00Z", "--fallback", str(fallback), "--out", str(tmp_path / name))
+    return run_cli(
+        "report", "--as-of", "2026-12-15T12:00:00Z", "--fallback", str(fallback), "--out", str(tmp_path / name)
+    )
 
 
 def _site_data(tmp_path: Path, name: str, fallback: Path) -> dict:
@@ -250,5 +243,6 @@ def _callers(name: str) -> set[str]:
 
 @pytest.mark.covers("15.7:AC-6")
 def test_only_assess_and_cli_forecast_score_and_only_what_if_loads_the_hypothetical_record():
-    assert _callers("score") == {"core/check.py:assess", "cli/forecast.py:forecast", "cli/forecast.py:what_if"}
+    assert _callers("score") == {"core/check.py:assess", "cli/forecast.py:_score"}
+    assert _callers("_score") == {"cli/forecast.py:forecast", "cli/forecast.py:what_if"}
     assert _callers("load_what_if") == {"cli/forecast.py:what_if"}

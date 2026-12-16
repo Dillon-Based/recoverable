@@ -52,17 +52,12 @@ def _call(
 
 def _marked(urlopen: Callable[..., Any], url: str, token: str, root: str) -> dict | None:
     """The first comment whose body starts with the marker, over every page."""
-    while url:
-        page, link = _call(urlopen, "GET", url, token)
+    for page_url, page in _pages(urlopen, url, token, root):
         if not isinstance(page, list):
-            raise GithubError(f"GET {url}: expected a list of comments")
+            raise GithubError(f"GET {page_url}: expected a list of comments")
         for comment in page:
             if isinstance(comment, dict) and str(comment.get("body") or "").startswith(MARKER):
                 return comment
-        match = _NEXT.search(link)
-        url = match[1] if match else ""
-        if url and not url.startswith(root + "/"):
-            raise GithubError(f"GET {url}: next page is outside {root}")
     return None
 
 
@@ -93,10 +88,8 @@ def list_labels(
 ) -> tuple[str, ...]:
     """The name of every label on the pull request, over every page, as the API gives them."""
     root = api_url.rstrip("/")
-    url = f"{root}/repos/{repo}/issues/{number}/labels?per_page=100"
     names: list[str] = []
-    while url:
-        page, link = _call(urlopen, "GET", url, token)
+    for url, page in _pages(urlopen, f"{root}/repos/{repo}/issues/{number}/labels?per_page=100", token, root):
         if not isinstance(page, list):
             raise GithubError(f"GET {url}: expected a list of labels")
         for label in page:
@@ -104,10 +97,6 @@ def list_labels(
             if not isinstance(name, str):
                 raise GithubError(f"GET {url}: a label without a name")
             names.append(name)
-        match = _NEXT.search(link)
-        url = match[1] if match else ""
-        if url and not url.startswith(root + "/"):
-            raise GithubError(f"GET {url}: next page is outside {root}")
     return tuple(names)
 
 
