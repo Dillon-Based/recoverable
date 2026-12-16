@@ -32,6 +32,7 @@ PARENT_PULLS = f"{REPO}/commits/{PARENT}/pulls?per_page=100"
 COMMIT = f"{REPO}/commits/{MERGE}"
 LABELS = f"{REPO}/issues/7/labels?per_page=100"
 RUNS = f"{REPO}/actions/workflows/resilience-check.yml/runs?status=completed&branch=feature&per_page=100"
+PR_COMMITS = f"{REPO}/pulls/7/commits?per_page=100"
 
 pytestmark = [pytest.mark.p1, pytest.mark.covers("15.2:verify")]
 
@@ -44,6 +45,7 @@ def _routes(**overrides: list[str]) -> dict:
         ("GET", LABELS): ["labels-page-one"],
         ("GET", LABELS + "&page=2"): ["labels-page-two"],
         ("GET", RUNS): ["runs-for-pull-request"],
+        ("GET", PR_COMMITS): ["pull-commits"],
     }
     for key, names in overrides.items():
         routes[("GET", {"pulls": PULLS, "commit": COMMIT, "parent": PARENT_PULLS, "runs": RUNS}[key])] = names

@@ -13,6 +13,7 @@ from recoverable.adapters.github import (
     first_parent,
     list_completed_runs,
     merged_pull_request,
+    pull_request_commits,
     pull_request_numbers,
 )
 from tests.support.github_replay import Replay
@@ -53,10 +54,17 @@ def test_a_commit_without_a_parent_is_an_error():
         first_parent("octo/demo", SHA, "t", API, replay.urlopen)
 
 
-def test_runs_without_a_day_are_those_of_the_pull_request_with_their_head():
-    replay = _replay(**{f"{RUNS}&branch=feature&per_page=100": ["runs-for-pull-request"]})
+def test_runs_of_a_merged_pull_request_are_found_by_its_commits():
+    """The API empties a run's `pull_requests` once the pull request merges, so the head commit decides."""
+    replay = _replay(
+        **{
+            f"{REPO}/pulls/7/commits?per_page=100": ["pull-commits"],
+            f"{RUNS}&branch=feature&per_page=100": ["runs-for-pull-request"],
+        }
+    )
+    commits = pull_request_commits("octo/demo", 7, "t", API, replay.urlopen)
     runs = list_completed_runs(
-        "octo/demo", "resilience-check.yml", None, "t", API, replay.urlopen, branch="feature", pull_request=7
+        "octo/demo", "resilience-check.yml", None, "t", API, replay.urlopen, branch="feature", head_shas=commits
     )
     assert [(r.id, r.head_sha) for r in runs] == [(1, "11" * 20), (2, "22" * 20), (3, "33" * 20)]
 
