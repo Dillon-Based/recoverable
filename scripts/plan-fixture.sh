@@ -24,4 +24,4 @@ bucket=$(terraform -chdir=infra/estate output -raw trace_bucket_name)
 aws s3api list-objects-v2 --bucket "$bucket" --prefix traces/ --output json > "$work/objects.json"
 uv run python scripts/capture-fixtures.py select-trace "$work/objects.json" > "$work/key"
 aws s3api get-object --bucket "$bucket" --key "$(cat "$work/key")" "$work/trace.json" > /dev/null
-uv run python scripts/capture-fixtures.py publish "$work" tests/fixtures
+uv run python scripts/capture-fixtures.py publish "$work" "${RECOVERABLE_FIXTURES_DIR:-tests/fixtures}"

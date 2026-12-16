@@ -54,6 +54,9 @@ def test_forced_abort_is_recorded_and_the_normal_redis_run_follows_it() -> None:
     result = _result(aborted[-1], "make-a-payment")
     assert (result.aborted, result.passed) == (True, False)
     assert normal[-1].body.started_at > aborted[-1].body.started_at, "run the forced abort first"
+    # Redis recovered: the next Experiment found the payment path working before its own fault.
+    after = next(r for r in normal if r.body.started_at > aborted[-1].body.started_at)
+    assert after.body.probe_timelines["make-a-payment"][0].ok
 
 
 @pytest.mark.live
