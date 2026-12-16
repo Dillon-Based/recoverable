@@ -466,3 +466,35 @@ def test_payments_svc_finds_card_network_through_service_discovery(payments_bloc
 def test_card_network_admits_only_payments_svc(payments_blocks: dict[str, str]) -> None:
     sg = payments_blocks["aws_security_group.card_network"]
     assert "security_groups = [aws_security_group.payments_svc.id]" in sg
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.7:AC-3")
+def test_card_network_task_role_can_read_no_other_parameter(repo_root: Path) -> None:
+    """Every policy the card-network task role holds: the switch policy, the FIS sidecar's and trace export."""
+    sources = "\n".join(path.read_text() for path in sorted((repo_root / "infra/estate").glob("*.tf")))
+    blocks = _blocks(sources)
+    holders = {
+        name: body
+        for name, body in blocks.items()
+        if re.search(r"aws_iam_role\.card_network_task\b", body) and ".aws_iam_role_policy" in f".{name}"
+    }
+    assert set(holders) == {
+        "aws_iam_role_policy.card_network_switch",
+        "aws_iam_role_policy_attachment.card_network_fis_sidecar",
+        "aws_iam_role_policy_attachment.trace_export",
+    }
+    inline = holders["aws_iam_role_policy.card_network_switch"]
+    assert "data.aws_iam_policy_document.card_network_switch.json" in inline
+    switch = blocks["data.aws_iam_policy_document.card_network_switch"]
+    assert switch.count("statement {") == 1
+    assert re.findall(r"actions\s*=\s*(\[[^\]]*\])", switch) == ['["ssm:GetParameter"]']
+    attached = holders["aws_iam_role_policy_attachment.card_network_fis_sidecar"]
+    assert "aws_iam_policy.fis_sidecar.arn" in attached
+    sidecar = blocks["aws_iam_policy.fis_sidecar"]
+    actions = set(re.findall(r'"([a-z0-9-]+:[A-Za-z*]+)"', sidecar))
+    assert actions and not {a for a in actions if "Parameter" in a or a.endswith(":*") or a.startswith("s3:")}
+    assert "aws_iam_policy.trace_export.arn" in holders["aws_iam_role_policy_attachment.trace_export"]
+    trace = blocks["data.aws_iam_policy_document.trace_export"]
+    assert trace.count("statement {") == 1
+    assert re.findall(r"actions\s*=\s*(\[[^\]]*\])", trace) == ['["s3:PutObject"]']

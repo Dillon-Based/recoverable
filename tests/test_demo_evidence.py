@@ -82,6 +82,8 @@ def session(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.setattr(demo, "demo_observations", observations)
+    # The account listings have their own tests; here they must never reach a real CLI.
+    monkeypatch.setattr(demo, "survivor_observations", lambda: {"1.2:AC-4": ("pass", "Gone.")})
 
     def run(command):
         return demo.run(command, manifest, marker)
@@ -101,7 +103,16 @@ def test_demo_and_teardown_complete_one_session_and_keep_pytest_rows(session):
 
     rows = results()
     assert {row["source_sha"] for row in rows.values()} == {sha}
-    for criterion in ("1.5:AC-2", "1.1:AC-1", "1.1:AC-3", "1.9:AC-4", "1.10:AC-1", "3.4:AC-2", demo.COMBINED):
+    for criterion in (
+        "1.5:AC-2",
+        "1.1:AC-1",
+        "1.1:AC-3",
+        "1.9:AC-4",
+        "1.10:AC-1",
+        "1.2:AC-4",
+        "3.4:AC-2",
+        demo.COMBINED,
+    ):
         assert rows[live_results.requirement_id(criterion)]["status"] == "pass"
 
 

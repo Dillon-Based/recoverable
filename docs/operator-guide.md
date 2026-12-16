@@ -112,7 +112,28 @@ Operator only, signed in as in "AWS credentials", and with `RECOVERABLE_STATE_BU
 
 It stops at the first failing step and says which (`demo: step failed: experiment api`). It leaves the estate up, so run `make demo-down` when finished. It commits and pushes nothing. After it, run `uv run recoverable ledger-guard --base origin/main`, then commit `evidence/ledger`, `runbooks`, `state` and `what-if` yourself.
 
-For trace evidence, start `make demo` from a clean checkout, then run `make demo-down` from that same checkout and commit, against the same estate. Both targets write criterion-level results to the main checkout's `_bmad-output/test-artifacts/live-verification-results.json`. Use the same `LIVE_RESULTS=path` on both commands to choose a different file. Keep the generated ledger, state and Runbook changes in the checkout until teardown. The end-to-end result stays blocked until teardown completes and the bootstrap bucket is verified.
+For trace evidence, start `make demo` with no uncommitted code changes, then run `make demo-down` from that same checkout and commit, against the same estate. Both targets write criterion-level results to the main checkout's `_bmad-output/test-artifacts/live-verification-results.json`. Use the same `LIVE_RESULTS=path` on both commands to choose a different file. A demo's own outputs (`state/`, `runbooks/`, `what-if/` and new ledger records) do not count as changes, so they can stay uncommitted between runs. The end-to-end result stays blocked until teardown completes and the bootstrap bucket is verified.
+
+### Live evidence
+
+One session that gives the trace everything it can observe. It reads the commit on `main`, so merge first, and trace before committing the run's outputs: a new commit makes the records stale. Sign in as in "AWS credentials".
+
+```sh
+cd PATH_TO_CHECKOUT
+git pull
+make demo-up
+gh workflow run aws-oidc.yml
+gh workflow run forecast.yml --ref main
+gh workflow run experiment.yml -f component=api   # needs the estate up
+gh run list --limit 5                             # wait until all three succeed
+git pull                                          # the experiment pushed its record to main
+make demo
+make test-live          # stops one api task and flips the card-network switch, and restores both
+make demo-down
+make evidence-github    # reads GitHub and AWS; changes neither
+```
+
+`make evidence-github` prints one line per criterion. `blocked` says what has not run yet; `fail` says what it saw that contradicts the criterion. A workflow run counts when it ran the same code as `HEAD`, so a squash merge or a bot's ledger commit does not discard it. It expects the pull request from `example/config-svc` to be open with its check comment.
 
 ### Teardown check
 

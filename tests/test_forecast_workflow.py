@@ -1,7 +1,9 @@
 """Exercise both jobs on a full scratch clone, with no AWS or GitHub calls."""
 
 import json
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,9 @@ def test_wiring(repo_root):
     download = publish["steps"][-2]["with"]
     assert download["artifact-ids"] == "${{ needs.compute.outputs.artifact }}"
     assert download["path"] == "${{ runner.temp }}/candidates"
+    assert publish["outputs"] == {"pushed": "${{ steps.push.outputs.pushed }}"}
+    [push] = [step for step in publish["steps"] if step.get("id") == "push"]
+    assert "forecast_workflow.py publish" in push["run"]
     assert pages["if"] == "${{ always() && needs.publish.outputs.pushed == 'true' }}"
     assert pages["uses"] == "./.github/workflows/pages.yml"
     assert pages["permissions"] == {"pages": "write", "contents": "read", "id-token": "write"}
@@ -224,3 +229,25 @@ def test_push_races(batch, monkeypatch, race):
     assert workflow.recorded_merges(Path.cwd()) == set(shas)
     assert len(git("ls-tree", "-r", "origin/main", "--", str(workflow.LEDGER)).splitlines()) == 3
     assert (files.parent / "GITHUB_OUTPUT").exists() == (race == "partial")
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_publish_says_it_pushed_and_how_long_it_took(batch, repo_root, fails):
+    files, shas = batch
+    if fails:
+        (files / f"{shas[0]}.jsonl").write_text("oops")
+    output, summary = files.parent / "GITHUB_OUTPUT", files.parent / "GITHUB_STEP_SUMMARY"
+
+    done = subprocess.run(
+        [sys.executable, str(repo_root / "scripts/forecast_workflow.py"), "publish", str(files), "--count", "3"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (done.returncode != 0) == fails, done.stderr
+    assert re.search(r"publish elapsed: \d+\.\ds", summary.read_text())
+    if fails:
+        assert not output.exists()
+    else:
+        assert output.read_text() == "pushed=true\n" and "Published: 3" in summary.read_text()

@@ -26,7 +26,7 @@ DISCOVERY_RECORD = "3.4:AC-2"
 CALIBRATION = "5.6:verify"
 FULL_DEMO = "7.6:verify"
 RDS_INSTANCE = "recoverable-postgres"
-FAILOVER_COMPLETED = "A Multi-AZ failover has completed."
+FAILOVER_COMPLETED = "Multi-AZ instance failover completed"
 
 
 def _discovery_verdicts(discoveries: list[DiscoveryRecord], expected_graph: str, progress: Path) -> dict[str, Verdict]:

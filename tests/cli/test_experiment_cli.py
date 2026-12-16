@@ -228,6 +228,7 @@ def test_untagged_makes_no_fault_call(estate, capsys):
         _run(estate, tags=[])
     assert "recoverable:demo" in str(exc.value)
     assert not (root / "ledger").exists()
+    assert not (root / "runbooks").exists()
     # P0-001 through the real adapters: no fault call reached either mechanism client.
     assert _run.ssm.history == []  # no PutParameter, so the switch was never written
     assert _run.fis.calls == []  # no FIS call

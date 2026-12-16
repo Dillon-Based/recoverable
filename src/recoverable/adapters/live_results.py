@@ -42,6 +42,26 @@ def code_changes(root: Path, *, untracked: bool) -> list[str]:
     return sorted(rewritten | {path for path in changed if not _is_run_output(Path(path))})
 
 
+def same_code(root: Path, commit: str) -> bool:
+    """Whether HEAD runs the code `commit` ran: the two differ only in run outputs.
+
+    A squash merge and a bot's ledger commit both give a new sha to the same code.
+    """
+
+    def differing(*args: str) -> list[str]:
+        out = subprocess.run(
+            ["git", "diff", "--name-only", "--no-renames", "-z", *args],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        return [path for path in out.split("\0") if path]
+
+    rewritten = differing("--diff-filter=DMTUXB", commit, "HEAD", "--", str(_LEDGER))
+    return not rewritten and all(_is_run_output(Path(path)) for path in differing(commit, "HEAD"))
+
+
 def _is_run_output(path: Path) -> bool:
     return (
         path.as_posix() in _GENERATED

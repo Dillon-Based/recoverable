@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 import pytest
 
@@ -531,3 +535,32 @@ def test_real_runner_turns_cli_failures_into_exit_2(
 
     assert main() == 2
     assert expected in capsys.readouterr().err
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.10:AC-2")
+def test_the_make_target_fails_and_lists_a_planted_resource(repo_root: Path, tmp_path: Path) -> None:
+    """`make teardown-check` itself, over a stub `aws` that holds one tagged queue made by hand."""
+    planted = "arn:aws:sqs:us-east-1:123456789012:planted-by-hand"
+    responses = {**EMPTY_ACCOUNT, "resourcegroupstaggingapi get-resources": _tagged(planted)}
+    stub = tmp_path / "aws"
+    stub.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        f"responses = {responses!r}\n"
+        "print(json.dumps(responses[' '.join(sys.argv[1:3])]))\n"
+    )
+    stub.chmod(0o755)
+
+    done = subprocess.run(
+        ["make", "teardown-check"],
+        cwd=repo_root,
+        env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    assert done.returncode != 0
+    assert planted in done.stdout

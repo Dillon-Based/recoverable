@@ -58,6 +58,12 @@ demo-up:
 demo-down:
 	RECOVERABLE_LIVE_RESULTS="$(LIVE_RESULTS)" ./scripts/demo.sh down
 
+# Operator only, after the pushed commit's workflows ran: reads GitHub and AWS, changes neither, and
+# records what they show for the traceability trace (docs/operator-guide.md, "Live evidence").
+.PHONY: evidence-github
+evidence-github:
+	uv run python -m scripts.evidence_github --live-results="$(LIVE_RESULTS)"
+
 # Read-only; `demo-down` already ends with it.
 teardown-check:
 	uv run python scripts/teardown_check.py

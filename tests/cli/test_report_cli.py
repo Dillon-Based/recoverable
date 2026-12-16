@@ -7,9 +7,13 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
+
+from recoverable.adapters.ledger_store import mint_ulid, write_record
+from tests.core.test_export import FORECAST, _experiment
 
 ROOT = Path(__file__).resolve().parents[2]
 GRAPH = ROOT / "tests/fixtures/discovery/graph.json"
@@ -219,3 +223,26 @@ def test_report_writes_slos_from_the_committed_files(tmp_path):
     assert result.returncode == 0, result.stderr
     data = json.loads((tmp_path / "data/site-data.json").read_text(encoding="utf-8"))
     assert [s["id"] for s in data["slos"]] == ["check-latency", "check-success", "evidence-freshness"]
+
+
+@pytest.mark.covers("15.5:AC-1")
+def test_a_forecast_and_the_later_experiment_reach_site_data(tmp_path):
+    ledger = tmp_path / "ledger"
+    after = FORECAST.body.as_of + timedelta(days=1)
+    experiment = _experiment(
+        mint_ulid(), target="postgres", recorded_at=after, results=(("make-a-payment", 42.0, False),)
+    )
+    for record in (FORECAST, experiment):
+        write_record(ledger, record)
+
+    result = _run(
+        "--as-of", (after + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), "--out", str(tmp_path), ledger=ledger
+    )
+
+    assert result.returncode == 0, result.stderr
+    [entry] = json.loads((tmp_path / "data/site-data.json").read_text(encoding="utf-8"))["forecasts"]
+    assert entry["record_id"] == FORECAST.record_id
+    predicted = [p.model_dump(mode="json") for p in FORECAST.body.forecast.durations]
+    assert [{k: v for k, v in pair.items() if k != "measured"} for pair in entry["pairs"]] == predicted
+    measured = {(p["business_service"], p["component"]): [m["seconds"] for m in p["measured"]] for p in entry["pairs"]}
+    assert measured[("make-a-payment", "postgres")] == [42.0]

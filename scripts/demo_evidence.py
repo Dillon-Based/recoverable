@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 from recoverable.adapters import live_results
 from scripts.demo_observations import demo_observations
+from scripts.survivor_observations import survivor_observations
 
 DEMO = "make demo"
 DOWN = "make demo-down"
@@ -191,6 +192,9 @@ def run(command: str, manifest: Path, launch_marker: Path) -> int:
                     and all(session.get(key) == value for key, value in identity.items())
                 )
                 verdicts = teardown_observations(progress, status, paired=paired)
+                # Only a destroy of a real estate shows anything about what it removes and keeps.
+                if status == 0 and read_text(progress / "state-before"):
+                    verdicts.update(survivor_observations())
                 if paired and TEARDOWN[0] in verdicts and session.get("demo_verdict") == "pass":
                     teardown, note = verdicts[TEARDOWN[0]]
                     verdicts[COMBINED] = (teardown, f"{session['demo_note']} {note}")
