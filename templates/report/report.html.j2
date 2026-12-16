@@ -9,7 +9,7 @@
 @media screen and (prefers-color-scheme: dark) { :root { --bg: #101013; --panel: #19191d; --fg: #ece4d2; --muted: #bfb5a2; --accent: #e3c88d; --line: #c9a45c; --failing: #ff9d8f; --stale: #f2b85b; color-scheme: dark; } }
 body { background: var(--bg); color: var(--fg); font: 1.125rem/1.55 "EB Garamond", Georgia, serif; margin: 0 auto; max-width: 56rem; padding: 0 1.25rem 3rem; }
 nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); text-decoration: none; font: 700 0.8rem "Josefin Sans", system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
+nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); text-decoration: none; font: 700 0.8rem "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2 { font-family: "Bodoni Moda", Didot, "Bodoni 72", serif; font-weight: 400; line-height: 1.15; }
 h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); text-align: center; margin: 2rem 0 0.5rem; }
@@ -19,15 +19,29 @@ h2 small { font-size: 1rem; font-family: "EB Garamond", Georgia, serif; font-sty
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 1rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--line); }
-th { font: 700 0.72rem/1.4 "Josefin Sans", system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); border-bottom: 3px double var(--accent); }
-td:nth-child(3), td:nth-child(5) { overflow-wrap: anywhere; font: 0.72rem/2 ui-monospace, Menlo, monospace; }
+th { font: 700 0.75rem/1.4 "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); border-bottom: 3px double var(--accent); }
+td:nth-child(3), td:nth-child(5) { overflow-wrap: anywhere; font: 0.875rem/1.7 ui-monospace, Menlo, monospace; }
 [data-status="Failing"] { color: var(--failing); font-weight: 600; }
 [data-status="Stale"] { color: var(--stale); }
 [data-status="Untested"] { color: var(--muted); }
 ul { list-style: none; padding: 0; }
 li { padding: 0.35rem 0; border-top: 1px solid var(--line); }
 footer a, nav a:hover { color: var(--accent); }
-@media (max-width: 34rem) { body { font-size: 1rem; } th, td { padding-right: 0.4rem; } th { letter-spacing: 0.04em; } }
+@media (max-width: 34rem) {
+body { font-size: 1rem; }
+table, tbody, tr, td { display: block; }
+thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+tr { border-top: 3px double var(--line); padding: 0.4rem 0; }
+td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: 0.15rem 0; text-align: right; }
+td:nth-child(3) { display: block; text-align: left; white-space: nowrap; }
+td:nth-child(3)::before { display: block; }
+td::before { font: 700 0.75rem/2 "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); text-align: left; flex: none; }
+td:nth-child(1)::before { content: "Component"; }
+td:nth-child(2)::before { content: "Status"; }
+td:nth-child(3)::before { content: "Latest record"; }
+td:nth-child(4)::before { content: "Recovery"; }
+td:nth-child(5)::before { content: "Recorded at"; }
+}
 footer { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 3px double var(--line); color: var(--muted); font-style: italic; font-size: 0.95rem; }
 @media print { nav { display: none; } }
 </style>

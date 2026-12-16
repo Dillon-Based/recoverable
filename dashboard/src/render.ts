@@ -104,13 +104,18 @@ function themeToggle(doc: Document, changed?: () => void): HTMLButtonElement {
   button.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
   button.addEventListener("click", () => {
     const next = dark ? "light" : "dark";
-    root.dataset.theme = next;
+    const apply = () => {
+      root.dataset.theme = next;
+      changed?.();
+    };
     try {
       doc.defaultView?.localStorage.setItem("theme", next);
     } catch {
       // storage may be refused; the choice then lasts for this page
     }
-    changed?.();
+    const still = doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (doc.startViewTransition && !still) doc.startViewTransition(apply);
+    else apply();
   });
   return button;
 }
@@ -197,7 +202,11 @@ function riskList(doc: Document, risks: ComponentRisk[], empty: string): HTMLEle
 function figuresStrip(doc: Document, data: SiteData): HTMLElement {
   const strip = el(doc, "div", undefined, "strip");
   const coverage = figure(doc, "Coverage", "coverage");
-  coverage.append(el(doc, "p", data.coverage.text, "coverage-text"), el(doc, "h2", "Coverage"));
+  coverage.append(
+    el(doc, "h2", "Coverage"),
+    el(doc, "p", data.coverage.text, "coverage-text"),
+    el(doc, "p", "Critical Dependencies Passing", "coverage-unit"),
+  );
   const risks = figure(doc, "Concentration Risks", "risks-figure");
   risks.append(
     el(doc, "h2", "Concentration Risks"),
@@ -215,6 +224,7 @@ export const HEADLINES = {
 export const LEDE =
   "Recoverable injects faults into a deployed payment system, times each recovery against the Impact " +
   "Tolerance, the longest a service may be down, and keeps the record.";
+export const DEMO_NOTE = "This is a demo estate: Experiments stand in for incidents, and none here is a real one.";
 export const PLAQUES = {
   critical: "Every Dependency is critical until the catalog says why not.",
   target: "An Experiment targets one Component.",
@@ -278,6 +288,7 @@ function serviceSection(
   const dd1 = el(doc, "dd", disruption ? disruption.text : "Not measured", "disruption");
   const dd2 = el(doc, "dd", service.impact_tolerance.text, "impact-tolerance");
   times.append(el(doc, "dt", "Latest Disruption Duration"), dd1, el(doc, "dt", "Impact Tolerance"), dd2);
+  times.append(el(doc, "dd", `(${service.impact_tolerance.label})`, "tolerance-label"));
   head.append(times);
   section.append(head);
 
@@ -318,7 +329,16 @@ function serviceSection(
       list.append(row);
     }
   }
-  section.append(list);
+  // Names the vertical rule where it stands; the header's list already states it to readers.
+  const axis = el(doc, "div", undefined, "axis");
+  axis.setAttribute("aria-hidden", "true");
+  axis.style.setProperty("--tolerance", `${tolerance / scale}`);
+  const rail = el(doc, "span", undefined, "axis-track");
+  const label = el(doc, "span", "Impact Tolerance ", "axis-label");
+  label.append(el(doc, "span", service.impact_tolerance.text, "axis-figure"));
+  rail.append(label);
+  axis.append(rail);
+  section.append(axis, list);
   return section;
 }
 
@@ -417,7 +437,7 @@ function sloPanel(doc: Document, data: SiteData): HTMLElement {
 
 function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
   const opening = el(doc, "div", undefined, "opening");
-  opening.append(el(doc, "h1", headline(data)), el(doc, "p", LEDE, "lede"));
+  opening.append(el(doc, "h1", headline(data)), el(doc, "p", LEDE, "lede"), el(doc, "p", DEMO_NOTE, "demo-note"));
 
   // One time scale for every service, with room past the longest figure.
   const seconds = data.business_services.flatMap((s) => [
@@ -579,6 +599,10 @@ function table(doc: Document, label: string, headings: string[], rows: HTMLTable
   thead.append(head);
   const tbody = el(doc, "tbody");
   tbody.append(...rows);
+  // Narrow screens stack each row, so every cell carries its column's name.
+  for (const row of rows) {
+    [...row.cells].forEach((cell, i) => (cell.dataset.label = headings[i]));
+  }
   node.append(thead, tbody);
   wrap.append(node);
   return wrap;

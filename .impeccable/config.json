@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/index.html"
+        ],
+        "createdAt": "2026-12-16T18:47:18.447Z",
+        "reason": "user asked for the styling to extend heffernan.dev: ivory #f3ecdc is that site's page token (its DESIGN.md colors.ivory)"
+      }
+    ]
+  }
+}
