@@ -164,3 +164,14 @@ def test_early_failure_replaces_earlier_passes_for_the_attempted_command(session
     assert rows[live_results.requirement_id("1.1:AC-1")]["status"] == "blocked"
     for criterion in (demo.COMBINED, "1.1:AC-3", "1.9:AC-4", "1.10:AC-1"):
         assert rows[live_results.requirement_id(criterion)]["status"] == "fail"
+
+
+def test_the_last_runs_uncommitted_outputs_do_not_blank_the_next_run(session):
+    run, results, _, sha, _ = session
+    assert run("demo") == run("down") == 0
+    # The first run's record stays, uncommitted; the fake demo reuses its name for the new one.
+    Path("evidence/ledger/new-discovery.jsonl").rename("evidence/ledger/first-discovery.jsonl")
+
+    assert run("demo") == 0
+
+    assert results()[live_results.requirement_id("1.1:AC-1")]["source_sha"] == sha

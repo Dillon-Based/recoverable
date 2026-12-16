@@ -199,3 +199,29 @@ def test_a_partial_rerun_replaces_legacy_records_by_node_id(tmp_path):
     assert updated["title"] == f"{SAMPLE}::test_passes"
     assert updated["status"] == "pass"
     assert list(tmp_path.iterdir()) == [out]
+
+
+def test_demo_outputs_do_not_make_the_checkout_dirty(tmp_path):
+    repo = init_repo(tmp_path / "repo")
+    outputs = ("state/graph.json", "state/observed.json", "runbooks/view-balance.md")
+    for path in outputs:
+        write(repo, path, "committed")
+    head = commit_all(repo)
+    for path in outputs:
+        write(repo, path, "rewritten by make demo")
+    write(repo, "evidence/ledger/2026/new.jsonl", "{}")
+
+    assert source_sha(repo) == (head, False)
+
+
+@pytest.mark.parametrize("edit", ["changed", "deleted"])
+def test_rewriting_a_committed_ledger_record_records_no_sha(tmp_path, edit):
+    repo = init_repo(tmp_path / "repo")
+    record = write(repo, "evidence/ledger/2026/old.jsonl", "{}")
+    commit_all(repo)
+    if edit == "changed":
+        record.write_text('{"edited":true}')
+    else:
+        record.unlink()
+
+    assert source_sha(repo) == ("", True)

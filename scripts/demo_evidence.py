@@ -20,27 +20,16 @@ COMBINED = "7.6:verify"
 TEARDOWN = ("1.1:AC-3", "1.10:AC-1")
 TRACE_BUCKET = "1.9:AC-4"
 LEDGER = Path("evidence/ledger")
-GENERATED = ("state/graph.json", "state/observed.json", "what-if/redis-fallback-forecast.json")
 
 
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
-def unexpected_changes(recording_paths: tuple[Path, Path], *, allow_generated: bool) -> bool:
-    tracked = git("diff", "--name-only", "--no-renames", "-z", "HEAD").split("\0")
-    untracked = git("ls-files", "-z", "--others", "--exclude-standard").split("\0")
-    own_outputs = {str(path.relative_to(Path.cwd())) for path in recording_paths if path.is_relative_to(Path.cwd())}
-    changed = (set(filter(None, untracked)) - own_outputs) | set(filter(None, tracked))
-    if not allow_generated:
-        return bool(changed)
-    existing_ledger_changes = git("diff", "--name-only", "--diff-filter=DMRTUXB", "HEAD", "--", str(LEDGER))
-    return bool(existing_ledger_changes) or any(
-        path not in GENERATED
-        and not Path(path).match("runbooks/*.md")
-        and not (Path(path).is_relative_to(LEDGER) and path.endswith(".jsonl"))
-        for path in changed
-    )
+def unexpected_changes(recording_paths: tuple[Path, Path]) -> list[str]:
+    root = Path.cwd()
+    own_outputs = {str(path.relative_to(root)) for path in recording_paths if path.is_relative_to(root)}
+    return [path for path in live_results.code_changes(root, untracked=True) if path not in own_outputs]
 
 
 def read_text(path: Path) -> str:
@@ -138,9 +127,13 @@ def run(command: str, manifest: Path, launch_marker: Path) -> int:
         if command == "down":
             session = read_session(session_path)
         head = git("rev-parse", "HEAD")
-        same_checkout = all(session.get(key) == value for key, value in identity.items())
-        continuing = command == "down" and same_checkout and session.get("source_sha") == head
-        if not unexpected_changes(recording_paths, allow_generated=continuing):
+        if changes := unexpected_changes(recording_paths):
+            print(
+                "demo evidence: WARNING: these results will not count in the trace, because of uncommitted "
+                f"changes to: {', '.join(changes)}",
+                file=sys.stderr,
+            )
+        else:
             source = head
         if command == "demo":
             expected_graph = git("show", "HEAD:state/graph.json")
@@ -165,7 +158,7 @@ def run(command: str, manifest: Path, launch_marker: Path) -> int:
         )
         status = result.returncode
         try:
-            if git("rev-parse", "HEAD") != head or unexpected_changes(recording_paths, allow_generated=True):
+            if git("rev-parse", "HEAD") != head or unexpected_changes(recording_paths):
                 source = ""
             estate = read_text(progress / "estate")
             if command == "demo":

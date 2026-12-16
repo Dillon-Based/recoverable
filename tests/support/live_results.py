@@ -5,16 +5,19 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from recoverable.adapters.live_results import code_changes
+
 
 def source_sha(root: Path) -> tuple[str, bool]:
     """The commit a run's results are recorded against, and whether the tree was dirty.
 
-    An uncommitted tree is not the commit HEAD names, so its observations carry no
+    Uncommitted code is not the commit HEAD names, so its observations carry no
     sha ("") and the trace reports them as invalid instead of counting them.
-    Untracked files do not make the tree dirty. Raises CalledProcessError outside git.
+    Untracked files and a demo's own outputs do not make the tree dirty.
+    Raises CalledProcessError outside git.
     """
     head = _git(root, "rev-parse", "HEAD")
-    dirty = bool(_git(root, "status", "--porcelain", "--untracked-files=no"))
+    dirty = bool(code_changes(root, untracked=False))
     return ("" if dirty else head), dirty
 
 
