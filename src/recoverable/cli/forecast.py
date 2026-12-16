@@ -30,6 +30,7 @@ from recoverable.adapters.github import (
     list_completed_runs,
     list_labels,
     merged_pull_request,
+    pull_request_commits,
     pull_request_numbers,
 )
 from recoverable.adapters.ledger_store import load_what_if, mint_ulid, parse_records, write_record
@@ -124,7 +125,8 @@ def forecast(
             )
             return
         labels = list_labels(repo, pull.number, token, api_url)
-        runs = list_completed_runs(repo, WORKFLOW, None, token, api_url, branch=pull.head_ref, pull_request=pull.number)
+        commits = pull_request_commits(repo, pull.number, token, api_url)
+        runs = list_completed_runs(repo, WORKFLOW, None, token, api_url, branch=pull.head_ref, head_shas=commits)
     except GithubError as exc:
         raise CommandFailed(None, f"could not read {repo} from the API: {exc}; nothing was written") from None
     latest = max(runs, key=lambda run: run.updated_at, default=None)
