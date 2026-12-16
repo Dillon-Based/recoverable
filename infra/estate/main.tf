@@ -230,7 +230,7 @@ resource "aws_ecs_service" "api" {
   propagate_tags                    = "SERVICE"
   wait_for_steady_state             = true
   force_new_deployment              = true
-  health_check_grace_period_seconds = 90
+  health_check_grace_period_seconds = 60
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.api.id]
