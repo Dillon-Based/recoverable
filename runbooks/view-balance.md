@@ -1,8 +1,8 @@
 # Runbook: View balance
 
 - Business Service: `view-balance`
-- As of: 2026-12-13T18:48:11Z
-- Graph: state, as of 2026-12-13T18:35:15Z
+- As of: 2026-12-16T14:31:09Z
+- Graph: state, as of 2026-12-16T14:17:52Z
 
 ## Impact Tolerance
 
@@ -16,21 +16,21 @@
 
 - `api`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RB769NTQ651CSXF8X3QF9C`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKQ254093NXPFE1EM2JN6V`
   - Recovery steps:
     1. Check the `recoverable-api` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, find the stopped-task reason in the `/recoverable/api` log group and force a new deployment of the service.
     3. The `api` holds no state and only forwards to `payments-svc` and `ledger-svc`; when it answers 502 naming a peer, recover that peer instead.
 - `ledger-svc`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RBDVRBRJZ21JCTA1B6J1JN`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKXRGANW903F06J26HQ5GC`
   - Recovery steps:
     1. Check the `ledger-svc` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, read the `/recoverable/ledger-svc` log group and force a new deployment of the service.
     3. A 503 `postgres unavailable` means `ledger-svc` cannot reach `postgres`; recover `postgres`.
 - `postgres`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 17.0 s, record `01M9RBJDN2FYN1P58D0C4HJETY`
+  - Latest Result: 2026-12-16, Disruption Duration 14.4 s, record `01M9ZM1M49WHJG8PBEMG5ZBTCP`
   - Recovery steps:
     1. `postgres` is a Multi-AZ RDS instance: if the primary fails, RDS fails over to the standby in the other Availability Zone, which takes a few minutes.
     2. While it fails over, `ledger-svc` answers 503 `postgres unavailable`; no action is needed on the services, which reconnect on their own.

@@ -1,8 +1,8 @@
 # Runbook: Make a payment
 
 - Business Service: `make-a-payment`
-- As of: 2026-12-13T18:50:25Z
-- Graph: state, as of 2026-12-13T18:35:15Z
+- As of: 2026-12-16T14:33:26Z
+- Graph: state, as of 2026-12-16T14:17:52Z
 
 ## Impact Tolerance
 
@@ -16,28 +16,28 @@
 
 - `api`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RB769NTQ651CSXF8X3QF9C`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKQ254093NXPFE1EM2JN6V`
   - Recovery steps:
     1. Check the `recoverable-api` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, find the stopped-task reason in the `/recoverable/api` log group and force a new deployment of the service.
     3. The `api` holds no state and only forwards to `payments-svc` and `ledger-svc`; when it answers 502 naming a peer, recover that peer instead.
 - `card-network`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RB41HFYCYC1BCVXR8R37FF`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKKWB2Q81TM7EHNZNTZMGP`
   - Recovery steps:
     1. `card-network` is a third-party dependency, reached through the `card-network` stub service and its availability switch; there is nothing to fail over to.
     2. While it is unavailable, `payments-svc` accepts payments as `pending_authorization` (HTTP 202) instead of settling them.
     3. When the switch reads `ok` again, `payments-svc` settles the pending payments itself; confirm none remain pending through `ledger-svc`.
 - `ledger-svc`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RBDVRBRJZ21JCTA1B6J1JN`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKXRGANW903F06J26HQ5GC`
   - Recovery steps:
     1. Check the `ledger-svc` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, read the `/recoverable/ledger-svc` log group and force a new deployment of the service.
     3. A 503 `postgres unavailable` means `ledger-svc` cannot reach `postgres`; recover `postgres`.
 - `payments-svc`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 0.0 s, record `01M9RBAMTX4Y2ZBESS29KQR4N7`
+  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKTH6JTN7Y7Y5BFS888STQ`
   - Recovery steps:
     1. Check the `payments-svc` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, read the `/recoverable/payments-svc` log group and force a new deployment of the service.
@@ -45,14 +45,14 @@
     4. Payments recorded as `pending_authorization` while `card-network` was down are settled by `payments-svc`'s retry worker once `card-network` answers again.
 - `postgres`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-13, Disruption Duration 17.0 s, record `01M9RBJDN2FYN1P58D0C4HJETY`
+  - Latest Result: 2026-12-16, Disruption Duration 24.4 s, record `01M9ZM1M49WHJG8PBEMG5ZBTCP`
   - Recovery steps:
     1. `postgres` is a Multi-AZ RDS instance: if the primary fails, RDS fails over to the standby in the other Availability Zone, which takes a few minutes.
     2. While it fails over, `ledger-svc` answers 503 `postgres unavailable`; no action is needed on the services, which reconnect on their own.
     3. If the instance stays unavailable after failover, check its events in the RDS console and escalate to the database owner.
 - `redis`
   - Dependency Status: Failing
-  - Latest Result: 2026-12-13, Disruption Duration 62.5 s, record `01M9RBQTQD99CJZ79HCHTM7Y58`
+  - Latest Result: 2026-12-16, Disruption Duration 63.9 s, record `01M9ZM7BTEB2F139VGJVSMYGW9`
   - Recovery steps:
     1. `redis` is a single ElastiCache node; there is no replica and `payments-svc` has no fallback, so new payments fail with 503 `redis unavailable` until it is back.
     2. Check the node's status and events in ElastiCache; a failed node is replaced by ElastiCache.
