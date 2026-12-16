@@ -225,11 +225,29 @@ export const LEDE =
   "Recoverable injects faults into a deployed payment system, times each recovery against the Impact " +
   "Tolerance, the longest a service may be down, and keeps the record.";
 export const DEMO_NOTE = "This is a demo estate: Experiments stand in for incidents, and none here is a real one.";
-export const PLAQUES = {
-  critical: "Every Dependency is critical until the catalog says why not.",
-  target: "An Experiment targets one Component.",
-  hypothetical: "A hypothetical never enters the Evidence Ledger.",
-} as const;
+/** The decisions behind the project, in the owner's approved wording. */
+export const DECISIONS = [
+  {
+    topic: "Cost of a change",
+    decision: "Put a price on every change, beside the minutes past tolerance.",
+    note: "Ranges, not single figures, from invented inputs for a demo estate. The cost informs a merge and never blocks it.",
+  },
+  {
+    topic: "Chaos engineering",
+    decision: "Prove recovery by breaking the system.",
+    note: "Turned down: tabletop exercises and annual failovers, which show what should happen, not what does.",
+  },
+  {
+    topic: "Ports and adapters",
+    decision: "The core knows nothing about AWS.",
+    note: "The logic stays pure and everything that talks to the outside sits at the edge. An import check in CI fails the build if that is broken, so the logic can be tested without an AWS account.",
+  },
+  {
+    topic: "Semantic testing",
+    decision: "Tests name the requirement they prove, and key answers are worked out twice.",
+    note: "Many tests are tagged with their acceptance criterion. The graph answers are recomputed in Cypher and the ledger answers in SQL, and a mismatch fails the tests.",
+  },
+] as const;
 
 /** Counts the Components whose latest recovery, for any Business Service, is longer than its Impact Tolerance. */
 export function headline(data: SiteData): string {
@@ -246,10 +264,17 @@ export function headline(data: SiteData): string {
   return past === 1 ? HEADLINES.one : `${past} failures run past the line`;
 }
 
-function plaque(doc: Document, decision: string): HTMLElement {
-  const node = el(doc, "div", undefined, "plaque");
-  node.append(el(doc, "h3", "The decision I owned"), el(doc, "p", decision));
-  return node;
+function decisions(doc: Document): HTMLElement {
+  const section = el(doc, "section", undefined, "decisions");
+  section.append(el(doc, "h2", "Decisions I owned"));
+  const grid = el(doc, "div", undefined, "plaques");
+  for (const d of DECISIONS) {
+    const plaque = el(doc, "div", undefined, "plaque");
+    plaque.append(el(doc, "h3", d.topic), el(doc, "p", d.decision), el(doc, "p", d.note, "plaque-note"));
+    grid.append(plaque);
+  }
+  section.append(grid);
+  return section;
 }
 
 /** The hypothetical with-fallback recovery of one Dependency, if the export has one. */
@@ -447,19 +472,15 @@ function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
   const scale = Math.max(1, ...seconds) * 1.08;
   const services = data.business_services.map((s) => serviceSection(doc, data, s, scale));
 
-  const fix = el(doc, "div", undefined, "fix");
-  if (data.fallback) fix.append(worth(doc, data.fallback));
-  fix.append(plaque(doc, PLAQUES.critical));
+  const fix = [...(data.fallback ? [worth(doc, data.fallback)] : []), decisions(doc)];
 
   const third = el(doc, "section", undefined, "third-party");
   third.append(
     el(doc, "h2", "Third-Party"),
     riskList(doc, data.third_party_components, "No Third-Party Components"),
   );
-  const closing = el(doc, "div", undefined, "closing");
-  closing.append(third, plaque(doc, PLAQUES.target));
 
-  return [opening, ...services.slice(0, 1), fix, ...services.slice(1), figuresStrip(doc, data), closing, sloPanel(doc, data)];
+  return [opening, ...services.slice(0, 1), ...fix, ...services.slice(1), figuresStrip(doc, data), third, sloPanel(doc, data)];
 }
 
 function controlItem(doc: Document, control: ControlView): HTMLElement {
@@ -808,7 +829,6 @@ function forecastsContent(doc: Document, data: SiteData): HTMLElement[] {
   const panel = el(doc, "section", undefined, "forecasts");
   panel.setAttribute("aria-label", "Changes");
   panel.append(el(doc, "p", STAND_IN, "stand-in"), fallbackBlock(doc, data.fallback));
-  panel.append(plaque(doc, PLAQUES.hypothetical));
   if (data.forecasts.length === 0) panel.append(el(doc, "p", NO_FORECASTS, "empty"));
   else panel.append(...data.forecasts.map((forecast) => forecastBlock(doc, forecast)));
   return [el(doc, "h1", "What each change puts at risk"), panel];
@@ -858,7 +878,6 @@ function graphContent(
   graphs: { current: MountedGraph | null },
 ): { content: HTMLElement[]; start: (frame: ParentNode) => void } {
   const h1 = el(doc, "h1", "Dependency graph");
-  const note = plaque(doc, PLAQUES.critical);
   if (data.components.length === 0) {
     return { content: [h1, el(doc, "p", NO_COMPONENTS, "empty")], start: () => {} };
   }
@@ -893,7 +912,7 @@ function graphContent(
     "legend",
   );
   return {
-    content: [h1, canvas, legend, picker, note],
+    content: [h1, canvas, legend, picker],
     start: (frame) => {
       const panel = frame.querySelector(".detail");
       graphs.current = mountGraph(

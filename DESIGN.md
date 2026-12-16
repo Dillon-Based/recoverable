@@ -169,7 +169,7 @@ The portfolio's warm ivory, ink, bronze and gold, with two status colours that a
 
 A centred shell of `min(92%, 1280px)`, filling at least the viewport height. A three-column masthead (views, the Recoverable name, heffernan.dev and the theme toggle) sits over a single column of sections 2.5rem apart, closed by a double-ruled colophon. Below 860px the masthead stacks with the name first.
 
-Paired blocks run 2:1 (a frame beside a plaque) and 1:2 (Coverage beside Concentration Risks), and collapse to one column below 800px. SLO tiles fill columns of at least 15rem. The graph view puts a 22rem detail panel beside the canvas; below 900px the panel and plaque move under the picker.
+The four decision plaques sit two by two, and Coverage runs 1:2 beside Concentration Risks; both collapse to one column below 800px. SLO tiles fill columns of at least 15rem. The graph view puts a 22rem detail panel beside the canvas; below 900px the panel moves under the picker.
 
 Dependency rows share one seven-column grid with the line's label above them. Below 1100px each row stacks, the track takes the full width and one tolerance rule runs behind the text.
 
@@ -201,7 +201,7 @@ Each Business Service has a head (name, latest Disruption Duration, Impact Toler
 - **Access:** the bar is hidden from readers, and the number beside it carries the value.
 
 ### Decision plaque
-Inherited. Lacquer ground, ivory text, gold border and inset outline. A pale gold Josefin heading, "The decision I owned", over one sentence in italic Bodoni at 1.5rem. It sits beside the material the decision governs.
+Inherited. Lacquer ground, ivory text, gold border and inset outline. A pale gold Josefin topic, then the decision in italic Bodoni at 1.5rem, then a Garamond note under a lacquer-line rule saying what was turned down or how it holds. Four sit together on the Tolerance view under the heading "Decisions I owned", which has its own plinth. No other view carries one.
 
 ### Case frame
 The bordered and inset-outlined container for the fallback value, comparisons, forecasts, third parties, SLOs, figures, control groups and graph detail. Padding 1.6rem by 1.75rem. Brackets only on the fallback value, fallback comparison and forecast frames.

@@ -138,8 +138,8 @@ h3 { font-size: 1.25rem; }
 }
 
 /* Engraved frame and lacquer plaque. */
-.fix, .closing { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; align-items: stretch; }
-.fix > :only-child, .closing > :only-child { grid-column: 1 / -1; }
+.plaques { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 0.5rem; }
+.plaque .plaque-note { font: 1.05rem/1.5 var(--body); border-top: 1px solid var(--lacquer-line); padding-top: 0.8rem; }
 .worth, .third-party, .slo-panel, .figure, .control-group, .detail, .forecast, .fallback {
   border: 1px solid var(--accent); outline: 1px solid var(--line); outline-offset: -7px; padding: 1.6rem 1.75rem; min-width: 0;
 }
@@ -156,7 +156,7 @@ h3 { font-size: 1.25rem; }
 .risk { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .risk-component { font: 700 0.8rem/1.8 var(--label); letter-spacing: 0.14em; text-transform: uppercase; }
 .risk-services { color: var(--muted); font-style: italic; }
-@media (max-width: 800px) { .fix, .closing, .strip { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .plaques, .strip { grid-template-columns: 1fr; } }
 
 .slo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 2rem; margin-top: 0.75rem; }
 .slo { border-top: 1px solid var(--line); padding: 0.75rem 0; }
@@ -226,7 +226,7 @@ button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-co
 @media print { .masthead button, .theme-toggle { display: none; } }
 
 /* The ziggurat: three-bar plinths under section heads, stepped brackets on the case frames. As on heffernan.dev. */
-.content h1::after, .worth h2::after, .fallback h2::after, .forecast h2::after, .third-party h2::after, .slo-panel h2::after, .figure h2::after, .control-group h2::after {
+.content h1::after, .decisions h2::after, .worth h2::after, .fallback h2::after, .forecast h2::after, .third-party h2::after, .slo-panel h2::after, .figure h2::after, .control-group h2::after {
   content: ""; display: block; width: 7rem; height: 14px; margin: 0.6rem 0 0.2rem;
   background: linear-gradient(var(--accent), var(--accent)) center top / 34% 3px no-repeat, linear-gradient(var(--accent), var(--accent)) center 5px / 67% 3px no-repeat, linear-gradient(var(--accent), var(--accent)) center bottom / 100% 3px no-repeat;
 }
@@ -256,7 +256,6 @@ button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-co
   .view-graph .content { display: contents; }
   .view-graph .component-picker, .view-graph .legend { margin-top: 0; }
   .view-graph .detail { order: 1; margin: 0; align-self: stretch; }
-  .view-graph .content > .plaque { order: 2; }
 }
 @media (forced-colors: active) {
   .worth::before, .worth::after, .fallback::before, .fallback::after, .forecast::before, .forecast::after { display: none; }

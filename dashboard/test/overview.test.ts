@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
-import { HEADLINES, headline, render, renderLoading, STATUS_MARKS } from "../src/render";
+import { DECISIONS, HEADLINES, headline, render, renderLoading, STATUS_MARKS } from "../src/render";
 import { currentView, region, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
@@ -87,6 +87,16 @@ describe("overview", () => {
     render(root, data);
     expect(root.querySelectorAll(".bar")).toHaveLength(0);
     expect(root.querySelector(".worth")).toBeNull();
+  });
+
+  it("shows the four decisions once each, on this view only", () => {
+    const data = fixture("overview");
+    render(root, data);
+    expect(texts(".plaque h3")).toEqual(DECISIONS.map((d) => d.topic));
+    for (const view of ["graph", "controls", "forecasts"] as const) {
+      render(root, data, { view, headless: true });
+      expect(root.querySelectorAll(".plaque"), view).toHaveLength(0);
+    }
   });
 
   it("shows the loading state", () => {
