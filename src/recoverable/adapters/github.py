@@ -3,7 +3,7 @@
 import datetime
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from http.client import HTTPException
 from typing import Any
@@ -154,6 +154,27 @@ def pull_request_numbers(
     return tuple(numbers)
 
 
+def pull_request_commits(
+    repo: str,
+    number: int,
+    token: str,
+    api_url: str = "https://api.github.com",
+    urlopen: Callable[..., Any] = _urlopen,
+) -> frozenset[str]:
+    """The SHA of every commit of the pull request, over every page (the API lists at most 250)."""
+    root = api_url.rstrip("/")
+    shas: set[str] = set()
+    for url, page in _pages(urlopen, f"{root}/repos/{repo}/pulls/{number}/commits?per_page=100", token, root):
+        if not isinstance(page, list):
+            raise GithubError(f"GET {url}: expected a list of commits")
+        for item in page:
+            sha = item.get("sha") if isinstance(item, dict) else None
+            if not isinstance(sha, str):
+                raise GithubError(f"GET {url}: a commit without a SHA")
+            shas.add(sha)
+    return frozenset(shas)
+
+
 def merged_pull_request(
     repo: str,
     sha: str,
@@ -199,11 +220,11 @@ def list_completed_runs(
     urlopen: Callable[..., Any] = _urlopen,
     *,
     branch: str | None = None,
-    pull_request: int | None = None,
+    head_shas: Collection[str] | None = None,
 ) -> tuple[WorkflowRun, ...]:
     """Every completed run of the workflow, over every page, created on the UTC `day` when given.
 
-    `branch` limits the runs to that head branch and `pull_request` to those the API attaches to that pull request.
+    `branch` limits the runs to that head branch and `head_shas` to those of one of these head commits.
     """
     root = api_url.rstrip("/")
     query = "status=completed"
@@ -220,9 +241,7 @@ def list_completed_runs(
             raise GithubError(f"GET {url}: expected a list of workflow runs")
         for item in items:
             try:
-                if pull_request is not None and pull_request not in {
-                    pr.get("number") for pr in item.get("pull_requests") or []
-                }:
+                if head_shas is not None and item.get("head_sha") not in head_shas:
                     continue
                 runs.append(WorkflowRun.model_validate({k: item.get(k) for k in WorkflowRun.model_fields}))
             except (ValidationError, AttributeError) as exc:
