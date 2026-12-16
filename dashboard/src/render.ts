@@ -866,7 +866,7 @@ function graphContent(
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
     "aria-label",
-    "Dependency graph. Square size is Blast Radius; red ring Failing; bronze double ring Third-Party; dashed edge hidden coupling.",
+    "Dependency graph. Square size is Blast Radius; red ring Failing; double ring Third-Party; dashed edge hidden coupling.",
   );
   // Keyboard route to the same selection the canvas offers.
   const picker = el(doc, "ul", undefined, "component-picker");
@@ -889,7 +889,7 @@ function graphContent(
   const legend = el(
     doc,
     "p",
-    "Square size: Blast Radius. Red solid ring: Failing. Bronze double ring: Third-Party. Dashed edge: hidden coupling.",
+    "Square size: Blast Radius. Red solid ring: Failing. Double ring: Third-Party. Dashed edge: hidden coupling.",
     "legend",
   );
   return {

@@ -24,7 +24,7 @@ Every claim is backed by a record: Experiments inject faults into a deployed est
 ## Operating Context
 
 - GitHub Pages publishes one site: the TypeScript dashboard at the root and a Jinja report at `report/`, both from one `site-data.json` export.
-- Dashboard views: Overview, Dependency graph, Control status and Forecasts.
+- Dashboard views: Tolerance, Changes, Graph and Controls.
 - The pages sit alongside the repository README and the pull request comment from the Resilience Check.
 
 ## Capabilities and Constraints
