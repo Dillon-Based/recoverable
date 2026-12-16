@@ -5,17 +5,49 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recoverable report</title>
 <style>
-body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; padding: 0 1rem; color: #1a1a1a; }
-table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #ddd; }
-[data-status="Passing"] { color: #146c2e; }
-[data-status="Failing"] { color: #b3261e; font-weight: bold; }
-[data-status="Stale"] { color: #8a5a00; }
-[data-status="Untested"] { color: #555; }
-footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
+:root { --bg: #f3ecdc; --panel: #e9dfc8; --fg: #17140f; --muted: #4a3f2e; --accent: #6e5022; --line: #a8874c; --failing: #8c2a1f; --stale: #7a4a00; color-scheme: light; }
+@media screen and (prefers-color-scheme: dark) { :root { --bg: #101013; --panel: #19191d; --fg: #ece4d2; --muted: #bfb5a2; --accent: #e3c88d; --line: #c9a45c; --failing: #ff9d8f; --stale: #f2b85b; color-scheme: dark; } }
+body { background: var(--bg); color: var(--fg); font: 1.125rem/1.55 "EB Garamond", Georgia, serif; margin: 0 auto; max-width: 56rem; padding: 0 1.25rem 3rem; }
+nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--fg); text-decoration: none; font: 700 0.8rem "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2 { font-family: "Bodoni Moda", Didot, "Bodoni 72", serif; font-weight: 400; line-height: 1.15; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); text-align: center; margin: 2rem 0 0.5rem; }
+h1 + p { text-align: center; font-style: italic; padding-bottom: 1.5rem; border-bottom: 3px double var(--accent); }
+h2 { font-size: 1.8rem; margin: 2.5rem 0 0.5rem; }
+h2 small { font-size: 1rem; font-family: "EB Garamond", Georgia, serif; font-style: italic; color: var(--muted); margin-left: 0.75rem; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--line); }
+th { font: 700 0.75rem/1.4 "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); border-bottom: 3px double var(--accent); }
+td:nth-child(3), td:nth-child(5) { overflow-wrap: anywhere; font: 0.875rem/1.7 ui-monospace, Menlo, monospace; }
+[data-status="Failing"] { color: var(--failing); font-weight: 600; }
+[data-status="Stale"] { color: var(--stale); }
+[data-status="Untested"] { color: var(--muted); }
+ul { list-style: none; padding: 0; }
+li { padding: 0.35rem 0; border-top: 1px solid var(--line); }
+footer a, nav a:hover { color: var(--accent); }
+@media (max-width: 34rem) {
+body { font-size: 1rem; }
+table, tbody, tr, td { display: block; }
+thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+tr { border-top: 3px double var(--line); padding: 0.4rem 0; }
+td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: 0.15rem 0; text-align: right; }
+td:nth-child(3) { display: block; text-align: left; white-space: nowrap; }
+td:nth-child(3)::before { display: block; }
+td::before { font: 700 0.75rem/2 "Josefin Sans", Futura, system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); text-align: left; flex: none; }
+td:nth-child(1)::before { content: "Component"; }
+td:nth-child(2)::before { content: "Status"; }
+td:nth-child(3)::before { content: "Latest record"; }
+td:nth-child(4)::before { content: "Recovery"; }
+td:nth-child(5)::before { content: "Recorded at"; }
+}
+footer { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 3px double var(--line); color: var(--muted); font-style: italic; font-size: 0.95rem; }
+@media print { nav { display: none; } }
 </style>
 </head>
 <body>
+<nav aria-label="Site"><a href="../">Recoverable dashboard</a></nav>
 <h1>Recoverable report</h1>
 <p>Coverage: <span data-coverage="overall">{{ site.coverage.text }}</span> Critical Dependencies Passing</p>
 {% for service in site.business_services %}
@@ -27,14 +59,16 @@ footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
 {% else %}
 <p data-disruption="{{ service.id }}" data-lower-bound="false">Measured Disruption Duration: <span data-field="duration">none</span> (no Result yet)</p>
 {% endif %}
+<div class="scroll">
 <table>
-<thead><tr><th>Component</th><th>Status</th><th>Latest record</th><th>Recorded at</th></tr></thead>
+<thead><tr><th>Component</th><th>Status</th><th>Latest record</th><th>Recovery</th><th>Recorded at</th></tr></thead>
 <tbody>
 {% for dependency in service.dependencies %}
-<tr data-service="{{ service.id }}" data-component="{{ dependency.component }}"><td>{{ dependency.component }}</td><td data-status="{{ dependency.status }}">{{ dependency.status }}</td><td>{{ dependency.evidence.record_id if dependency.evidence else "none" }}</td><td>{{ dependency.evidence.recorded_at if dependency.evidence else "none" }}</td></tr>
+<tr data-service="{{ service.id }}" data-component="{{ dependency.component }}"><td>{{ dependency.component }}</td><td data-status="{{ dependency.status }}">{{ dependency.status }}</td><td>{{ dependency.evidence.record_id if dependency.evidence else "none" }}</td><td>{{ dependency.recovery.text if dependency.recovery else "none" }}</td><td>{{ dependency.evidence.recorded_at if dependency.evidence else "none" }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
+</div>
 </section>
 {% endfor %}
 <section data-section="concentration-risks">
@@ -61,6 +95,6 @@ footer { margin-top: 2rem; color: #555; font-size: 0.9rem; }
 <p>None.</p>
 {% endif %}
 </section>
-<footer>Graph basis: {{ site.graph.basis }}; graph as of {{ site.graph.as_of }}; report as of {{ site.as_of }}.</footer>
+<footer>Graph basis: {{ site.graph.basis }}; graph as of {{ site.graph.as_of }}; report as of {{ site.as_of }}. Built by Dillon Heffernan.</footer>
 </body>
 </html>

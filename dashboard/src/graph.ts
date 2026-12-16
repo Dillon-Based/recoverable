@@ -11,16 +11,16 @@ export const NO_COMPONENTS = "No Components in the export";
 const SIZE_MIN = 24;
 const SIZE_PER_SERVICE = 12;
 
-type Palette = { ground: string; chalk: string; muted: string; line: string; failing: string; amber: string };
+type Palette = { bg: string; fg: string; muted: string; line: string; failing: string; accent: string };
 
-// Mirrors the tokens in style.css; used when the stylesheet is not loaded (tests).
+// Mirrors the light tokens in style.css; used when the stylesheet is not loaded (tests).
 const FALLBACK: Palette = {
-  ground: "#0b1730",
-  chalk: "#eef1f7",
-  muted: "#b4bfd6",
-  line: "#3a4d7a",
-  failing: "#ff8a8a",
-  amber: "#f2b85b",
+  bg: "#f3ecdc",
+  fg: "#17140f",
+  muted: "#4a3f2e",
+  line: "#a8874c",
+  failing: "#8c2a1f",
+  accent: "#6e5022",
 };
 
 /** Reads the CSS tokens so the graph and the page share one palette. */
@@ -69,23 +69,25 @@ export function graphStyle(colors: Palette = FALLBACK): StylesheetJson {
       style: {
         width: "data(size)",
         height: "data(size)",
-        "background-color": colors.chalk,
+        "background-color": colors.fg,
+        shape: "rectangle",
         "border-width": 1,
         "border-style": "solid",
         "border-color": colors.line,
         label: "data(id)",
-        color: colors.chalk,
+        color: colors.fg,
+        "font-family": "Josefin Sans, system-ui, sans-serif",
         "font-size": 12,
         "text-valign": "bottom",
         "text-margin-y": 6,
-        "text-background-color": colors.ground,
+        "text-background-color": colors.bg,
         "text-background-opacity": 0.8,
         "text-background-padding": "2px",
       },
     },
     {
       selector: "node.third-party",
-      style: { "border-width": 4, "border-style": "double", "border-color": colors.amber },
+      style: { "border-width": 4, "border-style": "double", "border-color": colors.accent },
     },
     {
       selector: "node.failing",
@@ -93,11 +95,11 @@ export function graphStyle(colors: Palette = FALLBACK): StylesheetJson {
     },
     {
       selector: "node.failing.third-party",
-      style: { "outline-width": 3, "outline-style": "solid", "outline-color": colors.amber, "outline-offset": 1 },
+      style: { "outline-width": 3, "outline-style": "solid", "outline-color": colors.accent, "outline-offset": 1 },
     },
     {
       selector: "node:selected",
-      style: { "underlay-color": colors.chalk, "underlay-opacity": 0.25, "underlay-padding": 6 },
+      style: { "underlay-color": colors.accent, "underlay-opacity": 0.25, "underlay-padding": 6 },
     },
     {
       selector: "edge",

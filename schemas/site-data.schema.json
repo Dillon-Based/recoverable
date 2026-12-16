@@ -252,6 +252,16 @@
             }
           ]
         },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "status": {
           "enum": [
             "Untested",
@@ -266,7 +276,8 @@
       "required": [
         "component",
         "status",
-        "evidence"
+        "evidence",
+        "recovery"
       ],
       "title": "DependencyView",
       "type": "object"
@@ -948,6 +959,31 @@
         "record_ids"
       ],
       "title": "Money",
+      "type": "object"
+    },
+    "RecoveryView": {
+      "additionalProperties": false,
+      "description": "The Disruption Duration of one Dependency's latest Result, for the Business Service that lists it.\n\n`lower_bound` is set when the Experiment aborted; `text` is the display form, to one decimal place.",
+      "properties": {
+        "lower_bound": {
+          "title": "Lower Bound",
+          "type": "boolean"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds",
+        "lower_bound",
+        "text"
+      ],
+      "title": "RecoveryView",
       "type": "object"
     },
     "SecondsRange": {

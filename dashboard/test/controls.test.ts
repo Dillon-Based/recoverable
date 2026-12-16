@@ -76,10 +76,10 @@ describe("control status view", () => {
 
   it("opens from the rail", () => {
     render(root, fixture("controls"));
-    const entry = button(views(root), "Control status");
+    const entry = button(views(root), "Controls");
     expect(entry.closest("li")?.getAttribute("aria-disabled")).toBeNull();
     entry.click();
     expect(root.querySelector("h1")?.textContent).toBe("Control status");
-    expect(currentView(root)).toBe("Control status");
+    expect(currentView(root)).toBe("Controls");
   });
 });

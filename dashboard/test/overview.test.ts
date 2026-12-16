@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
-import { render, renderLoading, STATUS_MARKS } from "../src/render";
-import { currentView, detail, region, views } from "./support/dom";
+import { DECISIONS, HEADLINES, headline, render, renderLoading, STATUS_MARKS } from "../src/render";
+import { currentView, region, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
@@ -18,14 +18,14 @@ beforeEach(() => {
 const texts = (sel: string) => [...root.querySelectorAll(sel)].map((n) => n.textContent);
 
 describe("overview", () => {
-  it("renders the shell: rail, figures strip, content, detail panel", () => {
+  it("renders the shell: masthead views, drawing, figures, no detail panel", () => {
     render(root, fixture("overview"));
     expect(views(root)).not.toBeNull();
     expect(region(root, "Coverage")).not.toBeNull();
     expect(region(root, "Concentration Risks")).not.toBeNull();
     expect(root.querySelectorAll("main")).toHaveLength(1);
-    expect(detail(root)).not.toBeNull();
-    expect(currentView(root)).toBe("Overview");
+    expect(root.querySelector('aside[aria-label="Detail"]')).toBeNull();
+    expect(currentView(root)).toBe("Tolerance");
   });
 
   it("[8.4:AC-1] shows all four marks, distinct, with date and record id of evidence", () => {
@@ -64,6 +64,51 @@ describe("overview", () => {
     expect(new Set(texts(".dependency .status"))).toEqual(new Set(["Untested"]));
     expect(new Set(texts(".dependency .date"))).toEqual(new Set([""]));
     expect(root.querySelector(".disruption")?.textContent).toBe("Not measured");
+  });
+
+  it("draws each recovery against the Impact Tolerance and counts the Components past it", () => {
+    const data = fixture("overview");
+    const tolerance = data.business_services[0].impact_tolerance.seconds;
+    for (const dep of data.business_services.flatMap((s) => s.dependencies)) {
+      if (dep.recovery) dep.recovery = { seconds: 1, lower_bound: false, text: "1 s" };
+    }
+    expect(headline(data)).toBe(HEADLINES.inside);
+    const slow = data.business_services[0].dependencies.find((d) => d.recovery)!;
+    slow.recovery = { seconds: tolerance + 1, lower_bound: false, text: `${tolerance + 1} s` };
+    expect(headline(data)).toBe(HEADLINES.one);
+    render(root, data);
+    expect(texts(".dependency.past .component")).toEqual([slow.component]);
+    expect(texts(".dependency.past .recovery")).toEqual([slow.recovery.text]);
+  });
+
+  it("says nothing has been measured, and draws no bar, on an empty ledger", () => {
+    const data = fixture("empty-ledger");
+    expect(headline(data)).toBe(HEADLINES.none);
+    render(root, data);
+    expect(root.querySelectorAll(".bar")).toHaveLength(0);
+    expect(root.querySelector(".worth")).toBeNull();
+  });
+
+  it("shows the four decisions once each, on this view only", () => {
+    const data = fixture("overview");
+    render(root, data);
+    expect(texts(".plaque h3")).toEqual(DECISIONS.map((d) => d.topic));
+    for (const view of ["graph", "controls", "forecasts"] as const) {
+      render(root, data, { view, headless: true });
+      expect(root.querySelectorAll(".plaque"), view).toHaveLength(0);
+    }
+  });
+
+  it("opens each other view from an entrance that says what is in it", () => {
+    const data = fixture("overview");
+    render(root, data);
+    expect(texts(".entrance-name")).toEqual(["Controls", "Changes", "Graph"]);
+    const evidenced = data.controls.filter((c) => c.status === "Evidenced").length;
+    if (data.controls.length) {
+      expect(texts(".entrance-line")[0]).toBe(`${evidenced} of ${data.controls.length} mapped controls have evidence`);
+    }
+    root.querySelector<HTMLButtonElement>(".entrance")!.click();
+    expect(root.querySelector(".view-controls")).not.toBeNull();
   });
 
   it("shows the loading state", () => {
