@@ -103,7 +103,9 @@ describe("forecasts view", () => {
 
   it("says there is no Impact Tolerance when the breaches are null", () => {
     open();
-    for (const row of rows("PR #41 cost")) {
+    const priced = rows("PR #41 cost");
+    expect(priced).toHaveLength(2);
+    for (const row of priced) {
       expect(row.querySelectorAll(".breach")[1].textContent).toBe(NO_TOLERANCE);
     }
   });

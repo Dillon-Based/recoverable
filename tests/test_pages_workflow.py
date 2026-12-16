@@ -46,7 +46,9 @@ def test_the_token_has_only_contents_read_pages_write_and_id_token_write(text: s
         ("pages", "write"),
         ("id-token", "write"),
     ]
-    assert all(_child(job, "permissions", 4) is None for job in _jobs(_lines(text)).values())
+    jobs = _jobs(_lines(text))
+    assert set(jobs) == {"build", "deploy"}
+    assert all(_child(job, "permissions", 4) is None for job in jobs.values())
 
 
 @pytest.mark.p1

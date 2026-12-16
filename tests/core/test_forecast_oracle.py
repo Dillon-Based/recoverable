@@ -60,6 +60,14 @@ def test_the_oracle_recomputes_every_breach_from_its_duration_and_the_base_toler
     result = _mixed(tolerances=tolerances)
     by_id = {record.record_id: record for record in MIXED_RECORDS}
     as_json = json.loads(canonical_json_bytes(result.model_dump(mode="json")))
+    assert [(e["business_service"], e["component"]) for e in as_json["durations"]] == [
+        ("make-a-payment", "card-network"),
+        ("make-a-payment", "config-svc"),
+        ("make-a-payment", "postgres"),
+        ("make-a-payment", "redis"),
+        ("view-balance", "config-svc"),
+        ("view-balance", "postgres"),
+    ]
     for entry in as_json["durations"]:
         tolerance = tolerances.get(entry["business_service"])
         assert entry["impact_tolerance_s"] == tolerance

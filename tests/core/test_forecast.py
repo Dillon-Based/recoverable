@@ -24,6 +24,7 @@ from tests.support.forecast import (
     forecast,
 )
 
+POSTGRES_PAIRS = [("make-a-payment", "postgres"), ("view-balance", "postgres")]
 POSTGRES_ID = "01M95KKAG0F1XT0RE00000000J"  # full-coverage-one-failed: postgres, 12 s, both Results 180 s
 ABORTED_ID = "01M95KKAG0F1XT0RE00000000N"  # one-aborted-result: postgres, aborted at 359 s
 
@@ -83,7 +84,9 @@ def test_a_zero_second_anchor_gives_zero_with_the_no_impact_note():
         started=datetime(2026, 12, 6, 11, 58, tzinfo=UTC),
         durations={"make-a-payment": 0.0, "view-balance": 0.0},
     )
-    for entry in forecast("postgres", records=(*FULL, calm)).durations:
+    result = forecast("postgres", records=(*FULL, calm))
+    assert list(_by_pair(result)) == POSTGRES_PAIRS
+    for entry in result.durations:
         assert (entry.contained.low_s, entry.contained.high_s) == (0.0, 0.0)
         assert entry.contained.source.label == "measured" and entry.contained.source.record_id == calm.record_id
         assert entry.contained.source.note == NO_CUSTOMER_IMPACT
@@ -92,7 +95,9 @@ def test_a_zero_second_anchor_gives_zero_with_the_no_impact_note():
 @pytest.mark.covers("14.3:verify")
 def test_an_aborted_anchor_is_a_lower_bound_widened_to_the_abort_ceiling():
     # Both Results have a 180 s Impact Tolerance, so the abort ceiling is min(2 x 180, 600) = 360 s.
-    for entry in forecast("postgres", records=(*FULL, *ABORTED)).durations:
+    result = forecast("postgres", records=(*FULL, *ABORTED))
+    assert list(_by_pair(result)) == POSTGRES_PAIRS
+    for entry in result.durations:
         assert (entry.contained.low_s, entry.contained.high_s) == (359.0, 360.0)
         assert entry.contained.source.label == "lower bound (aborted)"
         assert entry.contained.source.record_id == ABORTED_ID
@@ -157,7 +162,13 @@ def test_an_untested_pair_of_an_anchored_component_is_still_unmeasured():
 
 @pytest.mark.covers("14.3:verify")
 def test_likely_is_one_probe_interval_plus_alerting_plus_rollback_labelled_assumed():
-    for entry in forecast("postgres", "config-svc", head=config_svc_graph("view-balance")).durations:
+    result = forecast("postgres", "config-svc", head=config_svc_graph("view-balance"))
+    assert list(_by_pair(result)) == [
+        ("make-a-payment", "postgres"),
+        ("view-balance", "config-svc"),
+        ("view-balance", "postgres"),
+    ]
+    for entry in result.durations:
         assert (entry.likely.low_s, entry.likely.high_s) == (1 + 20 + 100, 1 + 90 + 400)
         assert entry.likely.source.model_dump() == {
             "label": "assumed",
@@ -169,7 +180,9 @@ def test_likely_is_one_probe_interval_plus_alerting_plus_rollback_labelled_assum
 
 @pytest.mark.covers("14.3:verify")
 def test_bad_is_the_anchor_abort_ceiling_times_the_fix_forward_multiplier():
-    for entry in forecast("postgres").durations:
+    result = forecast("postgres")
+    assert list(_by_pair(result)) == POSTGRES_PAIRS
+    for entry in result.durations:
         assert (entry.bad.low_s, entry.bad.high_s) == (360.0 * 2, 360.0 * 5)
         assert entry.bad.source.model_dump() == {
             "label": "assumed",
@@ -206,7 +219,9 @@ def test_each_scenario_runs_past_the_base_tolerance_by_its_duration_less_the_tol
 
 @pytest.mark.covers("14.4:verify")
 def test_a_duration_within_tolerance_is_zero_seconds_beyond_it():
-    for entry in forecast("postgres").durations:  # measured 12 s against 180 s
+    result = forecast("postgres")
+    assert list(_by_pair(result)) == POSTGRES_PAIRS
+    for entry in result.durations:  # measured 12 s against 180 s
         assert entry.beyond_tolerance is not None
         assert (entry.beyond_tolerance.contained.low_s, entry.beyond_tolerance.contained.high_s) == (0.0, 0.0)
 

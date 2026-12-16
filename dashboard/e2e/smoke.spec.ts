@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 type SiteData = { coverage: { text: string }; forecasts: unknown[] };
@@ -7,6 +8,12 @@ async function siteData(page: Page, path: string): Promise<SiteData> {
   expect(response.status(), path).toBe(200);
   return (await response.json()) as SiteData;
 }
+
+// Counted from the committed ledger, not from the export under test. CI adds records over time.
+const committedForecasts = readdirSync(new URL("../../evidence/ledger", import.meta.url), {
+  recursive: true,
+  encoding: "utf8",
+}).filter((name) => name.includes("-forecast-")).length;
 
 test.describe("built site smoke", () => {
   test("[8.1:AC-1] the dashboard renders the exported Coverage once its data has loaded", async ({ page }) => {
@@ -40,11 +47,9 @@ test.describe("built site smoke", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Forecasts" })).toBeVisible();
     const panel = page.getByRole("region", { name: "Forecasts", exact: true });
     await expect(panel.getByText("Experiments stand in for incidents")).toBeVisible();
-    if (exported.forecasts.length === 0) {
-      await expect(panel.getByText("No Change Forecast Records in the export")).toBeVisible();
-    } else {
-      await expect(panel.locator("article.forecast")).toHaveCount(exported.forecasts.length);
-    }
+    expect(committedForecasts).toBeGreaterThan(0);
+    expect(exported.forecasts).toHaveLength(committedForecasts);
+    await expect(panel.locator("article.forecast")).toHaveCount(committedForecasts);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 

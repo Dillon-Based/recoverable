@@ -68,6 +68,7 @@ def test_a_base_without_the_optional_inputs_still_loads(tmp_path: Path) -> None:
         None,
         None,
     )
+    assert set(inputs.base_catalog.services) == {"make-a-payment", "view-balance"}
     assert all(s.impact_tolerance is None for s in inputs.base_catalog.services.values())
 
 
@@ -129,6 +130,7 @@ def test_only_the_incomplete_catalog_accepts_a_business_service_without_probe_or
     catalog.write_text(_without_probe_and_tolerance(CATALOG.read_text(encoding="utf-8")), encoding="utf-8")
 
     incomplete = load_inputs(incomplete_catalog=catalog).incomplete_catalog
+    assert set(incomplete.services) == {"make-a-payment", "view-balance"}
     assert all(s.probe is None and s.impact_tolerance is None for s in incomplete.services.values())
     with pytest.raises(UnusableInput) as raised:
         load_inputs(catalog=catalog)

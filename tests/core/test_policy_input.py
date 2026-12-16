@@ -80,7 +80,7 @@ def test_concentration_risks_equal_core_graph_for_the_same_graphs():
 
     risks = build(GRAPH, GRAPH, CATALOG, AS_OF)["concentration_risks"]
     for side in ("base", "proposed"):
-        assert tuple(risks[side]) == concentration_risks(GRAPH)
+        assert tuple(risks[side]) == concentration_risks(GRAPH) == ("api", "ledger-svc", "postgres")
         for component, services in risks[side].items():
             critical = {d.business_service for d in GRAPH.dependencies if d.critical and d.component == component}
             assert services == sorted(critical) and len(services) >= 2

@@ -35,6 +35,7 @@ describe("overview", () => {
     expect(new Set(texts(".mark"))).toEqual(new Set(Object.values(STATUS_MARKS)));
     expect(new Set(Object.values(STATUS_MARKS)).size).toBe(4);
     const items = [...root.querySelectorAll("li.dependency")];
+    expect(items).toHaveLength(deps.length);
     items.forEach((item, i) => {
       const ev = deps[i].evidence;
       expect(item.querySelector(".date")?.textContent).toBe(ev ? ev.recorded_at.slice(0, 10) : "");

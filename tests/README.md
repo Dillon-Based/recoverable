@@ -93,7 +93,7 @@ The recorder preserves the command's exit status and keeps other producers' rows
 tests/
   conftest.py         fixtures: repo_root, graph_json, repo_map (the Control Map in controls/), as_of (fixed UTC instant), new_id (deterministic ULIDs); live guard
   builders.py         test-data builders with overrides (Catalog models; graph.json shapes and fixture Graphs, Control links, Results) and shared domain values
-  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, policies.py, forecast.py, otlp.py, ledger_sql.py
+  support/            pure helpers the fixtures wrap: ids.py, git_repo.py, repo_guards.py, plans.py, policies.py, forecast.py, otlp.py, ledger_sql.py, waiting.py
   fakes/              port doubles: Experiment (fake injector, clock, scripted Probes, tag reader; B-2) and the Resilience Check's PolicyEvaluator
   fixtures/           scrubbed corpus from `make fixtures` (plan JSON, state, OTLP); B-1, epic-sample-estate
     controls/         an extra Framework file, to show that adding one is data only

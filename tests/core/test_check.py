@@ -559,19 +559,23 @@ CONTROLS = f"\nExpected controls (advisory):\n\n- `{CANARY.policy_id}` (advisory
 
 @pytest.mark.covers("14.6:AC-2", "14.6:verify")
 @pytest.mark.parametrize(
-    ("head", "findings"),
-    [(BASE, ()), (HEAD, (ADVISORY,))],
+    ("head", "findings", "opening", "has_policy_findings"),
+    [
+        (BASE, (), f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n", False),
+        (HEAD, (ADVISORY,), f"{MARKER}\n\n## Runbook Diffs\n\n", True),
+    ],
     ids=["graph-unchanged", "graph-change-and-findings"],
 )
-def test_tier_control_findings_end_the_forecast_section_and_change_nothing_before_it(head, findings):
+def test_tier_control_findings_end_the_forecast_section_and_change_nothing_before_it(
+    head, findings, opening, has_policy_findings
+):
     without = assess_forecast(head, findings=findings)
     with_controls = assess_forecast(head, findings=(*findings, CANARY))
 
     assert with_controls.comment == without.comment + CONTROLS
     assert CANARY in with_controls.findings and not with_controls.gates
-    if head is BASE:
-        assert with_controls.comment.startswith(f"{MARKER}\n{NO_CHANGE}\n{FORECAST}{SCORES_THE_PLAN}\n\n")
-        assert "## Policy Findings" not in with_controls.comment
+    assert with_controls.comment.startswith(opening)
+    assert ("## Policy Findings" in with_controls.comment) is has_policy_findings
 
 
 @pytest.mark.covers("14.6:verify")
