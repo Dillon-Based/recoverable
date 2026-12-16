@@ -190,7 +190,9 @@ run_demo() {
   uv run recoverable forecast --what-if
   step="report"
   # The dashboard at site/ and the report at site/report/, both from one site-data.json; as_of is now
-  # because the new records are newer than HEAD.
+  # because the new records are newer than HEAD. `date` drops the fraction of a second, so wait one first: a record written
+  # in the current second would otherwise be later than `as_of` and missing from the report.
+  sleep 1
   ./scripts/build-pages.sh --as-of "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
   # What the run must have left: new records, regenerated Runbooks, a built report and dashboard.

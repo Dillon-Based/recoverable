@@ -89,6 +89,8 @@ _NEAR_MISSES = [
     _near("role/hand-made", "iam:role"),
     _near("role/managed/Hand", "iam:role"),
     _near("policy/Hand", "iam:policy"),
+    _near("alias/hand-made", "kms:alias"),
+    _near("organization/o-handmade00", "organizations:organization"),
     _near("vpc/vpc-0d001bce5c1310d0a0", "ec2:vpc"),
     _near("subnet/subnet-0d0897dc74dc19df7a", "ec2:subnet"),
     _near("workgroup/hand-made", "athena:workgroup"),

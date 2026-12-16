@@ -6,6 +6,7 @@ import fcntl
 import json
 import os
 import re
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -14,8 +15,39 @@ SCHEMA_VERSION = "0.1.0"
 INITIATIVE = "recoverable"
 PRODUCER = "make test-live (pytest live results plugin)"
 STATUSES = ("pass", "fail", "blocked", "skipped")
+_LEDGER = Path("evidence/ledger")
+# What `make demo` rewrites in the checkout. It is what a run observed, not the code it ran.
+_GENERATED = ("state/graph.json", "state/observed.json", "what-if/redis-fallback-forecast.json")
 _COVERS = re.compile(r"^(\d+)\.(\d+):(AC-\d+|verify)$")
 _LEGACY_NODEID = re.compile(r"^`([^`]+)` ")
+
+
+def code_changes(root: Path, *, untracked: bool) -> list[str]:
+    """Uncommitted paths under `root` that stop a live observation being attributed to HEAD.
+
+    A demo's own outputs do not: the generated files, the Runbooks and new ledger records.
+    Editing or deleting a committed ledger record does. Raises CalledProcessError outside git.
+    """
+
+    def git(*args: str) -> list[str]:
+        out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
+        return [path for path in out.split("\0") if path]
+
+    changed = set(git("diff", "--name-only", "--no-renames", "-z", "HEAD"))
+    if untracked:
+        changed |= set(git("ls-files", "-z", "--others", "--exclude-standard"))
+    rewritten = set(
+        git("diff", "--name-only", "--no-renames", "--diff-filter=DMTUXB", "-z", "HEAD", "--", str(_LEDGER))
+    )
+    return sorted(rewritten | {path for path in changed if not _is_run_output(Path(path))})
+
+
+def _is_run_output(path: Path) -> bool:
+    return (
+        path.as_posix() in _GENERATED
+        or (path.parent == Path("runbooks") and path.suffix == ".md")
+        or (path.is_relative_to(_LEDGER) and path.suffix == ".jsonl")
+    )
 
 
 def requirement_id(covers_id: str) -> str:

@@ -6,7 +6,7 @@ exclusions:
   - reason: bootstrap layer, which outlives the estate
     tag: {key: "recoverable:layer", value: bootstrap}
   - reason: bootstrap identities; Resource Explorer does not show IAM tags
-    resource: 'role/recoverable-(check|experiment|fis-experiment)'
+    resource: 'role/recoverable-(check|experiment|fis-experiment|forecast)'
   - reason: belongs to another project in this account
     tag: {key: project}
   - reason: belongs to another project in this account (IAM roles carry no tags in the index)
@@ -30,6 +30,10 @@ exclusions:
     resource: 'role/managed/(AWSManagedBudgetsSpendLimitManagementRole|AWSManagedIdCManagementRole|AWSManagedSettingsAdminRole|AWSManagedSettingsReadOnlyRole|AccountFullAccessRole)'
   - reason: AWS managed IAM policy
     resource: 'policy/(AmazonSSMManagedInstanceCore|service-role/AmazonECSTaskExecutionRolePolicy)'
+  - reason: AWS makes these aliases for its own managed keys
+    resource: 'alias/aws/.*'
+  - reason: the account's AWS Organization, not part of the estate
+    resource: 'organization/o-e5ws1lozr7'
   - reason: default VPC of the account, with its networking
     resource: '(vpc/vpc-0d001bce5c1310d0a|internet-gateway/igw-0ed15573c98ec0c24|dhcp-options/dopt-02cfc8afc287da510|route-table/rtb-0bbede15823e3636b|network-acl/acl-0f5d7f3e93af01739|security-group/sg-0eb8c10f57c7d014f)'
   - reason: default VPC subnet

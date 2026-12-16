@@ -38,4 +38,6 @@ def test_live_discovery_lists_no_managed_or_excluded_resource(tmp_path: Path) ->
     )
 
     # A resource made by hand in the console is the only thing that may appear.
-    assert [f"{r.type} {r.id}" for r in found] == []
+    # The message is what the live results record keeps, so it names every resource.
+    names = [f"{r.type} {r.id}" for r in found]
+    assert not names, "unmanaged: " + "; ".join(names)
