@@ -1,7 +1,7 @@
 # Runbook: Make a payment
 
 - Business Service: `make-a-payment`
-- As of: 2026-12-16T14:33:26Z
+- As of: 2026-12-16T16:51:52Z
 - Graph: state, as of 2026-12-16T14:17:52Z
 
 ## Impact Tolerance
@@ -16,7 +16,7 @@
 
 - `api`
   - Dependency Status: Passing
-  - Latest Result: 2026-12-16, Disruption Duration 0.0 s, record `01M9ZKQ254093NXPFE1EM2JN6V`
+  - Latest Result: 2026-12-16, Disruption Duration 4.0 s, record `01M9ZW5JXS9F3QAH1507TRRRBT`
   - Recovery steps:
     1. Check the `recoverable-api` ECS service: it runs two tasks, so one failed task leaves the other serving while ECS replaces it.
     2. If both tasks are down, find the stopped-task reason in the `/recoverable/api` log group and force a new deployment of the service.
