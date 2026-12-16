@@ -31,22 +31,26 @@
         {
           "component": "api",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         },
         {
           "component": "postgres",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         },
         {
           "component": "redis",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         },
         {
           "component": "card-network",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         }
       ]
     }

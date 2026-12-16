@@ -41,10 +41,22 @@ class Evidence(_Frozen):
     recorded_at: UtcDatetime
 
 
+class RecoveryView(_Frozen):
+    """The Disruption Duration of one Dependency's latest Result, for the Business Service that lists it.
+
+    `lower_bound` is set when the Experiment aborted; `text` is the display form, to one decimal place.
+    """
+
+    seconds: float
+    lower_bound: bool
+    text: str
+
+
 class DependencyView(_Frozen):
     component: KebabId
     status: Status
     evidence: Evidence | None
+    recovery: RecoveryView | None  # None when the Dependency has no Result yet
 
 
 class ImpactToleranceView(_Frozen):

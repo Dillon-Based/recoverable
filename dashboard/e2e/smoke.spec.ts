@@ -38,14 +38,14 @@ test.describe("built site smoke", () => {
     await expect(page.locator('[data-coverage="overall"]')).toHaveText(exported.coverage.text);
   });
 
-  test("[15.6:AC-1][15.6:verify] the rail opens Forecasts with the stand-in banner", async ({ page }) => {
+  test("[15.6:AC-1][15.6:verify] the rail opens Changes with the stand-in banner", async ({ page }) => {
     const exported = await siteData(page, "/data/site-data.json");
 
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Forecasts" }).click();
+    await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Changes" }).click();
 
-    await expect(page.getByRole("heading", { level: 1, name: "Forecasts" })).toBeVisible();
-    const panel = page.getByRole("region", { name: "Forecasts", exact: true });
+    await expect(page.getByRole("heading", { level: 1, name: "What each change puts at risk" })).toBeVisible();
+    const panel = page.getByRole("region", { name: "Changes", exact: true });
     await expect(panel.getByText("Experiments stand in for incidents")).toBeVisible();
     expect(committedForecasts).toBeGreaterThan(0);
     expect(exported.forecasts).toHaveLength(committedForecasts);

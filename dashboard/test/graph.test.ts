@@ -4,7 +4,7 @@ import cytoscape from "cytoscape";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SiteData } from "../src/generated/site-data";
 import { componentDetail, graphElements, graphStyle, mountGraph } from "../src/graph";
-import { render } from "../src/render";
+import { headline, render } from "../src/render";
 import { button, currentView, detail, image, views } from "./support/dom";
 
 function fixture(name: string): SiteData {
@@ -87,12 +87,12 @@ describe("graph model", () => {
     };
     const norm = (v: string) => v.replace(/\s/g, "");
     const cy = model(data);
-    expect(norm(cy.getElementById("redis").style("border-color"))).toBe(rgb("#ff8a8a"));
-    expect(norm(cy.getElementById("card-network").style("border-color"))).toBe(rgb("#f2b85b"));
+    expect(norm(cy.getElementById("redis").style("border-color"))).toBe(rgb("#8c2a1f"));
+    expect(norm(cy.getElementById("card-network").style("border-color"))).toBe(rgb("#6e5022"));
     const copy = structuredClone(data);
     copy.business_services[0].dependencies.find((d) => d.component === "card-network")!.status = "Failing";
     const both = model(copy).getElementById("card-network");
-    expect(norm(both.style("outline-color"))).toBe(rgb("#f2b85b"));
+    expect(norm(both.style("outline-color"))).toBe(rgb("#6e5022"));
   });
 
   it("builds nothing for an empty export", () => {
@@ -126,8 +126,8 @@ describe("graph view", () => {
 
   it("[8.5:AC-2] switches from the rail and fills the panel on selection", () => {
     render(root, data, { headless: true });
-    button(views(root), "Dependency graph").click();
-    expect(currentView(root)).toBe("Dependency graph");
+    button(views(root), "Graph").click();
+    expect(currentView(root)).toBe("Graph");
     const picker = [...root.querySelectorAll<HTMLButtonElement>(".component-picker button")];
     expect(picker).toHaveLength(data.components.length);
     picker.find((b) => b.textContent === "postgres")!.click();
@@ -158,13 +158,13 @@ describe("graph view", () => {
     expect(root.querySelector(".empty")?.textContent).toBe("No Components in the export");
   });
 
-  it("returns to Overview from the graph view", () => {
+  it("returns to Tolerance from the graph view", () => {
     render(root, data, { view: "graph", headless: true });
     expect(image(root, "Dependency graph")).not.toBeNull();
-    button(views(root), "Overview").click();
-    expect(root.querySelector("h1")?.textContent).toBe("Overview");
+    button(views(root), "Tolerance").click();
+    expect(root.querySelector("h1")?.textContent).toBe(headline(data));
     expect(image(root, "Dependency graph")).toBeNull();
-    expect(currentView(root)).toBe("Overview");
+    expect(currentView(root)).toBe("Tolerance");
   });
 
   it("shows the empty prompt again when the selection is cleared", () => {

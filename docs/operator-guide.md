@@ -336,7 +336,7 @@ A merge is recorded when a `forecast` record committed under `evidence/ledger` o
 
 Both sides are scored by the same code as the Resilience Check, once with the ledger alone and once with the hypothetical record laid over it, so the with-fallback side has `redis` Passing and can have a lower Change Risk Tier, failure probability and weights. The difference is the expected cost without less the expected cost with, taken at the low inputs and at the high inputs. It needs Conftest and no AWS or GitHub access, and it takes no `pending`, `--merge-commit`, plans or `--as-of`. The same files give the same bytes; Experiment Records after `as_of` change nothing, while a change to `cost-model.yaml`, `policies/`, `state/observed.json` or `services.yaml` can, so run it again and commit the result (`make demo` does). It exits 1 naming the path, writing nothing, for a missing or malformed input, or when a ledger `redis` record at or before `as_of` is newer than the hypothetical one.
 
-`recoverable report` reads the comparison (`--fallback`, default `what-if/redis-fallback-forecast.json`) into the export's `fallback` field, labelling the with-fallback duration `hypothetical`; the dashboard's Forecasts view shows it above the records. A missing file gives `fallback: null`, a malformed one exits 1 naming it, and no other exported field depends on it.
+`recoverable report` reads the comparison (`--fallback`, default `what-if/redis-fallback-forecast.json`) into the export's `fallback` field, labelling the with-fallback duration `hypothetical`; the dashboard's Changes view shows it above the records. A missing file gives `fallback: null`, a malformed one exits 1 naming it, and no other exported field depends on it.
 
 ### Automatic forecast backfill
 

@@ -82,11 +82,11 @@ describe("pipeline SLO panel contrast", () => {
   // Text colours (`color:`) in the .slo rules only; borders and fills are not text.
   const used = new Set<string>();
   for (const rule of css.matchAll(/(\.slo[^{]*)\{([^}]*)\}/g)) {
-    for (const m of rule[2].matchAll(/(?:^|[\s;])color:\s*var\(--([a-z]+)\)/g)) used.add(m[1]);
+    for (const m of rule[2].matchAll(/(?:^|[\s;])color:\s*var\(--([a-z-]+)\)/g)) used.add(m[1]);
   }
   it("uses at least one colour token", () => expect(used.size).toBeGreaterThan(0));
   for (const name of used) {
-    for (const bg of ["ground", "panel"]) {
+    for (const bg of ["bg", "panel"]) {
       it(`${name} on ${bg} meets AA`, () => {
         expect(contrastRatio(tokens[name], tokens[bg])).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
       });

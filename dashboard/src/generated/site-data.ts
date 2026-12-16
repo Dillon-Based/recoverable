@@ -7,18 +7,21 @@ export type Total = number;
 export type Component = string;
 export type RecordId = string;
 export type RecordedAt = string;
+export type LowerBound = boolean;
+export type Seconds = number;
+export type Text1 = string;
 export type Status = "Untested" | "Passing" | "Failing" | "Stale";
 export type Dependencies = DependencyView[];
 export type Component1 = string;
-export type LowerBound = boolean;
+export type LowerBound1 = boolean;
 export type RecordId1 = string;
 export type RecordedAt1 = string;
-export type Seconds = number;
-export type Text1 = string;
-export type Id = string;
-export type Label = string;
 export type Seconds1 = number;
 export type Text2 = string;
+export type Id = string;
+export type Label = string;
+export type Seconds2 = number;
+export type Text3 = string;
 export type Name = string;
 export type BusinessServices = BusinessServiceView[];
 export type BlastRadius = string[];
@@ -81,9 +84,9 @@ export type RecordId3 = string | null;
 export type BusinessService2 = string;
 export type Component4 = string;
 export type ImpactToleranceS1 = number | null;
-export type LowerBound1 = boolean;
+export type LowerBound2 = boolean;
 export type RecordId4 = string;
-export type Seconds2 = number;
+export type Seconds3 = number;
 export type StartedAt = string;
 export type Measured = MeasuredView[];
 export type Pairs1 = ForecastPairView[];
@@ -137,11 +140,22 @@ export interface Coverage {
 export interface DependencyView {
   component: Component;
   evidence: Evidence | null;
+  recovery: RecoveryView | null;
   status: Status;
 }
 export interface Evidence {
   record_id: RecordId;
   recorded_at: RecordedAt;
+}
+/**
+ * The Disruption Duration of one Dependency's latest Result, for the Business Service that lists it.
+ *
+ * `lower_bound` is set when the Experiment aborted; `text` is the display form, to one decimal place.
+ */
+export interface RecoveryView {
+  lower_bound: LowerBound;
+  seconds: Seconds;
+  text: Text1;
 }
 /**
  * The measured Disruption Duration of a Business Service's latest Result.
@@ -151,19 +165,19 @@ export interface Evidence {
  */
 export interface DisruptionView {
   component: Component1;
-  lower_bound: LowerBound;
+  lower_bound: LowerBound1;
   record_id: RecordId1;
   recorded_at: RecordedAt1;
-  seconds: Seconds;
-  text: Text1;
+  seconds: Seconds1;
+  text: Text2;
 }
 /**
  * A Business Service's Impact Tolerance; `text` is the display form, such as `180 s`.
  */
 export interface ImpactToleranceView {
   label: Label;
-  seconds: Seconds1;
-  text: Text2;
+  seconds: Seconds2;
+  text: Text3;
 }
 /**
  * A Component of the graph and its Blast Radius: every Business Service that depends on it, critically or not.
@@ -348,9 +362,9 @@ export interface BeyondTolerance {
  * One later Experiment Record's Result for a pair; `lower_bound` is set when that Result aborted.
  */
 export interface MeasuredView {
-  lower_bound: LowerBound1;
+  lower_bound: LowerBound2;
   record_id: RecordId4;
-  seconds: Seconds2;
+  seconds: Seconds3;
   started_at: StartedAt;
 }
 export interface GraphStamp {
