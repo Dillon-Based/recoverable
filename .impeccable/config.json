@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-12-16T18:47:18.447Z",
         "reason": "user asked for the styling to extend heffernan.dev: ivory #f3ecdc is that site's page token (its DESIGN.md colors.ivory)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "garamond\",georgia,serif",
+        "files": [
+          "site/report/index.html"
+        ],
+        "createdAt": "2026-12-16T18:56:19.228Z",
+        "reason": "agent: false positive; the report's EB Garamond / Josefin Sans fallback stack, both declared in DESIGN.md typography"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sans\",futura,system-ui,sans-serif",
+        "files": [
+          "site/report/index.html"
+        ],
+        "createdAt": "2026-12-16T18:56:19.240Z",
+        "reason": "agent: false positive; the report's EB Garamond / Josefin Sans fallback stack, both declared in DESIGN.md typography"
       }
     ]
   }
