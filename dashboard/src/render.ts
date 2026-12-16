@@ -2,6 +2,7 @@ import type {
   ComponentRisk,
   ControlView,
   DependencyView,
+  FallbackPairView,
   FallbackSideView,
   FallbackView,
   ForecastCostView,
@@ -410,6 +411,18 @@ function table(doc: Document, label: string, headings: string[], rows: HTMLTable
   return wrap;
 }
 
+function rowHeader(doc: Document, text: string): HTMLTableCellElement {
+  const cell = el(doc, "th", text);
+  cell.scope = "row";
+  return cell;
+}
+
+const PREDICTED_HEADINGS = SCENARIOS.map((s) => `Predicted ${s}`);
+
+function scenarioCells(doc: Document, pair: ForecastPairView | FallbackPairView): HTMLTableCellElement[] {
+  return SCENARIOS.map((scenario) => el(doc, "td", predicted(pair[scenario]), scenario));
+}
+
 function measuredCell(doc: Document, measured: MeasuredView[]): HTMLTableCellElement {
   const cell = el(doc, "td", undefined, "measured");
   if (measured.length === 0) {
@@ -436,14 +449,15 @@ function pairTable(doc: Document, pr: number, pairs: ForecastPairView[]): HTMLEl
   if (pairs.length === 0) return el(doc, "p", NO_DURATIONS, "empty");
   const rows = pairs.map((pair) => {
     const row = el(doc, "tr");
-    const service = el(doc, "th", pair.business_service);
-    service.scope = "row";
-    row.append(service, el(doc, "td", pair.component));
-    for (const scenario of SCENARIOS) row.append(el(doc, "td", predicted(pair[scenario]), scenario));
-    row.append(measuredCell(doc, pair.measured));
+    row.append(
+      rowHeader(doc, pair.business_service),
+      el(doc, "td", pair.component),
+      ...scenarioCells(doc, pair),
+      measuredCell(doc, pair.measured),
+    );
     return row;
   });
-  const headings = ["Business Service", "Component", ...SCENARIOS.map((s) => `Predicted ${s}`), "Measured"];
+  const headings = ["Business Service", "Component", ...PREDICTED_HEADINGS, "Measured"];
   return table(doc, `PR #${pr} durations`, headings, rows);
 }
 
@@ -484,9 +498,7 @@ function costBlock(doc: Document, pr: number, cost: ForecastCostView): HTMLEleme
   ];
   const rows = figures.map(([name, value, scenarios]) => {
     const row = el(doc, "tr");
-    const heading = el(doc, "th", name);
-    heading.scope = "row";
-    row.append(heading, el(doc, "td", money(value, cost.currency), "money"));
+    row.append(rowHeader(doc, name), el(doc, "td", money(value, cost.currency), "money"));
     for (const service of cost.services) row.append(breachCell(doc, breachLines(service, scenarios)));
     return row;
   });
@@ -521,9 +533,7 @@ function fallbackCost(doc: Document, fallback: FallbackView): HTMLElement {
   };
   const row = (name: string, tier: string, cost: string, lines: (service: string) => string[]) => {
     const node = el(doc, "tr");
-    const heading = el(doc, "th", name);
-    heading.scope = "row";
-    node.append(heading, el(doc, "td", tier, "tier"), el(doc, "td", cost, "money"));
+    node.append(rowHeader(doc, name), el(doc, "td", tier, "tier"), el(doc, "td", cost, "money"));
     for (const service of services) node.append(breachCell(doc, lines(service)));
     return node;
   };
@@ -555,10 +565,12 @@ function fallbackDurations(doc: Document, fallback: FallbackView): HTMLElement {
   const rows = sides.flatMap(([name, side]) =>
     side.pairs.map((pair) => {
       const row = el(doc, "tr");
-      const heading = el(doc, "th", name);
-      heading.scope = "row";
-      row.append(heading, el(doc, "td", pair.business_service), el(doc, "td", pair.component));
-      for (const scenario of SCENARIOS) row.append(el(doc, "td", predicted(pair[scenario]), scenario));
+      row.append(
+        rowHeader(doc, name),
+        el(doc, "td", pair.business_service),
+        el(doc, "td", pair.component),
+        ...scenarioCells(doc, pair),
+      );
       const id = pair.contained.source.record_id;
       const source = el(doc, "td", undefined, "source");
       if (id === fallback.what_if_record_id) source.textContent = `${id} (not in the Evidence Ledger)`;
@@ -571,7 +583,7 @@ function fallbackDurations(doc: Document, fallback: FallbackView): HTMLElement {
     "Case",
     "Business Service",
     "Component",
-    ...SCENARIOS.map((s) => `Predicted ${s}`),
+    ...PREDICTED_HEADINGS,
     "Contained source",
   ];
   return table(doc, "Redis fallback durations", headings, rows);

@@ -9,10 +9,14 @@ again, after fetching, before it writes.
 hypothetical Experiment Record, and writes the comparison beside it.
 """
 
+from __future__ import annotations
+
 import argparse
 import os
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from recoverable.adapters.clock import SystemClock
 from recoverable.adapters.conftest import ConftestEvaluator
@@ -35,13 +39,16 @@ from recoverable.adapters.github import (
 )
 from recoverable.adapters.ledger_store import load_what_if, mint_ulid, parse_records, write_record
 from recoverable.cli import flags
-from recoverable.cli.check import Plans, judging, read_change
+from recoverable.cli.check import Plans, ReadChange, judging, read_change
 from recoverable.cli.errors import CommandFailed, UnusableInput
 from recoverable.cli.inputs import FORECAST_INPUT_SET, load_inputs
 from recoverable.cli.slo import WORKFLOW
 from recoverable.core.canonical import canonical_json_bytes
-from recoverable.core.check import compare, score
+from recoverable.core.check import Scored, compare, score
 from recoverable.core.evidence import build_forecast_record
+
+if TYPE_CHECKING:
+    from recoverable.core.model.record import Record
 
 FORECAST_WORKFLOW = ".github/workflows/forecast.yml"  # merges older than the commit that added it need no record
 WHAT_IF = Path("what-if")
@@ -91,6 +98,26 @@ def pending(repo: str | None, checkout: Path) -> None:
         print(sha)
 
 
+def _score(read: ReadChange, *, as_of: datetime, records: Iterable[Record], labels: Iterable[str] = ()) -> Scored:
+    """`core.check.score` over a read change, its inputs as loaded except for `records` and `labels`."""
+    inputs = read.inputs
+    return score(
+        read.base_graph,
+        read.head_graph,
+        inputs.incomplete_catalog,
+        ConftestEvaluator(inputs.policies),
+        as_of=as_of,
+        records=records,
+        planned_resources=read.resources,
+        base_planned=read.base_values,
+        head_planned=read.head_values,
+        tier_data=inputs.tier_data,
+        cost_model=inputs.cost_model,
+        base_catalog=inputs.base_catalog,
+        labels=labels,
+    )
+
+
 def forecast(
     merge_commit: str,
     repo: str | None,
@@ -135,21 +162,7 @@ def forecast(
     read = read_change(plans, catalog, base, as_of)
     inputs = read.inputs
     with judging(plans, inputs.policies):
-        scored = score(
-            read.base_graph,
-            read.head_graph,
-            inputs.incomplete_catalog,
-            ConftestEvaluator(inputs.policies),
-            as_of=as_of,
-            records=inputs.records,
-            planned_resources=read.resources,
-            base_planned=read.base_values,
-            head_planned=read.head_values,
-            tier_data=inputs.tier_data,
-            cost_model=inputs.cost_model,
-            base_catalog=inputs.base_catalog,
-            labels=labels,
-        )
+        scored = _score(read, as_of=as_of, records=inputs.records, labels=labels)
     if scored.forecast is None:
         print(f"{repo}#{pull.number} has no Forecast; nothing was written")
         return
@@ -215,21 +228,7 @@ def what_if(directory: Path, catalog: Path, base: Path) -> None:
             )
     with judging(plans, inputs.policies):
         without, with_fallback = (
-            score(
-                read.base_graph,
-                read.head_graph,
-                inputs.incomplete_catalog,
-                ConftestEvaluator(inputs.policies),
-                as_of=as_of,
-                records=records,
-                planned_resources=read.resources,
-                base_planned=read.base_values,
-                head_planned=read.head_values,
-                tier_data=inputs.tier_data,
-                cost_model=inputs.cost_model,
-                base_catalog=inputs.base_catalog,
-            )
-            for records in (inputs.records, [*inputs.records, record])
+            _score(read, as_of=as_of, records=records) for records in (inputs.records, [*inputs.records, record])
         )
     try:
         comparison = compare(without, with_fallback, as_of=as_of, what_if_record_id=record.record_id)

@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from recoverable.adapters.git_blobs import blob_id
 from recoverable.adapters.git_history import fetch_main, first_parent_since_added
@@ -51,56 +51,59 @@ def worktree(path: Path, revision: str) -> Generator[Path]:
         git("worktree", "remove", "--force", str(path))
 
 
+def compute_merge(sha: str, candidates: Path) -> Literal["written", "skipped", "failed"]:
+    """Plan one merge and forecast it; `written` when that left a candidate record in `candidates`."""
+    print(f"Planning {sha}", flush=True)
+    with (
+        TemporaryDirectory() as directory,
+        worktree(Path(directory) / "base", sha + "^1") as base,
+        worktree(Path(directory) / "head", sha) as head,
+    ):
+        root = Path(directory)
+        plans = root / "plans"
+        result = subprocess.run(["scripts/plan-change.sh", base, head, plans], check=False)
+        if result.returncode:
+            print(f"::error::Planning failed for {sha}")
+            return "failed"
+        ledger = root / "ledger"
+        subprocess.run(
+            [
+                "recoverable",
+                "forecast",
+                "--merge-commit",
+                sha,
+                "--base-plan",
+                plans / "base.json",
+                "--head-plan",
+                plans / "head.json",
+                "--base",
+                base,
+                "--catalog",
+                head / "services.yaml",
+                "--as-of",
+                timestamp(sha).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "--ledger-out",
+                ledger,
+            ],
+            check=True,
+        )
+        files = list(ledger.rglob("*.jsonl"))
+        if not files:
+            return "skipped"
+        (candidate,) = files
+        (candidates / f"{sha}.jsonl").write_bytes(candidate.read_bytes())
+    return "written"
+
+
 def compute(candidates: Path) -> None:
     fetch_main(Path.cwd())
     pending = subprocess.check_output(["recoverable", "forecast", "pending"], text=True).splitlines()
     candidates.mkdir()
-    failed = []
-    skipped = 0
     report(f"Pending merges: {len(pending)}")
+    outcomes: dict[str, list[str]] = {"written": [], "skipped": [], "failed": []}
     for sha in pending:
-        print(f"Planning {sha}", flush=True)
-        with (
-            TemporaryDirectory() as directory,
-            worktree(Path(directory) / "base", sha + "^1") as base,
-            worktree(Path(directory) / "head", sha) as head,
-        ):
-            root = Path(directory)
-            plans = root / "plans"
-            result = subprocess.run(["scripts/plan-change.sh", base, head, plans], check=False)
-            if result.returncode:
-                print(f"::error::Planning failed for {sha}")
-                failed.append(sha)
-                continue
-            ledger = root / "ledger"
-            subprocess.run(
-                [
-                    "recoverable",
-                    "forecast",
-                    "--merge-commit",
-                    sha,
-                    "--base-plan",
-                    plans / "base.json",
-                    "--head-plan",
-                    plans / "head.json",
-                    "--base",
-                    base,
-                    "--catalog",
-                    head / "services.yaml",
-                    "--as-of",
-                    timestamp(sha).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "--ledger-out",
-                    ledger,
-                ],
-                check=True,
-            )
-            files = list(ledger.rglob("*.jsonl"))
-            if not files:
-                skipped += 1
-                continue
-            (candidate,) = files
-            (candidates / f"{sha}.jsonl").write_bytes(candidate.read_bytes())
-    count = len(pending) - skipped - len(failed)
+        outcomes[compute_merge(sha, candidates)].append(sha)
+    count, skipped, failed = len(outcomes["written"]), len(outcomes["skipped"]), outcomes["failed"]
     report(
         f"Plans attempted: {len(pending)}, skipped: {skipped}, candidates: {count}, failed SHAs: {', '.join(failed) or 'none'}"
     )

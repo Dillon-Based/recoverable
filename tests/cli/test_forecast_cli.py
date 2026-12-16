@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,7 +17,8 @@ from recoverable.core.canonical import canonical_json_bytes
 from recoverable.core.check import assess
 from tests.support import plans
 from tests.support.base_dir import base_dir
-from tests.support.git_repo import commit_all, git, init_repo
+from tests.support.cli import run_cli
+from tests.support.git_repo import scratch_checkout
 from tests.support.github_replay import Replay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,18 +56,6 @@ def base(tmp_path_factory) -> Path:
     return base_dir(tmp_path_factory.mktemp("forecast"))
 
 
-def scratch_checkout(parent: Path) -> Path:
-    """A clone with its own bare `origin`, so the duplicate test never reaches a real remote."""
-    origin = parent / "origin.git"
-    origin.mkdir(parents=True)
-    git(origin, "init", "--quiet", "--bare", "--initial-branch=main")
-    checkout = init_repo(parent / "checkout")
-    commit_all(checkout, "start")
-    git(checkout, "remote", "add", "origin", str(origin))
-    git(checkout, "push", "--quiet", "origin", "main")
-    return checkout
-
-
 def _write(tmp_path: Path, head: dict) -> tuple[Path, Path]:
     base_plan, head_plan = tmp_path / "base-plan.json", tmp_path / "head-plan.json"
     base_plan.write_text(json.dumps(plans.committed()), encoding="utf-8")
@@ -96,8 +83,7 @@ def _forecast(
         head_plan.unlink()
     replay = Replay("", routes)
     server, api = replay.serve()
-    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_API_URL", "GITHUB_REPOSITORY")}
-    env |= {"GITHUB_API_URL": api, **(extra_env or {})}
+    env = {"GITHUB_API_URL": api, **(extra_env or {})}
     if token:
         env["GITHUB_TOKEN"] = token
     argv = ["--merge-commit", MERGE, "--base-plan", str(base_plan), "--head-plan", str(head_plan)]
@@ -106,13 +92,7 @@ def _forecast(
     if as_of:
         argv += ["--as-of", as_of]
     try:
-        done = subprocess.run(
-            [sys.executable, "-c", "from recoverable.cli.main import main; main()", "forecast", *argv],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
+        done = run_cli("forecast", *argv, env=env)
     finally:
         server.shutdown()
     return done, ledger, replay
