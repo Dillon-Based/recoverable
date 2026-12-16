@@ -170,7 +170,7 @@ def test_the_workflow_validates_and_tests_the_estate_terraform(jobs: dict, repo_
 @pytest.mark.covers("1.6:AC-3")
 def test_the_ledger_migration_tests_run_against_postgresql(jobs: dict, repo_root: Path) -> None:
     """Without the DSN, `tests/test_ledger_database.py` skips; CI must give it a database."""
-    job = jobs["test"]
+    job = jobs["postgres"]
     assert job["services"]["postgres"]["image"] == "postgres:16"
     step = _step_running(job, "tests/test_ledger_database.py")
     assert step["env"]["RECOVERABLE_TEST_POSTGRES_DSN"].startswith("postgresql://postgres:test@127.0.0.1:5432/")
