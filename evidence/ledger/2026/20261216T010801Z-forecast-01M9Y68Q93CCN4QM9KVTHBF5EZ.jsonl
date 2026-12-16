@@ -1,0 +1,443 @@
+{
+  "body": {
+    "as_of": "2026-12-16T01:06:00Z",
+    "base_commit": "20953e198e68ae926f725d94b2e907b076f99fa5",
+    "checked_head": null,
+    "forecast": {
+      "change_risk_tier_version": "2.0.0",
+      "cost": {
+        "bad": {
+          "high": 31260.0,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "infra.bad",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 782.33,
+          "record_ids": [
+            "01M9RB769NTQ651CSXF8X3QF9C"
+          ]
+        },
+        "contained": {
+          "high": 50.0,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.contained",
+            "infra.contained",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 0.0,
+          "record_ids": [
+            "01M9RB769NTQ651CSXF8X3QF9C"
+          ]
+        },
+        "currency": "USD",
+        "expected": {
+          "high": 1041.76,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "failure_probability.medium",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "incident_labor.responders.contained",
+            "incident_labor.responders.likely",
+            "infra.bad",
+            "infra.contained",
+            "infra.likely",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "scenario_weights.medium",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 12.43,
+          "record_ids": [
+            "01M9RB769NTQ651CSXF8X3QF9C"
+          ]
+        },
+        "failure_probability": {
+          "high": 0.1,
+          "label": "placeholder until calibrated",
+          "low": 0.05
+        },
+        "irreversible": false,
+        "likely": {
+          "high": 24205.27,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.likely",
+            "infra.likely",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 568.15,
+          "record_ids": []
+        },
+        "services": [
+          {
+            "bad": {
+              "high_s": 550.0,
+              "low_s": 250.0
+            },
+            "business_service": "make-a-payment",
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "impact_tolerance_s": 50.0,
+            "likely": {
+              "high_s": 371.0,
+              "low_s": 41.0
+            }
+          },
+          {
+            "bad": {
+              "high_s": 550.0,
+              "low_s": 250.0
+            },
+            "business_service": "view-balance",
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "impact_tolerance_s": 50.0,
+            "likely": {
+              "high_s": 371.0,
+              "low_s": 41.0
+            }
+          }
+        ],
+        "services_without_pricing": [],
+        "weights": {
+          "bad": 0.1,
+          "contained": 0.6,
+          "label": "placeholder until calibrated",
+          "likely": 0.3
+        },
+        "worst_case": {
+          "high": 31260.0,
+          "keys": [
+            "business_services.make-a-payment.affected_customers",
+            "business_services.make-a-payment.fee_per_payment",
+            "business_services.make-a-payment.payments_per_minute",
+            "business_services.make-a-payment.recapture_rate",
+            "business_services.make-a-payment.sla_credits",
+            "business_services.view-balance.affected_customers",
+            "business_services.view-balance.fee_per_payment",
+            "business_services.view-balance.payments_per_minute",
+            "business_services.view-balance.recapture_rate",
+            "business_services.view-balance.sla_credits",
+            "incident_labor.follow_up_multiplier",
+            "incident_labor.loaded_hourly_rate",
+            "incident_labor.responders.bad",
+            "infra.bad",
+            "productivity.degradation_factor",
+            "productivity.headcount",
+            "productivity.hourly_rate",
+            "support.contacts_per_customer_minute",
+            "support.cost_per_contact"
+          ],
+          "label": "assumed",
+          "low": 782.33,
+          "record_ids": [
+            "01M9RB769NTQ651CSXF8X3QF9C"
+          ]
+        }
+      },
+      "cost_model_statement": "every range in it is invented for a synthetic estate, not taken from a real system; durations and money figures built from it are labelled assumed or unmeasured.",
+      "cost_model_version": 1,
+      "durations": [
+        {
+          "bad": {
+            "high_s": 600.0,
+            "low_s": 300.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01M9RB769NTQ651CSXF8X3QF9C"
+            }
+          },
+          "beyond_tolerance": {
+            "bad": {
+              "high_s": 550.0,
+              "low_s": 250.0
+            },
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "likely": {
+              "high_s": 371.0,
+              "low_s": 41.0
+            }
+          },
+          "business_service": "make-a-payment",
+          "component": "api",
+          "contained": {
+            "high_s": 0.0,
+            "low_s": 0.0,
+            "source": {
+              "keys": [],
+              "label": "measured",
+              "note": "no customer impact in the last Experiment",
+              "record_id": "01M9RB769NTQ651CSXF8X3QF9C"
+            }
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        },
+        {
+          "bad": {
+            "high_s": 600.0,
+            "low_s": 300.0,
+            "source": {
+              "keys": [
+                "fix_forward_multiplier"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": "01M9RB769NTQ651CSXF8X3QF9C"
+            }
+          },
+          "beyond_tolerance": {
+            "bad": {
+              "high_s": 550.0,
+              "low_s": 250.0
+            },
+            "contained": {
+              "high_s": 0.0,
+              "low_s": 0.0
+            },
+            "likely": {
+              "high_s": 371.0,
+              "low_s": 41.0
+            }
+          },
+          "business_service": "view-balance",
+          "component": "api",
+          "contained": {
+            "high_s": 0.0,
+            "low_s": 0.0,
+            "source": {
+              "keys": [],
+              "label": "measured",
+              "note": "no customer impact in the last Experiment",
+              "record_id": "01M9RB769NTQ651CSXF8X3QF9C"
+            }
+          },
+          "impact_tolerance_s": 50.0,
+          "likely": {
+            "high_s": 421.0,
+            "low_s": 91.0,
+            "source": {
+              "keys": [
+                "alerting_delay_s",
+                "manual_rollback_s"
+              ],
+              "label": "assumed",
+              "note": null,
+              "record_id": null
+            }
+          }
+        }
+      ],
+      "signals": [
+        {
+          "id": "all-business-services-reached",
+          "message": "the changed Components reach every Business Service: make-a-payment, view-balance"
+        }
+      ],
+      "tier": "medium",
+      "unpriced": [
+        "churn",
+        "regulatory exposure",
+        "partner impact",
+        "opportunity",
+        "human cost"
+      ]
+    },
+    "input_versions": {
+      "cost-model.yaml": "b889110a5239d9b79f980a32bde801a768e62d8a",
+      "evidence/ledger/2026/20261209T034233Z-discovery-01M9CEDAG9EF5GD7WQDQSF9D2F.jsonl": "6b79637b48e50ea96633a86ce6b13dde58c786a8",
+      "evidence/ledger/2026/20261209T164309Z-discovery-01M9DV2MYSRZKR6S38D5HWZ5ZA.jsonl": "23e869568d2a4a0e9afb03a2a30d5d898a26351c",
+      "evidence/ledger/2026/20261209T192512Z-experiment-01M9E45J7C9TNYE2FE1SKJY8HV.jsonl": "0d69cf70b6bcbc5d8d520fd4b53e7932abe9ecfa",
+      "evidence/ledger/2026/20261209T200144Z-experiment-01M9E5Z85XP3HW9P7VVR6W5SS2.jsonl": "5d8713d0585addb32a788cb830b110c64b049313",
+      "evidence/ledger/2026/20261209T204840Z-experiment-01M9E8QNT2DVR9W8GD45W3N709.jsonl": "e567d30604e5a7016d64f86f9d0c62d0c6efc51a",
+      "evidence/ledger/2026/20261209T205952Z-experiment-01M9E9JPP77N0TG95XGFNP5T5Z.jsonl": "39cacbdfa9e095fab839b76a59c9ec3bc6b6733e",
+      "evidence/ledger/2026/20261209T210159Z-experiment-01M9E9PRZMWNGHXVGACW9882NB.jsonl": "08eeda0686fe06fe7152b33dc19edbd35211e0a3",
+      "evidence/ledger/2026/20261209T210437Z-experiment-01M9E9V3X876YF5G4ZH51XB3DB.jsonl": "afa1a3ed6095d68a832aef3c0b5848dda068c14b",
+      "evidence/ledger/2026/20261209T210834Z-experiment-01M9EA0GF90PC3XPH3RM61NN91.jsonl": "ce4a3aa0c407086f6230df671ef7ce31d5057e9a",
+      "evidence/ledger/2026/20261209T212904Z-experiment-01M9EB833E2B9SVXRGS3V9ZF38.jsonl": "a9676e19e0d0379ab756bd802fa869db7fa01b01",
+      "evidence/ledger/2026/20261209T213143Z-experiment-01M9EBD62EVFNHR101BT1CJRWZ.jsonl": "ab3a75b37d56e202497f5e45965accb39dbdff13",
+      "evidence/ledger/2026/20261209T213515Z-experiment-01M9EBK7ZTV4BB7V5C3W8P7DAH.jsonl": "06f8afbfa28fa3fb784f3a4dd80185ff206a8b82",
+      "evidence/ledger/2026/20261209T213751Z-experiment-01M9EBPW4MX2145C2A7CGFCZ7N.jsonl": "b237ad116f78cfaa7f12c15c7556705eb49c2bc6",
+      "evidence/ledger/2026/20261209T213935Z-experiment-01M9EBVMPXBEY50E02GBRGJTHM.jsonl": "1b508d28b52138fe27c521d32beb2bb9e10355ff",
+      "evidence/ledger/2026/20261209T214156Z-experiment-01M9EBZ07V75HQYGWSXPMAGHT2.jsonl": "ad80c5620e81b55f747708eae5ab52fe0a060eb8",
+      "evidence/ledger/2026/20261209T214540Z-experiment-01M9EC5K2KPB3ED56WB1FV585D.jsonl": "6c2a506fa125508c86c7301f27b5e6e0e37a9b45",
+      "evidence/ledger/2026/20261209T221235Z-experiment-01M9EDR050CK16GA9R08MR45P1.jsonl": "281cef8cf046be7cc93fb554cbded1b1c72120dc",
+      "evidence/ledger/2026/20261210T234502Z-discovery-01M9H5M44NGJ0WC8MDGN8E6K4Q.jsonl": "f97a94c0067d2f91695acc751d1f5b5eeeef3224",
+      "evidence/ledger/2026/20261210T234820Z-experiment-01M9H5M5RKZ8PD3R7GFGK9MD1C.jsonl": "5b0c1fb234ba7e8525da86d5912b6b07a8e1e49e",
+      "evidence/ledger/2026/20261210T235010Z-experiment-01M9H5Q8HS52A6NQZ3S6KB3YE9.jsonl": "2b85cebc2ffbb5fc6fb68550320c47bb17c7ab74",
+      "evidence/ledger/2026/20261210T235152Z-experiment-01M9H5TM84WBTCQ3CQG2J2C8N9.jsonl": "288d031248d17d502f8b04082e7311260d77e4cb",
+      "evidence/ledger/2026/20261210T235351Z-experiment-01M9H5XQWYTNBBBB372NHSJ5M2.jsonl": "f9f7d6b9e85be1703269dcc18de9e92afed6dbd7",
+      "evidence/ledger/2026/20261210T235615Z-experiment-01M9H61BZJ4DDFYYY7H9X1927M.jsonl": "5026318c78dd6372745f4d192c5e280533886534",
+      "evidence/ledger/2026/20261210T235826Z-experiment-01M9H65R07TAVKY3M57EZ1BM0J.jsonl": "5a18427c107fe7d7ccdc183d797d362a67b96e49",
+      "evidence/ledger/2026/20261211T144725Z-experiment-01M9JS2DMK8A0ZXXRYAR274C74.jsonl": "a5e76d83fddefa7864cef00a44de193ad4400d30",
+      "evidence/ledger/2026/20261211T190738Z-discovery-01M9K84TD2P2RDBW4T9NA3X4R7.jsonl": "c78e9cd64427c3c10b251030021af17a594398c2",
+      "evidence/ledger/2026/20261211T191053Z-experiment-01M9K84W2JM70SX2HJ03WQSH39.jsonl": "7d36a35001b53b321254b1c199c81a87687db399",
+      "evidence/ledger/2026/20261211T191243Z-experiment-01M9K87YTE4EATRBJD1F9WP9P7.jsonl": "1e1b8590da5a1e054c7fc56836a2accc9080f2c0",
+      "evidence/ledger/2026/20261211T191426Z-experiment-01M9K8BAAVXV2N46ZXGXVF3PCY.jsonl": "01df1d9318ceb1e165fd68c715b6cce3d0048374",
+      "evidence/ledger/2026/20261211T191640Z-experiment-01M9K8EENKZ7WD01SSKR4HRXRX.jsonl": "40302026aab1d7c811f67f66c150641d4851140f",
+      "evidence/ledger/2026/20261211T191906Z-experiment-01M9K8JJ0GDMP0YZA44S2XRQTG.jsonl": "223f01709db488d1345fc2dc41022eee041d46a3",
+      "evidence/ledger/2026/20261211T192118Z-experiment-01M9K8PZZNJ4VHST8E67NQYBN5.jsonl": "b024c4b67ede19a182b7133592a86d088bbf9416",
+      "evidence/ledger/2026/20261213T183515Z-discovery-01M9RB3ZAPE63PAWPVKHXBHZ6X.jsonl": "f1acc4253e754960204775833dfbeef8b397ced5",
+      "evidence/ledger/2026/20261213T183906Z-experiment-01M9RB41HFYCYC1BCVXR8R37FF.jsonl": "934d06c04ce2ea1decea41968ee0abca33116367",
+      "evidence/ledger/2026/20261213T184058Z-experiment-01M9RB769NTQ651CSXF8X3QF9C.jsonl": "44c2732f0d71f92a7a1e6547a6745a4d31909586",
+      "evidence/ledger/2026/20261213T184244Z-experiment-01M9RBAMTX4Y2ZBESS29KQR4N7.jsonl": "bd9f9cf2a1fc81b7253f4a419f1f97379a015a64",
+      "evidence/ledger/2026/20261213T184513Z-experiment-01M9RBDVRBRJZ21JCTA1B6J1JN.jsonl": "6c2443b7285b2c7d39f9918cad932f14f472d09b",
+      "evidence/ledger/2026/20261213T184811Z-experiment-01M9RBJDN2FYN1P58D0C4HJETY.jsonl": "4413bae31ebaa0cc06acb8adee89a7bce0e6b57d",
+      "evidence/ledger/2026/20261213T185025Z-experiment-01M9RBQTQD99CJZ79HCHTM7Y58.jsonl": "c6a01989c69f4020516f66e25650cdd845150668",
+      "policies/catalog.rego": "4b955b98935a2a99a5c048ed320d6212ae1f7e2d",
+      "policies/catalog_test.rego": "7ad00b56b51f21bfb3d17c89079bdc1e97115de8",
+      "policies/change-risk-tier.yaml": "3c59a71d0400e4de227ad5f477e55263da33dfd8",
+      "policies/change_risk_tier.rego": "1c731ff31fb15bc97e3698f1c0c382c2f5ae51e8",
+      "policies/change_risk_tier_test.rego": "c900a93193933d6e3d62df7626577230a8956d36",
+      "policies/concentration.rego": "588517c534fbafebb8054402890df14cab6c4234",
+      "policies/concentration_test.rego": "c77a3eb8a6f332da1ac699b637384f30aab02847",
+      "policies/coverage.rego": "295a1191bb02f607d298db9832578ed319c67a55",
+      "policies/coverage_test.rego": "d9ea4001a1b74ddc7a2ddf44ebb711e11d92e698",
+      "policies/demo_tag.rego": "d7df4d16f1e17769d32c7a476de46dda32971d36",
+      "policies/demo_tag_test.rego": "e0ec5cd1ba10a92a764b9ed017e235409fd63733",
+      "policies/lib.rego": "4b9b6bf31cedca3af1bea0434236dd410884171a",
+      "policies/third_party_added.rego": "6ec96bc917d2af9d978b87ef7f6dbbc2dfef008a",
+      "policies/third_party_added_test.rego": "4a293adea994d411675963db1bfc550a7b6715de",
+      "policies/tier_control_canary.rego": "e037df42ee66b55f1dbad15a876d470fec6e18f7",
+      "policies/tier_control_canary_test.rego": "40cd9a977d9262608e432e48333996783237f5fa",
+      "policies/tier_control_deploy_window.rego": "6f525a6a3e503c939ffbd6d040c9fe66d9d87f01",
+      "policies/tier_control_deploy_window_test.rego": "4e44f79529dd071f8ed55706ad8ac3ef5a70c951",
+      "policies/tier_control_rollback_tested.rego": "d11b97134ceb1274dcb2817ceb797b62b2904dad",
+      "policies/tier_control_rollback_tested_test.rego": "08dba405b56dc570066f1e5e52e387cadd6de45f",
+      "policies/tier_control_test.rego": "af8d9f8f61d670df9dfb48ed7d7455e5e1415492",
+      "services.yaml": "887ae9de0d9015fedd1c236f6957734349e11e3d",
+      "slo/sli/2026-11-15.jsonl": "17012b5780b4feb43022a21325a53a14a439ea05",
+      "slo/sli/2026-11-16.jsonl": "716543ba703d0d60feb726c592fc0da9e61db1d5",
+      "slo/sli/2026-11-17.jsonl": "b0f60950b083658c88623ef8ad68c1cd27e57ec4",
+      "slo/sli/2026-11-18.jsonl": "b2c6c29326715d314d0aaec05ec48d2f47dcf3dc",
+      "slo/sli/2026-11-19.jsonl": "a4b73a2f342d43452faccfa23d4942f415b94105",
+      "slo/sli/2026-11-20.jsonl": "a4d52ab7438b610a78289f382bb1b8046b002bbb",
+      "slo/sli/2026-11-21.jsonl": "66d42168b09c5eadc1abca873790b18672e87c20",
+      "slo/sli/2026-11-22.jsonl": "be942b0d72f1ae9354ccdee676eaa2e3e6746e7b",
+      "slo/sli/2026-11-23.jsonl": "1abec71e9261dc74c5326e77ede1a4f28f09d691",
+      "slo/sli/2026-11-24.jsonl": "e715390eea328c7383a76c124413801bf6037bcf",
+      "slo/sli/2026-11-25.jsonl": "f9bd01d64788b08f39b89e75657710b3ef25d2fc",
+      "slo/sli/2026-11-26.jsonl": "2f00b039567116d7190c780a3438e7dddf31c7b0",
+      "slo/sli/2026-11-27.jsonl": "2cd63da621e15aa0e366847ccad3946060c20d44",
+      "slo/sli/2026-11-28.jsonl": "9b92eb506daee5ab3b77d94c8bc99a5e2c7bf293",
+      "slo/sli/2026-11-29.jsonl": "a35af3f319004653eb255b0bd19b735638900bf5",
+      "slo/sli/2026-11-30.jsonl": "a2c894167792be4675233b075a880f03b518a1b3",
+      "slo/sli/2026-12-01.jsonl": "dc2b888d5364aa3cfbec3ecd36cb6271680ac393",
+      "slo/sli/2026-12-02.jsonl": "11fca69f9df2fa33115a634474ba410bdb7b1bbf",
+      "slo/sli/2026-12-03.jsonl": "6888ac5654e74981e5c41270ca0e1e55ab365ff4",
+      "slo/sli/2026-12-04.jsonl": "dd6b4daa81063d3fae14f30f82b384ec7f5f83a9",
+      "slo/sli/2026-12-05.jsonl": "2e4c9a787b0681816ee9c1f7f78bcccaabb50654",
+      "slo/sli/2026-12-06.jsonl": "16a91bded1a70103c90ff662c45283b5f2d8250d",
+      "slo/sli/2026-12-07.jsonl": "227e5f2f3c8aac24c65128a29fe65fec23aa3428",
+      "slo/sli/2026-12-08.jsonl": "1c59b807c8c15f29a60b2ec82f4de52fce5cd685",
+      "slo/sli/2026-12-09.jsonl": "c9c91dd21ec5711ddc8d1a16a9a72e60a89d586a",
+      "slo/sli/2026-12-10.jsonl": "843266f94dbfcfe008dfd2c7668312be9b937710",
+      "slo/sli/2026-12-11.jsonl": "3f236f342078a73e45797d250438e6c575d9319a",
+      "slo/sli/2026-12-12.jsonl": "96042ecb72232f898f2636265cc8768a43aaeed8",
+      "slo/sli/2026-12-13.jsonl": "34c17676a257c1fd7c0c50f4e05f1786ef512efb",
+      "slo/sli/2026-12-14.jsonl": "849b06f7111b953fe9f384803779e0052f070a23",
+      "slo/slos.yaml": "742f112fa07a73e173769f996be490d839d39838",
+      "state/observed.json": "34d824709b42cad9d1f9ea3d8dae8b3089a58cf3"
+    },
+    "labels": [],
+    "merge_commit": "c5daf90e5307f9fee15bc4b88816727accf8c11d",
+    "pr": 81
+  },
+  "control_map_version": "f7d0690f1fc85eaa34e6ca6f1e75e22bcb128eb6",
+  "controls": [
+    "nist-csf-2.0:ID.RA-07"
+  ],
+  "kind": "forecast",
+  "record_id": "01M9Y68Q93CCN4QM9KVTHBF5EZ",
+  "recorded_at": "2026-12-16T01:08:01.955686Z",
+  "run_id": "01M9Y68Q93CCN4QM9KVTHBF5F0",
+  "schema_version": 1
+}
