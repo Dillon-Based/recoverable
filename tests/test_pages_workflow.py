@@ -132,6 +132,8 @@ def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: P
     assert first["data/site-data.json"] == first["report/data/site-data.json"]
     assert commit_time.encode() in first["report/index.html"]
     assert b"./assets/" in first["index.html"] and b"Loading" in first["index.html"]
+    assets = re.findall(rb'(?:src|href)="\./(assets/[^"]+)"', first["index.html"])
+    assert assets and all(first.get(name.decode()) for name in assets)
 
 
 @pytest.mark.p1

@@ -81,7 +81,7 @@ def _rds_event(files: list[Path]) -> dict:
     return {
         "Date": postgres.body.ended_at.isoformat(),
         "EventCategories": ["failover"],
-        "Message": "A Multi-AZ failover has completed.",
+        "Message": "Multi-AZ instance failover completed",
         "SourceIdentifier": "recoverable-postgres",
         "SourceType": "db-instance",
     }

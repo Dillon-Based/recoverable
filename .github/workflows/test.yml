@@ -129,6 +129,19 @@ jobs:
     name: pytest (non-live)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      # A disposable database for tests/test_ledger_database.py; same major version as the estate's RDS.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,6 +184,14 @@ jobs:
           uv run pytest -m "not live and not graphdb" -n auto
           --cov --cov-report=xml:test-results/coverage.xml --cov-report=term
           --junitxml=test-results/junit.xml
+
+      # psycopg is a sample-app dependency, not a project one, so it is added for this step only.
+      - name: PostgreSQL migration and locking tests
+        env:
+          RECOVERABLE_TEST_POSTGRES_DSN: postgresql://postgres:test@127.0.0.1:5432/postgres
+        run: >-
+          uv run --with 'psycopg[binary]==3.3.9' pytest tests/test_ledger_database.py
+          --junitxml=test-results/junit-postgres.xml
 
       - name: Reconcile executed vs discovered
         run: uv run python scripts/reconcile_test_counts.py test-results/junit.xml "not live and not graphdb"

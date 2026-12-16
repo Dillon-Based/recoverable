@@ -164,3 +164,15 @@ def test_the_workflow_validates_and_tests_the_estate_terraform(jobs: dict, repo_
     # The directory it validates holds the configuration and at least one `terraform test` file.
     assert (repo_root / "infra/estate/main.tf").is_file()
     assert list((repo_root / "infra/estate/tests").glob("*.tftest.hcl"))
+
+
+@pytest.mark.p1
+@pytest.mark.covers("1.6:AC-3")
+def test_the_ledger_migration_tests_run_against_postgresql(jobs: dict, repo_root: Path) -> None:
+    """Without the DSN, `tests/test_ledger_database.py` skips; CI must give it a database."""
+    job = jobs["test"]
+    assert job["services"]["postgres"]["image"] == "postgres:16"
+    step = _step_running(job, "tests/test_ledger_database.py")
+    assert step["env"]["RECOVERABLE_TEST_POSTGRES_DSN"].startswith("postgresql://postgres:test@127.0.0.1:5432/")
+    assert "psycopg[binary]==3.3.9" in step["run"]
+    assert "psycopg[binary]==3.3.9" in (repo_root / "sample-app/requirements.txt").read_text()

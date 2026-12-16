@@ -661,3 +661,20 @@ def test_bad_controls_in_the_tier_data_exit_1_naming_the_file_and_print_nothing(
 
     assert result.returncode == 1 and result.stdout == ""
     assert "change-risk-tier.yaml" in result.stderr and "Traceback" not in result.stderr
+
+
+@pytest.mark.covers("6.4:AC-2")
+def test_the_example_branch_plan_reports_config_svc_under_both_business_services():
+    """`config-svc-plan.json` is `tests/fixtures/estate/plan.json` as the example/config-svc branch
+    regenerated it, so Terraform wrote the head side, not this test."""
+    result = _from_plans(ROOT / "tests/fixtures/check/config-svc-plan.json")
+
+    assert result.returncode == 0, result.stderr
+    untested = result.stdout.split("\n## Untested Dependencies\n", 1)[1].split("\n## ", 1)[0]
+    sections = dict(re.findall(r"### `([^`]+)`\n\n((?:- .*\n?)+)", untested))
+    assert {service: names.strip() for service, names in sections.items()} == {
+        "make-a-payment": "- `config-svc`",
+        "view-balance": "- `config-svc`",
+    }
+    risks = result.stdout.split("\n## Concentration Risks\n", 1)[1].split("\n## ", 1)[0]
+    assert risks.strip() == "- `config-svc`: `make-a-payment`, `view-balance`"
