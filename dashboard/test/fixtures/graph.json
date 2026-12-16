@@ -67,12 +67,18 @@
           "evidence": {
             "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
             "recorded_at": "2026-12-09T21:29:04.349979Z"
+          },
+          "recovery": {
+            "seconds": 190,
+            "lower_bound": true,
+            "text": "at least 190 s"
           }
         },
         {
           "component": "postgres",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         },
         {
           "component": "redis",
@@ -80,6 +86,11 @@
           "evidence": {
             "record_id": "01M9EB833E2B9SVXRGS3V9ZF32",
             "recorded_at": "2026-12-09T21:29:04.349979Z"
+          },
+          "recovery": {
+            "seconds": 190.0,
+            "lower_bound": false,
+            "text": "190 s"
           }
         },
         {
@@ -88,12 +99,18 @@
           "evidence": {
             "record_id": "01M9EB833E2B9SVXRGS3V9ZF33",
             "recorded_at": "2026-12-09T21:29:04.349979Z"
+          },
+          "recovery": {
+            "seconds": 14.0,
+            "lower_bound": false,
+            "text": "14 s"
           }
         },
         {
           "component": "ledger-svc",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         }
       ]
     },
@@ -118,12 +135,18 @@
           "evidence": {
             "record_id": "01M9EB833E2B9SVXRGS3V9ZF31",
             "recorded_at": "2026-12-09T21:29:04.349979Z"
+          },
+          "recovery": {
+            "seconds": 14.0,
+            "lower_bound": false,
+            "text": "14 s"
           }
         },
         {
           "component": "ledger-svc",
           "status": "Untested",
-          "evidence": null
+          "evidence": null,
+          "recovery": null
         }
       ]
     }

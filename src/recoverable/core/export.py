@@ -34,6 +34,7 @@ from recoverable.core.model.site_data import (
     GraphStamp,
     ImpactToleranceView,
     MeasuredView,
+    RecoveryView,
     SiteData,
     SloView,
 )
@@ -55,6 +56,20 @@ def _seconds(value: float) -> str:
     return f"{value:g} s"
 
 
+def _duration_text(seconds: float, *, lower_bound: bool) -> str:
+    return f"at least {_seconds(seconds)}" if lower_bound else _seconds(seconds)
+
+
+def _recovery(state: DependencyState) -> RecoveryView | None:
+    latest = state.latest
+    if latest is None:
+        return None
+    seconds = latest.disruption_duration_s
+    return RecoveryView(
+        seconds=seconds, lower_bound=latest.aborted, text=_duration_text(round(seconds, 1), lower_bound=latest.aborted)
+    )
+
+
 def _disruption(states: Iterable[DependencyState]) -> DisruptionView | None:
     """The latest Result among the service's Critical Dependencies, ties broken by record id."""
     results = [(s.component, s.latest) for s in states if s.latest is not None]
@@ -68,7 +83,7 @@ def _disruption(states: Iterable[DependencyState]) -> DisruptionView | None:
         recorded_at=latest.recorded_at,
         seconds=seconds,
         lower_bound=latest.aborted,
-        text=f"at least {_seconds(seconds)}" if latest.aborted else _seconds(seconds),
+        text=_duration_text(seconds, lower_bound=latest.aborted),
     )
 
 
@@ -218,6 +233,7 @@ def build(
                         evidence=None
                         if state.latest is None
                         else Evidence(record_id=state.latest.record_id, recorded_at=state.latest.recorded_at),
+                        recovery=_recovery(state),
                     )
                     for state in report.for_service(service_id)
                 ),

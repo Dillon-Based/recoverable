@@ -29,6 +29,6 @@ export function contrastRatio(a: string, b: string): number {
 /** `--name: #rrggbb;` custom properties in a stylesheet. */
 export function colourTokens(css: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of css.matchAll(/--([a-z]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]] = m[2];
+  for (const m of css.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[m[1]] = m[2];
   return out;
 }

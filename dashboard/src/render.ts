@@ -56,19 +56,22 @@ export const CONTROL_MARKS: Record<ControlStatus, string> = {
 export const CONTROL_STATUSES: ControlStatus[] = ["Evidenced", "Lapsed", "No Evidence"];
 export const NO_CONTROLS = "No Controls in the export";
 
-/** The rail lists the views of the design brief. */
+const VIEWS: [string, View][] = [
+  ["Tolerance", "overview"],
+  ["Changes", "forecasts"],
+  ["Graph", "graph"],
+  ["Controls", "controls"],
+];
+
+export const SITE_URL = "https://heffernan.dev/";
+export const SOURCE_URL = "https://github.com/Dillon-Based/recoverable";
+
+/** The views of the design brief. */
 function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
   const nav = el(doc, "nav", undefined, "rail");
   nav.setAttribute("aria-label", "Views");
-  nav.append(el(doc, "p", "Recoverable", "brand"));
   const list = el(doc, "ul");
-  const views: [string, View][] = [
-    ["Overview", "overview"],
-    ["Dependency graph", "graph"],
-    ["Control status", "controls"],
-    ["Forecasts", "forecasts"],
-  ];
-  for (const [name, view] of views) {
+  for (const [name, view] of VIEWS) {
     const active = view === current;
     const item = el(doc, "li", undefined, active ? "view active" : "view");
     if (navigate) {
@@ -86,35 +89,75 @@ function rail(doc: Document, current: View, navigate?: Navigate): HTMLElement {
   return nav;
 }
 
-function shell(
-  doc: Document,
-  strip: HTMLElement | null,
-  content: HTMLElement[],
-  current: View,
-  navigate?: Navigate,
-): HTMLElement[] {
-  const main = el(doc, "main", undefined, "content");
-  main.append(...content);
+function link(doc: Document, text: string, href: string): HTMLAnchorElement {
+  const node = el(doc, "a", text);
+  node.href = href;
+  return node;
+}
+
+/** Names the theme it switches to; the choice is saved and read back before first paint (index.html). */
+function themeToggle(doc: Document, changed?: () => void): HTMLButtonElement {
+  const root = doc.documentElement;
+  const dark = root.dataset.theme === "dark";
+  const button = el(doc, "button", dark ? "Light" : "Dark", "theme-toggle");
+  button.type = "button";
+  button.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  button.addEventListener("click", () => {
+    const next = dark ? "light" : "dark";
+    root.dataset.theme = next;
+    try {
+      doc.defaultView?.localStorage.setItem("theme", next);
+    } catch {
+      // storage may be refused; the choice then lasts for this page
+    }
+    changed?.();
+  });
+  return button;
+}
+
+function masthead(doc: Document, current: View, navigate?: Navigate): HTMLElement {
+  const header = el(doc, "header", undefined, "masthead");
+  const end = el(doc, "div", undefined, "masthead-end");
+  end.append(link(doc, "heffernan.dev", SITE_URL), themeToggle(doc, navigate && (() => navigate(current))));
+  header.append(rail(doc, current, navigate), el(doc, "p", "Recoverable", "brand"), end);
+  return header;
+}
+
+function footer(doc: Document, data: SiteData | null): HTMLElement {
+  const node = el(doc, "footer", undefined, "colophon");
+  const links = el(doc, "p");
+  links.append(
+    link(doc, "Built by Dillon Heffernan", SITE_URL),
+    link(doc, "Source and decision records", SOURCE_URL),
+    link(doc, "Printable report", "report/"),
+  );
+  node.append(links);
+  if (data) node.append(el(doc, "p", `Data as of ${day(data.as_of)}`));
+  return node;
+}
+
+function detailPanel(doc: Document): HTMLElement {
   const detail = el(doc, "aside", undefined, "detail");
   detail.setAttribute("aria-label", "Detail");
-  detail.append(el(doc, "h2", "Detail"), el(doc, "p", "Select a view element to see its detail.", "empty"));
-  const body = el(doc, "div", undefined, "body");
-  const pane = el(doc, "div", undefined, "pane");
-  pane.append(...(strip ? [strip] : []), main);
-  body.append(pane, detail);
-  return [rail(doc, current, navigate), body];
+  detail.append(el(doc, "h2", "Detail"), el(doc, "p", "Select a Component to see its detail.", "empty"));
+  return detail;
 }
 
 function mount(
   root: HTMLElement,
-  strip: HTMLElement | null,
+  data: SiteData | null,
   content: HTMLElement[],
   current: View = "overview",
   navigate?: Navigate,
 ): void {
   const doc = root.ownerDocument;
-  const frame = el(doc, "div", undefined, "shell");
-  frame.append(...shell(doc, strip, content, current, navigate));
+  const main = el(doc, "main", undefined, "content");
+  main.append(...content);
+  const frame = el(doc, "div", undefined, `shell view-${current}`);
+  const body = el(doc, "div", undefined, "body");
+  body.append(main);
+  if (current === "graph" && data) body.append(detailPanel(doc));
+  frame.append(masthead(doc, current, navigate), body, footer(doc, data));
   root.replaceChildren(frame);
 }
 
@@ -164,38 +207,150 @@ function figuresStrip(doc: Document, data: SiteData): HTMLElement {
   return strip;
 }
 
-function serviceSection(doc: Document, service: SiteData["business_services"][number]): HTMLElement {
+export const HEADLINES = {
+  none: "No recovery has been measured yet",
+  inside: "Every measured recovery is inside the line",
+  one: "One failure runs past the line",
+} as const;
+export const LEDE =
+  "Recoverable injects faults into a deployed payment system, times each recovery against the Impact " +
+  "Tolerance, the longest a service may be down, and keeps the record.";
+export const PLAQUES = {
+  critical: "Every Dependency is critical until the catalog says why not.",
+  target: "An Experiment targets one Component.",
+  hypothetical: "A hypothetical never enters the Evidence Ledger.",
+} as const;
+
+/** Counts the Components whose latest recovery, for any Business Service, is longer than its Impact Tolerance. */
+export function headline(data: SiteData): string {
+  const measured = data.business_services.flatMap((service) =>
+    service.dependencies.flatMap((dep) =>
+      dep.recovery
+        ? [{ component: dep.component, past: dep.recovery.seconds > service.impact_tolerance.seconds }]
+        : [],
+    ),
+  );
+  if (measured.length === 0) return HEADLINES.none;
+  const past = new Set(measured.filter((m) => m.past).map((m) => m.component)).size;
+  if (past === 0) return HEADLINES.inside;
+  return past === 1 ? HEADLINES.one : `${past} failures run past the line`;
+}
+
+function plaque(doc: Document, decision: string): HTMLElement {
+  const node = el(doc, "div", undefined, "plaque");
+  node.append(el(doc, "h3", "The decision I owned"), el(doc, "p", decision));
+  return node;
+}
+
+/** The hypothetical with-fallback recovery of one Dependency, if the export has one. */
+function hypothetical(data: SiteData, service: string, component: string): number | null {
+  const pair = data.fallback?.with_fallback.pairs.find(
+    (p) => p.business_service === service && p.component === component,
+  );
+  return pair && pair.contained.source.label === "hypothetical" ? pair.contained.high_s : null;
+}
+
+/** A bar on the shared time scale; the number beside it carries the value, so it is hidden from readers. */
+function track(doc: Document, seconds: number | null, scale: number, className = ""): HTMLElement {
+  const node = el(doc, "span", undefined, "track");
+  node.setAttribute("aria-hidden", "true");
+  if (seconds !== null) {
+    const bar = el(doc, "span", undefined, `bar ${className}`.trim());
+    bar.style.width = `${(seconds / scale) * 100}%`;
+    node.append(bar);
+  }
+  return node;
+}
+
+function serviceSection(
+  doc: Document,
+  data: SiteData,
+  service: SiteData["business_services"][number],
+  scale: number,
+): HTMLElement {
   const section = el(doc, "section", undefined, "service");
   section.dataset.service = service.id;
-  section.append(el(doc, "h2", service.name));
+  const head = el(doc, "div", undefined, "service-head");
+  head.append(el(doc, "h2", service.name));
 
   const times = el(doc, "dl", undefined, "times");
   const disruption = service.disruption;
   const dd1 = el(doc, "dd", disruption ? disruption.text : "Not measured", "disruption");
   const dd2 = el(doc, "dd", service.impact_tolerance.text, "impact-tolerance");
-  times.append(el(doc, "dt", "Disruption Duration"), dd1, el(doc, "dt", "Impact Tolerance"), dd2);
-  section.append(times);
+  times.append(el(doc, "dt", "Latest Disruption Duration"), dd1, el(doc, "dt", "Impact Tolerance"), dd2);
+  head.append(times);
+  section.append(head);
 
   if (service.dependencies.length === 0) {
     section.append(el(doc, "p", "No Critical Dependencies", "empty"));
     return section;
   }
+  const tolerance = service.impact_tolerance.seconds;
   const list = el(doc, "ul", undefined, "dependencies");
+  list.style.setProperty("--tolerance", `${tolerance / scale}`);
   for (const dep of service.dependencies) {
-    const item = el(doc, "li", undefined, `dependency status-${dep.status.toLowerCase()}`);
+    const past = dep.recovery !== null && dep.recovery.seconds > tolerance;
+    const item = el(doc, "li", undefined, `dependency status-${dep.status.toLowerCase()}${past ? " past" : ""}`);
     const mark = el(doc, "span", STATUS_MARKS[dep.status], "mark");
     mark.setAttribute("aria-hidden", "true");
+    const record = el(doc, "span", undefined, "record-id");
+    if (dep.evidence) record.append(recordLink(doc, dep.evidence.record_id));
     item.append(
       el(doc, "span", dep.component, "component"),
       mark,
       el(doc, "span", dep.status, "status"),
+      track(doc, dep.recovery?.seconds ?? null, scale, dep.recovery?.lower_bound ? "open" : ""),
+      el(doc, "span", dep.recovery ? dep.recovery.text : "no recovery", "recovery"),
       el(doc, "span", dep.evidence ? day(dep.evidence.recorded_at) : "", "date"),
-      el(doc, "span", dep.evidence ? dep.evidence.record_id : "", "record-id"),
+      record,
     );
     list.append(item);
+
+    const without = hypothetical(data, service.id, dep.component);
+    if (without !== null) {
+      const row = el(doc, "li", undefined, "what-if");
+      row.append(
+        el(doc, "span", "with a fallback (hypothetical)", "component"),
+        track(doc, without, scale, "hypothetical-bar"),
+        el(doc, "span", `${oneDecimal(without)} s`, "recovery"),
+        el(doc, "span", "no Experiment has measured it", "date"),
+      );
+      list.append(row);
+    }
   }
   section.append(list);
   return section;
+}
+
+/** Whole units; the export's currency, `$` for USD. */
+function whole(value: number, currency: string): string {
+  const figure = Math.round(value).toLocaleString("en-US");
+  return currency === "USD" ? `$${figure}` : `${currency} ${figure}`;
+}
+
+/** What the fallback saves per change, with everything it rests on. */
+function worth(doc: Document, fallback: FallbackView): HTMLElement {
+  const { difference, currency, without_fallback: without, with_fallback: withIt } = fallback;
+  const component = withIt.pairs[0]?.component ?? "the";
+  const frame = el(doc, "section", undefined, "worth");
+  frame.append(
+    el(doc, "h2", `What a ${component} fallback is worth`),
+    el(doc, "p", `${whole(difference.low, currency)}–${whole(difference.high, currency)}`, "worth-figure"),
+  );
+  const tiers =
+    without.tier === withIt.tier
+      ? ""
+      : ` and on the change dropping from ${TIER_NAMES[without.tier]} to ${TIER_NAMES[withIt.tier]} Change Risk Tier`;
+  frame.append(
+    el(
+      doc,
+      "p",
+      `less expected Cost at Risk on one change. This rests on ${difference.label} inputs, on a hypothetical ` +
+        `recovery${tiers}. Scored as of ${day(fallback.as_of)}.`,
+      "worth-terms",
+    ),
+  );
+  return frame;
 }
 
 export const SLO_MARKS = { Exhausted: "✕", Low: "◷" } as const;
@@ -261,18 +416,30 @@ function sloPanel(doc: Document, data: SiteData): HTMLElement {
 }
 
 function overviewContent(doc: Document, data: SiteData): HTMLElement[] {
-  const content: HTMLElement[] = [el(doc, "h1", "Overview")];
-  for (const service of data.business_services) content.push(serviceSection(doc, service));
+  const opening = el(doc, "div", undefined, "opening");
+  opening.append(el(doc, "h1", headline(data)), el(doc, "p", LEDE, "lede"));
 
-  content.push(sloPanel(doc, data));
+  // One time scale for every service, with room past the longest figure.
+  const seconds = data.business_services.flatMap((s) => [
+    s.impact_tolerance.seconds,
+    ...s.dependencies.map((d) => d.recovery?.seconds ?? 0),
+  ]);
+  const scale = Math.max(1, ...seconds) * 1.08;
+  const services = data.business_services.map((s) => serviceSection(doc, data, s, scale));
+
+  const fix = el(doc, "div", undefined, "fix");
+  if (data.fallback) fix.append(worth(doc, data.fallback));
+  fix.append(plaque(doc, PLAQUES.critical));
 
   const third = el(doc, "section", undefined, "third-party");
   third.append(
     el(doc, "h2", "Third-Party"),
     riskList(doc, data.third_party_components, "No Third-Party Components"),
   );
-  content.push(third);
-  return content;
+  const closing = el(doc, "div", undefined, "closing");
+  closing.append(third, plaque(doc, PLAQUES.target));
+
+  return [opening, ...services.slice(0, 1), fix, ...services.slice(1), figuresStrip(doc, data), closing, sloPanel(doc, data)];
 }
 
 function controlItem(doc: Document, control: ControlView): HTMLElement {
@@ -281,7 +448,13 @@ function controlItem(doc: Document, control: ControlView): HTMLElement {
   const mark = el(doc, "span", CONTROL_MARKS[control.status], "mark");
   mark.setAttribute("aria-hidden", "true");
   const records = el(doc, "span", undefined, "control-records");
-  for (const id of control.record_ids) records.append(recordLink(doc, id), " ");
+  const count = control.record_ids.length;
+  if (count > 0) {
+    const all = el(doc, "details");
+    all.append(el(doc, "summary", count === 1 ? "1 record" : `${count} records`));
+    for (const id of control.record_ids) all.append(recordLink(doc, id), " ");
+    records.append(all);
+  }
   item.append(
     el(doc, "span", control.id, "control-id"),
     mark,
@@ -517,8 +690,8 @@ function forecastBlock(doc: Document, forecast: ForecastView): HTMLElement {
         `Change Risk Tier ${TIER_NAMES[forecast.tier]}`,
       "forecast-meta",
     ),
-    pairTable(doc, forecast.pr, forecast.pairs),
     ...(forecast.cost ? costBlock(doc, forecast.pr, forecast.cost) : [el(doc, "p", NO_COST, "empty")]),
+    pairTable(doc, forecast.pr, forecast.pairs),
   );
   return block;
 }
@@ -609,11 +782,12 @@ function fallbackBlock(doc: Document, fallback: FallbackView | null): HTMLElemen
 
 function forecastsContent(doc: Document, data: SiteData): HTMLElement[] {
   const panel = el(doc, "section", undefined, "forecasts");
-  panel.setAttribute("aria-label", "Forecasts");
+  panel.setAttribute("aria-label", "Changes");
   panel.append(el(doc, "p", STAND_IN, "stand-in"), fallbackBlock(doc, data.fallback));
+  panel.append(plaque(doc, PLAQUES.hypothetical));
   if (data.forecasts.length === 0) panel.append(el(doc, "p", NO_FORECASTS, "empty"));
   else panel.append(...data.forecasts.map((forecast) => forecastBlock(doc, forecast)));
-  return [el(doc, "h1", "Forecasts"), panel];
+  return [el(doc, "h1", "What each change puts at risk"), panel];
 }
 
 function fillDetail(doc: Document, panel: Element, data: SiteData, id: string | null): void {
@@ -660,6 +834,7 @@ function graphContent(
   graphs: { current: MountedGraph | null },
 ): { content: HTMLElement[]; start: (frame: ParentNode) => void } {
   const h1 = el(doc, "h1", "Dependency graph");
+  const note = plaque(doc, PLAQUES.critical);
   if (data.components.length === 0) {
     return { content: [h1, el(doc, "p", NO_COMPONENTS, "empty")], start: () => {} };
   }
@@ -667,7 +842,7 @@ function graphContent(
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
     "aria-label",
-    "Dependency graph. Dot size is Blast Radius; red ring Failing; amber double ring Third-Party; dashed edge hidden coupling.",
+    "Dependency graph. Square size is Blast Radius; red ring Failing; bronze double ring Third-Party; dashed edge hidden coupling.",
   );
   // Keyboard route to the same selection the canvas offers.
   const picker = el(doc, "ul", undefined, "component-picker");
@@ -690,11 +865,11 @@ function graphContent(
   const legend = el(
     doc,
     "p",
-    "Dot size: Blast Radius. Red solid ring: Failing. Amber double ring: Third-Party. Dashed edge: hidden coupling.",
+    "Square size: Blast Radius. Red solid ring: Failing. Bronze double ring: Third-Party. Dashed edge: hidden coupling.",
     "legend",
   );
   return {
-    content: [h1, canvas, legend, picker],
+    content: [h1, canvas, legend, picker, note],
     start: (frame) => {
       const panel = frame.querySelector(".detail");
       graphs.current = mountGraph(
@@ -709,7 +884,7 @@ function graphContent(
   };
 }
 
-/** Prints the export's own strings; nothing is computed here. */
+/** Prints the export's own strings; only the drawing's scale, the headline's count and rounded money are worked out here. */
 export function render(root: HTMLElement, data: SiteData, options: RenderOptions = {}): void {
   const doc = root.ownerDocument;
   const view = options.view ?? "overview";
@@ -720,25 +895,25 @@ export function render(root: HTMLElement, data: SiteData, options: RenderOptions
   };
   if (view === "graph") {
     const { content, start } = graphContent(doc, data, options, graphs);
-    mount(root, figuresStrip(doc, data), content, view, navigate);
+    mount(root, data, content, view, navigate);
     start(root);
   } else if (view === "controls") {
-    mount(root, figuresStrip(doc, data), controlsContent(doc, data), view, navigate);
+    mount(root, data, controlsContent(doc, data), view, navigate);
   } else if (view === "forecasts") {
-    mount(root, figuresStrip(doc, data), forecastsContent(doc, data), view, navigate);
+    mount(root, data, forecastsContent(doc, data), view, navigate);
   } else {
-    mount(root, figuresStrip(doc, data), overviewContent(doc, data), view, navigate);
+    mount(root, data, overviewContent(doc, data), view, navigate);
   }
 }
 
 export function renderLoading(root: HTMLElement, file: string): void {
   const doc = root.ownerDocument;
-  mount(root, null, [el(doc, "h1", "Overview"), el(doc, "p", `Loading ${file}`, "loading")]);
+  mount(root, null, [el(doc, "h1", "Recoverable"), el(doc, "p", `Loading ${file}`, "loading")]);
 }
 
 export function renderError(root: HTMLElement, file: string, reason: string): void {
   const doc = root.ownerDocument;
   const message = el(doc, "p", `Could not load ${file}: ${reason}`, "error");
   message.setAttribute("role", "alert");
-  mount(root, null, [el(doc, "h1", "Overview"), message]);
+  mount(root, null, [el(doc, "h1", "Recoverable"), message]);
 }

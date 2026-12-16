@@ -33,10 +33,10 @@ const cells = (row: HTMLElement) => [...row.children].map((c) => c.textContent);
 describe("forecasts view", () => {
   it("[15.6:AC-1][15.6:verify] opens from the rail with the stand-in banner", () => {
     render(root, fixture());
-    button(views(root), "Forecasts").click();
-    expect(root.querySelector("h1")?.textContent).toBe("Forecasts");
-    expect(currentView(root)).toBe("Forecasts");
-    expect(region(root, "Forecasts").querySelector(".stand-in")?.textContent).toBe(STAND_IN);
+    button(views(root), "Changes").click();
+    expect(root.querySelector("h1")?.textContent).toBe("What each change puts at risk");
+    expect(currentView(root)).toBe("Changes");
+    expect(region(root, "Changes").querySelector(".stand-in")?.textContent).toBe(STAND_IN);
     expect(root.querySelectorAll('[role="alert"]')).toHaveLength(0);
   });
 
@@ -118,7 +118,7 @@ describe("forecasts view", () => {
   it("says so when a record has no cost and no pairs, and draws no table", () => {
     open();
     const [, bare] = blocks();
-    expect([...bare.querySelectorAll(".empty")].map((p) => p.textContent)).toEqual([NO_DURATIONS, NO_COST]);
+    expect([...bare.querySelectorAll(".empty")].map((p) => p.textContent)).toEqual([NO_COST, NO_DURATIONS]);
     expect(bare.querySelectorAll("table")).toHaveLength(0);
   });
 
@@ -137,8 +137,8 @@ describe("forecasts view", () => {
     expect(wraps.map((w) => [w.getAttribute("aria-label"), w.tabIndex])).toEqual([
       ["Redis fallback cost", 0],
       ["Redis fallback durations", 0],
-      ["PR #41 durations", 0],
       ["PR #41 cost", 0],
+      ["PR #41 durations", 0],
     ]);
   });
 });

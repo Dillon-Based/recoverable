@@ -1,4 +1,5 @@
 import type { SiteData } from "./generated/site-data";
+import "./fonts.css";
 import "./style.css";
 import { render, renderError, renderLoading } from "./render";
 
