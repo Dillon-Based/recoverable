@@ -43,7 +43,7 @@ test.describe("built site smoke", () => {
     if (exported.forecasts.length === 0) {
       await expect(panel.getByText("No Change Forecast Records in the export")).toBeVisible();
     } else {
-      await expect(panel.getByRole("article")).toHaveCount(exported.forecasts.length);
+      await expect(panel.locator("article.forecast")).toHaveCount(exported.forecasts.length);
     }
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
