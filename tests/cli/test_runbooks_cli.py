@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.builders import component, dependency
+from tests.builders import STARTING_IMPACT_TOLERANCE_S, component, dependency
 from tests.support.runbooks import critical_section, dependency_blocks, graph_critical
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,7 +55,10 @@ def test_writes_both_runbooks_and_repeat_is_byte_identical(tmp_path):
     assert set(files) == set(RUNBOOKS)
     assert files["make-a-payment.md"].count(b"\n- `") == 6
     assert files["view-balance.md"].count(b"\n- `") == 3
-    assert b"180 seconds" in files["view-balance.md"] and b"\r" not in files["view-balance.md"]
+    assert (
+        f"{STARTING_IMPACT_TOLERANCE_S:g} seconds".encode() in files["view-balance.md"]
+        and b"\r" not in files["view-balance.md"]
+    )
     assert _run("--as-of", AS_OF, "--out", str(out)).returncode == 0
     assert _files(out) == files
 

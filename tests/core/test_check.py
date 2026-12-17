@@ -170,6 +170,8 @@ def test_an_evaluator_error_passes_through():
 
 
 SLOS = load_slos(ROOT / "slo/slos.yaml").slos
+# Check latencies either side of the latency SLO's threshold.
+SLOW_CHECK_S, FAST_CHECK_S = 200.0, 60.0
 
 
 def _latency(bad: int, *, seeded: bool = False, total: int = 20) -> tuple[SliPoint, ...]:
@@ -180,7 +182,7 @@ def _latency(bad: int, *, seeded: bool = False, total: int = 20) -> tuple[SliPoi
             sli="check-latency",
             day=day - timedelta(days=n % 10),
             run_id=n + 1,
-            value=200.0 if n < bad else 60.0,
+            value=SLOW_CHECK_S if n < bad else FAST_CHECK_S,
             good=n >= bad,
             as_of=datetime(2026, 12, 6, 12, tzinfo=UTC),
             seeded=seeded,

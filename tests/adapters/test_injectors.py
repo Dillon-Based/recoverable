@@ -10,10 +10,13 @@ from recoverable.adapters.injectors import FisInjector, StubSwitchInjector, inje
 from recoverable.core.experiment import ExperimentSpec
 
 pytestmark = pytest.mark.p1
+FAULT_DURATION_S = 60.0
 
 
 def _spec(adapter: str = "stub_switch", name: str = "card-network", resources=("/recoverable/card-network/mode",)):
-    return ExperimentSpec(name, "card-network", "third-party-outage", "stub-switch", adapter, 60.0, tuple(resources))
+    return ExperimentSpec(
+        name, "card-network", "third-party-outage", "stub-switch", adapter, FAULT_DURATION_S, tuple(resources)
+    )
 
 
 class Ssm:

@@ -25,6 +25,7 @@ pytestmark = pytest.mark.p0
 
 BASELINE = "S" * 30
 SERVICE = "make-a-payment"
+SAMPLES_INTO_FAULT = 10
 DEMO = {"recoverable:demo": "true"}
 RESOURCE = "/recoverable/card-network/mode"
 
@@ -206,7 +207,7 @@ def test_failing_baseline(run, tmp_path) -> None:
 
 def test_probe_source_raises_mid_run(run, tmp_path) -> None:
     with pytest.raises(RuntimeError):
-        run(BASELINE + "S", raise_at={SERVICE: 40})
+        run(BASELINE + "S", raise_at={SERVICE: len(BASELINE) + SAMPLES_INTO_FAULT})
     assert run.injector.names == ["start", "stop"] and run.written == []
     assert not list(tmp_path.rglob("*.jsonl"))
 

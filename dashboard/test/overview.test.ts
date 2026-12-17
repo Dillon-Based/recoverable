@@ -102,12 +102,13 @@ describe("overview", () => {
 
   it("opens each other view from an entrance that says what is in it", () => {
     const data = fixture("overview");
+    // The overview fixture exports no controls, so borrow some to count.
+    data.controls = fixture("controls").controls;
     render(root, data);
     expect(texts(".entrance-name")).toEqual(["Controls", "Changes", "Graph"]);
     const evidenced = data.controls.filter((c) => c.status === "Evidenced").length;
-    if (data.controls.length) {
-      expect(texts(".entrance-line")[0]).toBe(`${evidenced} of ${data.controls.length} mapped controls have evidence`);
-    }
+    expect(data.controls.length).toBeGreaterThan(0);
+    expect(texts(".entrance-line")[0]).toBe(`${evidenced} of ${data.controls.length} mapped controls have evidence`);
     root.querySelector<HTMLButtonElement>(".entrance")!.click();
     expect(root.querySelector(".view-controls")).not.toBeNull();
   });

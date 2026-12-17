@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { AA_NORMAL_TEXT, colourTokens, contrastRatio } from "./support/contrast";
 
 const css = readFileSync(resolve(process.cwd(), "src/style.css"), "utf8");
-const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));
+const block = (selector: string) => {
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`style.css has no ${selector} block`);
+  return css.slice(start, css.indexOf("}", start));
+};
 
 const light = colourTokens(block(":root"));
 // The dark block overrides; a token it leaves alone keeps its light value.

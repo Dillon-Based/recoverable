@@ -54,6 +54,9 @@ def test_wiring(repo_root):
     assert sum(p.read_text().count("AWS_FORECAST_ROLE_ARN") for p in directory.glob("*.y*ml")) == 1
 
 
+PUSH_ATTEMPTS = 5  # the publisher's retry limit
+
+
 @pytest.fixture
 def batch(tmp_path, monkeypatch, repo_root):
     for name in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"):
@@ -221,7 +224,7 @@ def test_push_races(batch, monkeypatch, race):
     if race in ("edit", "exhaust", "conflict"):
         with pytest.raises((RuntimeError, subprocess.CalledProcessError)):
             workflow.publish(files, 3)
-        assert len(pushes) == (5 if race == "exhaust" else 1)
+        assert len(pushes) == (PUSH_ATTEMPTS if race == "exhaust" else 1)
         assert not Path(".git/rebase-merge").exists()
         return
     workflow.publish(files, 3)

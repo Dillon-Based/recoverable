@@ -13,7 +13,7 @@ from recoverable.core.catalog import parse_catalog
 from recoverable.core.model.catalog import MissingDependencies
 from recoverable.core.model.graph import Graph
 from recoverable.core.runbook import render
-from tests.builders import component, dependency
+from tests.builders import STARTING_IMPACT_TOLERANCE_S, component, dependency
 
 ROOT = Path(__file__).resolve().parents[2]
 AS_OF = datetime(2026, 12, 8, tzinfo=UTC)
@@ -44,7 +44,7 @@ def test_fixture_graph_lists_critical_dependencies_in_id_order_with_tolerance():
     assert len(_listed(runbooks["make-a-payment"])) == 6
     assert len(_listed(runbooks["view-balance"])) == 3
     for text in runbooks.values():
-        assert "180 seconds (scaled for the demo)" in text
+        assert f"{STARTING_IMPACT_TOLERANCE_S:g} seconds (scaled for the demo)" in text
         assert "As of: 2026-12-08T00:00:00Z" in text
 
 

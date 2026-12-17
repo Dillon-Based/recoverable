@@ -41,7 +41,9 @@ test.describe("built site smoke", () => {
   test("[15.6:AC-1][15.6:verify] the rail opens Changes with the stand-in banner", async ({ page }) => {
     const exported = await siteData(page, "/data/site-data.json");
 
+    const data = page.waitForResponse("**/data/site-data.json");
     await page.goto("/");
+    await data;
     await page.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Changes" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "What each change puts at risk" })).toBeVisible();
@@ -49,7 +51,9 @@ test.describe("built site smoke", () => {
     await expect(panel.getByText("Experiments stand in for incidents")).toBeVisible();
     expect(committedForecasts).toBeGreaterThan(0);
     expect(exported.forecasts).toHaveLength(committedForecasts);
-    await expect(panel.locator("article.forecast")).toHaveCount(committedForecasts);
+    // The fallback block is an article too; a Forecast Record's is headed by its pull request.
+    const records = panel.getByRole("article").filter({ has: page.getByRole("heading", { name: /^PR #\d+/ }) });
+    await expect(records).toHaveCount(committedForecasts);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 

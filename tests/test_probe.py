@@ -12,6 +12,7 @@ from recoverable.cli import probe as cli
 from recoverable.cli.main import main
 from tests import builders
 
+SYNTHETIC_PAYMENT = builders.payment_request("synthetic-payer", "synthetic-payee", 1)
 # Catalog probes fire once per second.
 PROBE_CADENCE_S = 1.0
 
@@ -82,11 +83,7 @@ def test_payment_probe_posts_one_synthetic_cent_under_a_new_key_each_time():
     assert first.get_method() == "POST"
     assert first.get_header("X-recoverable-synthetic") == "true"
     assert first.get_header("Idempotency-key") != second.get_header("Idempotency-key")
-    assert json.loads(first.data) == {
-        "from_account": "synthetic-payer",
-        "to_account": "synthetic-payee",
-        "amount_cents": 1,
-    }
+    assert json.loads(first.data) == SYNTHETIC_PAYMENT
 
 
 @pytest.mark.p2
@@ -184,10 +181,7 @@ def test_catalog_requests_and_timelines():
     assert all(row[1] == "true" for row in seen)
     payments = [row for row in seen if row[0] == "/payments"]
     assert len({row[2] for row in payments}) == 2
-    assert all(
-        row[3] == {"from_account": "synthetic-payer", "to_account": "synthetic-payee", "amount_cents": 1}
-        for row in payments
-    )
+    assert all(row[3] == SYNTHETIC_PAYMENT for row in payments)
     assert len([row for row in seen if row[0] == "/balance"]) == 2
 
 

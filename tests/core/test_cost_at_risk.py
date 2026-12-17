@@ -36,6 +36,8 @@ pytestmark = pytest.mark.p1
 FIGURES = (*SCENARIOS, "expected", "worst_case")
 SHIPPED = yaml.safe_load((ROOT / "cost-model.yaml").read_text(encoding="utf-8"))
 
+CALM_RECORD_ID = "01M95KKAG0F1XT0RE00000000J"  # postgres, 12 s against a 180 s Impact Tolerance
+
 
 def _r(low: float, high: float) -> dict[str, Any]:
     return {"low": low, "high": high, "label": "assumed"}
@@ -257,7 +259,7 @@ def test_the_credit_is_the_highest_step_strictly_below_the_minutes_beyond_tolera
 
 @pytest.mark.covers("14.5:verify")
 def test_within_tolerance_is_no_credit_and_zero_beyond():
-    calm = _priced("postgres", records=tuple(r for r in MIXED_RECORDS if r.record_id.endswith("00J")))
+    calm = _priced("postgres", records=tuple(r for r in MIXED_RECORDS if r.record_id == CALM_RECORD_ID))
     assert calm.cost is not None
     payment = calm.cost.services[0]
     assert payment.contained is not None and (payment.contained.low_s, payment.contained.high_s) == (0.0, 0.0)
@@ -266,14 +268,14 @@ def test_within_tolerance_is_no_credit_and_zero_beyond():
         for inputs in pricing["business_services"].values():
             inputs["sla_credits"] = []
 
-    records = tuple(r for r in MIXED_RECORDS if r.record_id.endswith("00J"))
+    records = tuple(r for r in MIXED_RECORDS if r.record_id == CALM_RECORD_ID)
     without = _priced("postgres", records=records, edit=no_credits).cost
     assert without is not None and _ends(without.contained) == _ends(calm.cost.contained)
 
 
 @pytest.mark.covers("14.5:verify")
 def test_a_measured_zero_contained_scenario_still_charges_the_one_time_infra():
-    calm = next(r for r in MIXED_RECORDS if r.record_id.endswith("00J"))
+    calm = next(r for r in MIXED_RECORDS if r.record_id == CALM_RECORD_ID)
     data = calm.model_dump(mode="json")
     for result in data["body"]["results"]:
         result["disruption_duration_s"] = 0.0
@@ -392,7 +394,7 @@ def test_every_money_figure_is_printed_as_a_labelled_range_beside_each_breach():
 
 @pytest.mark.covers("14.5:verify")
 def test_equal_ends_are_both_printed_and_the_section_renders_from_the_json_alone():
-    result = _priced("postgres", records=tuple(r for r in MIXED_RECORDS if r.record_id.endswith("00J")))
+    result = _priced("postgres", records=tuple(r for r in MIXED_RECORDS if r.record_id == CALM_RECORD_ID))
     assert result.cost is not None
     money = result.cost.contained.model_copy(update={"low": 3.0, "high": 3.0})
     assert forecast_section._money(money, "USD") == "USD 3.00\u20133.00 (assumed)"

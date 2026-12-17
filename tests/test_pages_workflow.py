@@ -67,7 +67,14 @@ def test_it_uses_no_aws_role_or_secret(text: str, repo_root: Path) -> None:
 def test_every_action_is_pinned_to_a_commit_sha(text: str) -> None:
     refs = re.findall(r"^\s*(?:- )?uses:\s*(\S+)", text, re.MULTILINE)
 
-    assert len(refs) >= 6
+    assert [ref.split("@")[0] for ref in refs] == [
+        "actions/checkout",
+        "actions/setup-node",
+        "astral-sh/setup-uv",
+        "actions/configure-pages",
+        "actions/upload-pages-artifact",
+        "actions/deploy-pages",
+    ]
     assert [ref for ref in refs if not re.search(r"@[0-9a-f]{40}$", ref)] == []
 
 
