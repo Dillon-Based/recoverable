@@ -151,8 +151,12 @@ def test_conftest_install_precedes_the_check_pinned_and_verified(job):
     assert "sha256sum --check" in steps[install] and re.search(r"CONFTEST_SHA256: [0-9a-f]{64}", steps[install])
 
 
-@pytest.mark.parametrize("fail", ["", "base", "head"])
-def test_planner(repo_root, tmp_path, fail):
+@pytest.mark.parametrize(
+    ("fail", "planned"),
+    [("", ["base", "head"]), ("base", ["head"]), ("head", ["base"])],
+    ids=["both-plan", "base-fails", "head-fails"],
+)
+def test_planner(repo_root, tmp_path, fail, planned):
     for side in ("base", "head"):
         (tmp_path / side / "infra/estate").mkdir(parents=True)
     stub = tmp_path / "terraform"
@@ -195,6 +199,6 @@ esac
         ),
     )
     assert bool(result.returncode) == bool(fail)
-    for side in ("base", "head"):
-        if side != fail:
-            assert (tmp_path / f"out/{side}.json").read_text().strip() == side
+    # A side whose plan failed leaves no plan JSON at all.
+    written = {path.stem: path.read_text().strip() for path in (tmp_path / "out").glob("*.json")}
+    assert written == {side: side for side in planned}
