@@ -27,6 +27,8 @@ CLUSTER = "recoverable-demo"
 SWITCH = "/recoverable/card-network/mode"
 # The longest gap between successful payments that still counts as "a short blip".
 BLIP_S = 10.0
+# The failover load: how long it runs, when the task is stopped, and how many payments must succeed at the end.
+LOAD_S, STOP_AFTER_S, PAY_EVERY_S, RECOVERED_PAYMENTS = 90, 10, 0.5, 10
 
 pytestmark = [pytest.mark.live, pytest.mark.p1]
 
@@ -123,8 +125,8 @@ def test_payments_continue_when_one_api_task_is_stopped() -> None:
     started = time.monotonic()
     stopped = False
     try:
-        for elapsed in ticks(90, 0.5):
-            if not stopped and elapsed >= 10:
+        for elapsed in ticks(LOAD_S, PAY_EVERY_S):
+            if not stopped and elapsed >= STOP_AFTER_S:
                 ecs.stop_task(cluster=CLUSTER, task=tasks[0], reason="recoverable 1.14 live check")
                 stopped = True
             results.append((time.monotonic(), _pay(url, "live-blip-a", "live-blip-b")[0]))
@@ -136,7 +138,7 @@ def test_payments_continue_when_one_api_task_is_stopped() -> None:
     assert successes, f"no payment succeeded: {failures[:5]}"
     gaps = [later - earlier for earlier, later in pairwise([started, *successes, results[-1][0]])]
     assert max(gaps) <= BLIP_S, f"{len(failures)} failed, longest gap {max(gaps):.1f}s"
-    assert [status for _, status in results[-10:]] == [201] * 10
+    assert [status for _, status in results[-RECOVERED_PAYMENTS:]] == [201] * RECOVERED_PAYMENTS
 
 
 @pytest.mark.timeout(300)

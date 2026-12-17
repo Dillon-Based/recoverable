@@ -13,6 +13,8 @@ pytestmark = pytest.mark.p1
 DAY = datetime.date(2026, 12, 10)
 RUNS = "/repos/octo/demo/actions/workflows/resilience-check.yml/runs?status=completed&created=2026-12-10&per_page=100"
 
+THRESHOLD_S = 120
+
 
 def run(run_id, conclusion, seconds):
     start = datetime.datetime(2026, 12, 10, 10, tzinfo=datetime.UTC)
@@ -30,7 +32,9 @@ def by(points, sli):
 
 def test_latency_is_good_strictly_under_the_threshold():
     latency = by(
-        harvest_points([run(1, "success", 119), run(2, "success", 121), run(3, "success", 120)], DAY, 120),
+        harvest_points(
+            [run(1, "success", 119), run(2, "success", 121), run(3, "success", THRESHOLD_S)], DAY, THRESHOLD_S
+        ),
         "check-latency",
     )
     assert (latency[1].good, latency[2].good, latency[3].good) == (True, False, False)

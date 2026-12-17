@@ -2,6 +2,8 @@
 
 import json
 import shutil
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,7 +44,9 @@ def _forecast(records, model, as_of):
     )
 
 
-def test_only_the_change_risk_control_gains_evidence(repo_root, tmp_path, repo_map, as_of):
+@pytest.fixture
+def ledgers(repo_root: Path, tmp_path: Path, as_of) -> SimpleNamespace:
+    """The same ledger before and after one priced forecast is added, and what the readers need."""
     fixtures = repo_root / FIXTURES
     baseline = fixtures / "records-30-days-old"
     combined = shutil.copytree(baseline, tmp_path / "ledger")
@@ -56,19 +60,49 @@ def test_only_the_change_risk_control_gains_evidence(repo_root, tmp_path, repo_m
         runbook_templates=repo_root / "templates/runbook",
         cost_model=repo_root / "cost-model.yaml",
     )
-    graph, catalog = inputs.graph, builders.catalog()
-    reports = [status.dependency_statuses(graph, records, as_of=as_of) for records in (before, after)]
+    return SimpleNamespace(
+        baseline=baseline,
+        combined=combined,
+        before=before,
+        after=after,
+        experiment=experiment,
+        change=change,
+        inputs=inputs,
+        catalog=builders.catalog(),
+    )
+
+
+def test_a_forecast_record_changes_no_dependency_status(ledgers, as_of):
+    reports = [
+        status.dependency_statuses(ledgers.inputs.graph, records, as_of=as_of)
+        for records in (ledgers.before, ledgers.after)
+    ]
     assert reports[0] == reports[1]
     assert reports[0].overall == reports[1].overall
     assert reports[0].overall.passing > 0
 
-    books = [runbook.render(graph, catalog, inputs.runbook_templates, as_of, records) for records in (before, after)]
-    assert books[0] and books[0] == books[1]
-    original = _forecast(before, inputs.cost_model, as_of)
-    assert original.durations[0].contained.source.record_id == experiment.record_id
-    assert _forecast(after, inputs.cost_model, as_of) == original
 
-    old, new = [evidence.control_statuses(records, control_map=repo_map, as_of=as_of) for records in (before, after)]
+def test_a_forecast_record_changes_no_runbook(ledgers, as_of):
+    inputs = ledgers.inputs
+    books = [
+        runbook.render(inputs.graph, ledgers.catalog, inputs.runbook_templates, as_of, records)
+        for records in (ledgers.before, ledgers.after)
+    ]
+    assert books[0] and books[0] == books[1]
+
+
+def test_a_forecast_record_is_never_the_anchor_of_a_forecast(ledgers, as_of):
+    original = _forecast(ledgers.before, ledgers.inputs.cost_model, as_of)
+    assert original.durations[0].contained.source.record_id == ledgers.experiment.record_id
+    assert _forecast(ledgers.after, ledgers.inputs.cost_model, as_of) == original
+
+
+def test_only_the_change_risk_control_gains_evidence(ledgers, repo_map, as_of):
+    change = ledgers.change
+    old, new = [
+        evidence.control_statuses(records, control_map=repo_map, as_of=as_of)
+        for records in (ledgers.before, ledgers.after)
+    ]
     index = next(i for i, row in enumerate(old) if row.control == CONTROL)
     assert old[index] == evidence.ControlEvidence(CONTROL, evidence.ControlStatus.NO_EVIDENCE, (), None)
     updated = evidence.ControlEvidence(
@@ -76,12 +110,17 @@ def test_only_the_change_risk_control_gains_evidence(repo_root, tmp_path, repo_m
     )
     assert new == (*old[:index], updated, *old[index + 1 :])
 
+
+def test_the_site_export_gains_only_the_control_evidence_and_the_forecast_entry(ledgers, repo_map, as_of):
+    change = ledgers.change
     site, published = [
-        export.build(graph, catalog, records, as_of, control_map=repo_map) for records in (before, after)
+        export.build(ledgers.inputs.graph, ledgers.catalog, records, as_of, control_map=repo_map)
+        for records in (ledgers.before, ledgers.after)
     ]
     empty = ControlView(
         framework="nist-csf-2.0", id=CONTROL, status="No Evidence", record_ids=(), latest_recorded_at=None
     )
+    index = next(i for i, row in enumerate(site.controls) if row.id == CONTROL)
     assert site.controls[index] == empty
     active = ControlView(
         framework="nist-csf-2.0",
@@ -99,19 +138,24 @@ def test_only_the_change_risk_control_gains_evidence(repo_root, tmp_path, repo_m
     assert site.forecasts == ()
     assert published == site.model_copy(update={"controls": expected, "forecasts": (entry,)})
 
+
+def test_the_saved_queries_and_the_ledger_table_see_the_forecast(ledgers, repo_root, repo_map, as_of):
+    change = ledgers.change
+    controls = [row.control for row in evidence.control_statuses(ledgers.before, control_map=repo_map, as_of=as_of)]
+
     def query(root, sql):
-        return query_ledger(root, sql, as_of=as_of, controls=[row.control for row in old], graph=repo_root / GRAPH)
+        return query_ledger(root, sql, as_of=as_of, controls=controls, graph=repo_root / GRAPH)
 
     for name in (COVERAGE, LATEST_EXPERIMENT, RESULTS_AGAINST_TOLERANCE, CONTROLS_NOT_EVIDENCED):
         sql = (repo_root / "sql/queries" / f"{name}.sql").read_text(encoding="utf-8")
-        columns, rows = query(baseline, sql)
+        columns, rows = query(ledgers.baseline, sql)
         assert rows
         if name == CONTROLS_NOT_EVIDENCED:
             rows.remove((CONTROL, "No Evidence", None))
-        assert query(combined, sql) == (columns, rows)
+        assert query(ledgers.combined, sql) == (columns, rows)
 
     _, [row] = query(
-        combined,
+        ledgers.combined,
         """
         SELECT body.pr, body.base_commit, body.merge_commit, body.checked_head, body.as_of,
                body.labels, body.input_versions, body.forecast

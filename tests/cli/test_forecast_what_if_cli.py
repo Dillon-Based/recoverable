@@ -26,6 +26,8 @@ SIDES = ("without_fallback", "with_fallback")
 
 pytestmark = pytest.mark.p1
 
+PAYMENT_TOLERANCE_S = 50.0  # the what-if base tolerance of make-a-payment
+
 
 def _inputs(tmp_path: Path) -> Path:
     """A copy of the committed what-if inputs, without the comparison."""
@@ -154,13 +156,13 @@ def test_the_oracle_recomputes_both_expected_costs_and_the_difference():
         side = comparison[name]
         entries = side["durations"]
         for entry in entries:
-            recomputed = forecast_oracle.recompute(entry, records, cost_model, [50.0])
+            recomputed = forecast_oracle.recompute(entry, records, cost_model, [PAYMENT_TOLERANCE_S])
             assert forecast_oracle.figures(entry) == recomputed
-            assert forecast_oracle.breach_figures(entry) == forecast_oracle.breach(recomputed, 50.0)
+            assert forecast_oracle.breach_figures(entry) == forecast_oracle.breach(recomputed, PAYMENT_TOLERANCE_S)
         money = forecast_oracle.money_figures(entries, cost_model, side["tier"], irreversible=False)
         expected[name] = tuple(round(value, 2) for value in money["expected"])
         assert (side["cost"]["expected"]["low"], side["cost"]["expected"]["high"]) == expected[name]
-        breaches = forecast_oracle.service_breaches(entries, {"make-a-payment": 50.0})["make-a-payment"]
+        breaches = forecast_oracle.service_breaches(entries, {"make-a-payment": PAYMENT_TOLERANCE_S})["make-a-payment"]
         (service,) = side["cost"]["services"]
         assert service["business_service"] == "make-a-payment"
         assert {s: (service[s]["low_s"], service[s]["high_s"]) for s in breaches} == breaches

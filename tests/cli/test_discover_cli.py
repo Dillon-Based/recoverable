@@ -24,6 +24,8 @@ COMMITTED_CATALOG = Path(__file__).resolve().parents[2] / "services.yaml"
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/discovery"
 CONTROLS = COMMITTED_CATALOG.parent / "controls"
 
+TRACE_WINDOW_MINUTES = 15
+
 
 def _catalog(entry_point: str = "api") -> str:
     """One Business Service that enters at `entry_point`."""
@@ -337,7 +339,7 @@ def test_a_bucket_error_names_the_source_and_writes_nothing(
             datetime(2026, 12, 8, tzinfo=UTC),
             "s3://bucket/traces",
             None,
-            15,
+            TRACE_WINDOW_MINUTES,
         )
 
     assert str(exit_.value) == "s3://bucket/traces: Unable to locate credentials"
@@ -622,7 +624,7 @@ def test_a_search_failure_names_resource_explorer_and_writes_nothing(
             datetime(2026, 12, 8, tzinfo=UTC),
             str(FIXTURES / "traces"),
             None,
-            15,
+            TRACE_WINDOW_MINUTES,
             Path(_state_file(tmp_path)),
             CONTROLS,
             COMMITTED_CATALOG.parent / "unmanaged-exclusions.yaml",

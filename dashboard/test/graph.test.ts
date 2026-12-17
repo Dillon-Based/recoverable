@@ -7,6 +7,10 @@ import { componentDetail, graphElements, graphStyle, mountGraph } from "../src/g
 import { headline, render } from "../src/render";
 import { button, currentView, detail, image, views } from "./support/dom";
 
+// The ring colours of the palette.
+const FAILING = "#8c2a1f";
+const ACCENT = "#6e5022";
+
 function fixture(name: string): SiteData {
   return JSON.parse(readFileSync(resolve(process.cwd(), "test/fixtures", `${name}.json`), "utf8"));
 }
@@ -87,12 +91,12 @@ describe("graph model", () => {
     };
     const norm = (v: string) => v.replace(/\s/g, "");
     const cy = model(data);
-    expect(norm(cy.getElementById("redis").style("border-color"))).toBe(rgb("#8c2a1f"));
-    expect(norm(cy.getElementById("card-network").style("border-color"))).toBe(rgb("#6e5022"));
+    expect(norm(cy.getElementById("redis").style("border-color"))).toBe(rgb(FAILING));
+    expect(norm(cy.getElementById("card-network").style("border-color"))).toBe(rgb(ACCENT));
     const copy = structuredClone(data);
     copy.business_services[0].dependencies.find((d) => d.component === "card-network")!.status = "Failing";
     const both = model(copy).getElementById("card-network");
-    expect(norm(both.style("outline-color"))).toBe(rgb("#6e5022"));
+    expect(norm(both.style("outline-color"))).toBe(rgb(ACCENT));
   });
 
   it("builds nothing for an empty export", () => {

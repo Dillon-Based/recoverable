@@ -98,6 +98,9 @@ def test_live_input_shapes():
     assert not _trace_key("traces/2026/12/08/trace.json")
 
 
+TRACED_ROLES = ("api", "payments_svc", "ledger_svc", "card_network")
+
+
 @pytest.mark.covers("1.9:AC-1", "1.9:AC-4")
 def test_terraform_trace_configuration():
     tracing = (REPO_ROOT / "infra/estate/tracing.tf").read_text()
@@ -106,16 +109,11 @@ def test_terraform_trace_configuration():
     assert '"127.0.0.1:4318"' in tracing and '"otlp_json"' in tracing
     assert 's3_partition_timezone = "UTC"' in tracing
     assert 's3_partition_format = "year=%Y/month=%m/day=%d/hour=%H/minute=%M"' in tracing
-    assert all(
-        f"aws_iam_role.{role}_task.name" in tracing for role in ("api", "payments_svc", "ledger_svc", "card_network")
-    )
-    assert (
-        sum(
-            (REPO_ROOT / f"infra/estate/{name}").read_text().count("merge(local.collector,")
-            for name in ("main.tf", "payments.tf")
-        )
-        == 4
-    )
+    assert all(f"aws_iam_role.{role}_task.name" in tracing for role in TRACED_ROLES)
+    assert sum(
+        (REPO_ROOT / f"infra/estate/{name}").read_text().count("merge(local.collector,")
+        for name in ("main.tf", "payments.tf")
+    ) == len(TRACED_ROLES)
 
 
 def _missing_evidence(by_service, peers):
