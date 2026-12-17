@@ -5,17 +5,20 @@ The task-stop and card-network tests change the estate; each puts it back before
 
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
 
 import pytest
 
+from tests.support.waiting import ticks, wait_until
 from tests.test_sample_payments import _deployed_api_url, call, payment_request
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -46,14 +49,45 @@ def _pay(url: str, sender: str, recipient: str) -> tuple[int, dict]:
         return 0, {}
 
 
+def _take_pending_payment(url: str, switch: Callable[[str], None]) -> tuple[str, dict]:
+    """Fail the card network and pay until one payment is pending: its recipient and body.
+
+    A payment made before `payments-svc` sees the switch settles at once, to a recipient of its own.
+    """
+
+    def attempt() -> tuple[str, dict] | None:
+        recipient = f"live-switch-{uuid.uuid4()}"
+        status, payment = _pay(url, "live-switch-sender", recipient)
+        return (recipient, payment) if (status, payment.get("status")) == (202, "pending_authorization") else None
+
+    switch("fail")
+    taken = wait_until(attempt, timeout_s=30)
+    assert taken, "no payment became pending while the card network was failing"
+    return taken
+
+
+def _wait_for_settlement(url: str, payment: dict) -> str:
+    path = f"{url}/payments/{payment['payment_id']}"
+    wait_until(lambda: call(path)[1].get("status") == "settled", timeout_s=90)
+    return call(path)[1]["status"]
+
+
+@pytest.mark.timeout(90)
 @pytest.mark.covers("1.1:AC-2")
 def test_probe_reports_a_success_every_second_for_30_seconds() -> None:
     command = [sys.executable, "-c", "from recoverable.cli.main import main; main()"]
     target = _deployed_api_url() + "/payments"
     process = subprocess.Popen([*command, "probe", "--payment", target], stdout=subprocess.PIPE, text=True)
-    time.sleep(31)
-    process.send_signal(signal.SIGINT)
-    out, _ = process.communicate(timeout=15)
+    try:
+        # The 30 seconds start at the first report, so a slow interpreter start does not shorten them.
+        first = process.stdout.readline()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=30)  # returns early only if the probe stops by itself
+        process.send_signal(signal.SIGINT)
+        out = first + process.stdout.read()
+        process.wait(timeout=15)
+    finally:
+        process.kill()
 
     lines = out.splitlines()
     assert 28 <= len(lines) <= 33, out
@@ -89,12 +123,11 @@ def test_payments_continue_when_one_api_task_is_stopped() -> None:
     started = time.monotonic()
     stopped = False
     try:
-        while (elapsed := time.monotonic() - started) < 90:
+        for elapsed in ticks(90, 0.5):
             if not stopped and elapsed >= 10:
                 ecs.stop_task(cluster=CLUSTER, task=tasks[0], reason="recoverable 1.14 live check")
                 stopped = True
             results.append((time.monotonic(), _pay(url, "live-blip-a", "live-blip-b")[0]))
-            time.sleep(0.5)
     finally:
         ecs.get_waiter("services_stable").wait(cluster=CLUSTER, services=["recoverable-api"])
 
@@ -106,31 +139,32 @@ def test_payments_continue_when_one_api_task_is_stopped() -> None:
     assert [status for _, status in results[-10:]] == [201] * 10
 
 
-@pytest.mark.timeout(180)
+@pytest.mark.timeout(300)
 @pytest.mark.covers("1.7:AC-1")
 def test_a_payment_taken_while_the_card_network_fails_settles_once() -> None:
     url, ssm = _deployed_api_url(), _client("ssm")
-    recipient = f"live-switch-{uuid.uuid4()}"
 
     def switch(mode: str) -> None:
         ssm.put_parameter(Name=SWITCH, Value=mode, Type="String", Overwrite=True)
 
+    def balance(account: str) -> int:
+        return call(f"{url}/balance?account={account}")[1]["balance_cents"]
+
     try:
-        switch("fail")
-        time.sleep(5)  # several polls of the switch, past its staleness limit
-        status, pending = _pay(url, "live-switch-sender", recipient)
-        assert (status, pending.get("status")) == (202, "pending_authorization")
-        assert call(f"{url}/balance?account={recipient}")[1]["balance_cents"] == 0
+        recipient, payment = _take_pending_payment(url, switch)
+        assert balance(recipient) == 0
+        switch("ok")
+        assert _wait_for_settlement(url, payment) == "settled"
+
+        # A second pending payment, taken after the first settled, can only be settled by a later
+        # pass of the retry worker. That pass had its chance to settle the first one again.
+        _, later = _take_pending_payment(url, switch)
+        switch("ok")
+        assert _wait_for_settlement(url, later) == "settled"
     finally:
         switch("ok")
 
-    payment = f"{url}/payments/{pending['payment_id']}"
-    deadline = time.monotonic() + 90
-    while call(payment)[1]["status"] != "settled" and time.monotonic() < deadline:
-        time.sleep(1)
-    assert call(payment)[1]["status"] == "settled"
-    time.sleep(3)  # a second settlement would show by now
-    assert call(f"{url}/balance?account={recipient}")[1]["balance_cents"] == 1
+    assert balance(recipient) == 1
 
 
 @pytest.mark.timeout(180)
@@ -143,11 +177,11 @@ def test_teardown_check_fails_while_the_estate_is_up() -> None:
     assert any(line.endswith(":db:recoverable-postgres") for line in listed), done.stdout + done.stderr
     assert any("elasticache" in line and "recoverable-redis" in line for line in listed), done.stdout
     assert any(":loadbalancer/" in line for line in listed), done.stdout
+    definitions = [line.split()[0] for line in listed if ":task-definition/" in line]
+    assert definitions, done.stdout
     ecs = _client("ecs")
-    for line in listed:
-        if ":task-definition/" in line:
-            definition = ecs.describe_task_definition(taskDefinition=line.split()[0])["taskDefinition"]
-            assert definition["status"] != "INACTIVE", line
+    for arn in definitions:
+        assert ecs.describe_task_definition(taskDefinition=arn)["taskDefinition"]["status"] != "INACTIVE", arn
 
 
 @pytest.mark.timeout(600)

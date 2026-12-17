@@ -129,11 +129,13 @@ def _assert_matches_oracle(result: Forecast, doc: dict[str, Any], tier: str, irr
 @pytest.mark.parametrize("doc", [PRICED_DOC, SHIPPED], ids=["distinct", "shipped"])
 def test_the_oracle_recomputes_every_money_figure_from_its_records_and_cost_model_lines(doc, signals, tier):
     tolerances = {"make-a-payment": 50.0}  # view-balance has none in the base
-    for components, tolerance in ((MIXED, TOLERANCES), (MIXED, tolerances), (("postgres",), tolerances)):
+    cases = ((MIXED, TOLERANCES, 6), (MIXED, tolerances, 6), (("postgres",), tolerances, 2))
+    for components, tolerance, pairs in cases:
         result = _priced(*components, doc=doc, tier=tier, signals=signals, tolerances=tolerance)
         by_id = {record.record_id: record for record in MIXED_RECORDS}
         policy_input = forecast_input(*components, records=MIXED_RECORDS, head=MIXED_HEAD)
         radius = {c["component"]: c["blast_radius"] for c in policy_input["changed_components"]}
+        assert len(result.durations) == pairs
         for entry in result.model_dump(mode="json")["durations"]:
             fallback = [tolerance[s] for s in radius[entry["component"]] if s in tolerance]
             assert forecast_oracle.figures(entry) == forecast_oracle.recompute(entry, by_id, doc, fallback)

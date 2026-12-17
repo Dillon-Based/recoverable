@@ -127,7 +127,10 @@ def test_a_day_already_on_main_skips_every_later_step(text: str) -> None:
     exists = next(i for i, s in enumerate(steps) if "id: exists" in s)
 
     assert 'echo "skip=true" >> "$GITHUB_OUTPUT"' in steps[exists]
-    assert all("steps.exists.outputs.skip != 'true'" in s for s in steps[exists + 1 :])
+    later = steps[exists + 1 :]
+    assert any("recoverable slo harvest" in _runs(s) for s in later)
+    assert any("git push" in _runs(s) for s in later)
+    assert all("steps.exists.outputs.skip != 'true'" in s for s in later)
     assert not any("steps.exists" in s for s in steps[: exists + 1])
 
 
