@@ -58,6 +58,7 @@ def test_every_critical_dependency_has_recovery_steps(repo_root: Path, committed
     text = (repo_root / "runbooks" / f"{service}.md").read_text()
     blocks = dependency_blocks(critical_section(text))
 
+    assert blocks, "no Critical Dependency is listed, so there would be no recovery steps to check"
     assert set(blocks) == graph_critical(committed_graph, service)
     for component, block in blocks.items():
         assert "Recovery steps:" in block, component
