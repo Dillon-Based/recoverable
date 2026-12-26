@@ -46,7 +46,12 @@ def test_one_failed_ledger_gives_8_of_9():
 def test_empty_ledger_is_all_untested():
     data = build(GRAPH, CATALOG, [], AS_OF, control_map=CONTROL_MAP)
     assert data.coverage.text == "0/9"
-    assert all(d.status == "Untested" and d.evidence is None for s in data.business_services for d in s.dependencies)
+    listed = [(s.id, d.component, d.status, d.evidence) for s in data.business_services for d in s.dependencies]
+    payment = ("api", "card-network", "ledger-svc", "payments-svc", "postgres", "redis")
+    assert listed == [
+        *(("make-a-payment", component, "Untested", None) for component in payment),
+        *(("view-balance", component, "Untested", None) for component in ("api", "ledger-svc", "postgres")),
+    ]
 
 
 def test_catalog_service_without_dependencies_is_refused():

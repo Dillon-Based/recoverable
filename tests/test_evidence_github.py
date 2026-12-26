@@ -132,7 +132,8 @@ class World:
 def test_every_criterion_passes_when_all_it_names_is_seen():
     rows = World().observe()
 
-    assert {criterion: status for criterion, (status, _) in rows.items()} == dict.fromkeys(rows, "pass"), rows
+    criteria = ["1.1:AC-4", "1.5:AC-4", "5.3:AC-1", "5.7:AC-3", "6.4:AC-1", "6.5:verify", "15.4:AC-4", "15.8:verify"]
+    assert {criterion: status for criterion, (status, _) in rows.items()} == dict.fromkeys(criteria, "pass"), rows
 
 
 @pytest.mark.parametrize(
