@@ -156,7 +156,8 @@ DEMO_STUBS = {
     "docker": "exit 0\n",
     "git": DEMO_LOG,
     "npm": DEMO_NPM,
-    "terraform": 'echo "terraform ${AWS_ACCESS_KEY_ID:-none} ${AWS_PROFILE:-none}" >>"$STUB_ROOT/keys"\n'
+    "terraform": 'echo "terraform $*" >>"$STUB_ROOT/calls"\n'
+    'echo "terraform ${AWS_ACCESS_KEY_ID:-none} ${AWS_PROFILE:-none}" >>"$STUB_ROOT/keys"\n'
     'case "$*" in *"output -raw alb_url"*) echo http://alb.stub ;; *"output -raw"*) echo repo.stub/x ;; esac\n',
     "uv": DEMO_UV,
 }
@@ -196,6 +197,11 @@ def _demo(repo_root: Path, tmp_path: Path, seed: tuple[str, ...] = (), **env: st
 
 
 TARGETS = ["card-network", "api", "payments-svc", "ledger-svc", "postgres", "redis"]
+
+
+def _destroys(calls: list[str]) -> list[str]:
+    """The Terraform calls that destroy; `-chdir=...` comes before the subcommand."""
+    return [call for call in calls if call.startswith("terraform ") and "destroy" in call]
 
 
 @pytest.mark.p1
@@ -315,7 +321,7 @@ def test_a_failure_stops_the_run_and_names_the_step(
     assert result.returncode != 0
     assert named in result.stderr
     assert later not in " ".join(calls) + result.stdout
-    assert not [call for call in calls if call.startswith("terraform destroy")]
+    assert _destroys(calls) == []
 
 
 @pytest.mark.p1
@@ -333,4 +339,4 @@ def test_the_estate_is_left_up_and_the_targets_are_the_normal_entries(repo_root:
 
     assert result.returncode == 0, result.stderr
     assert "target Components: " + " ".join(TARGETS) in result.stderr
-    assert not any("destroy" in call for call in calls)
+    assert _destroys(calls) == []

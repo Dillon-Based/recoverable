@@ -206,9 +206,12 @@ def test_a_component_gone_from_the_proposed_graph_takes_its_blast_radius_from_th
     }
     document = build(GRAPH, proposed, CATALOG, AS_OF, base_planned=base_planned, head_planned={}, tier_data=TIER_DATA)
 
-    [changed] = document["changed_components"]
-    assert changed["component"] == "postgres" and changed["blast_radius"]
-    assert {s["status"] for s in document["dependency_statuses"]} == {"Untested"}
+    expected = sorted({d.business_service for d in GRAPH.dependencies if d.critical and d.component == "postgres"})
+    assert expected
+    assert document["changed_components"] == [{"component": "postgres", "blast_radius": expected}]
+    assert document["dependency_statuses"] == [
+        {"business_service": s, "component": "postgres", "status": "Untested"} for s in expected
+    ]
 
 
 def test_untagged_changes_have_no_changed_component():

@@ -147,11 +147,23 @@ def test_the_build_command_writes_the_same_site_for_the_same_commit(repo_root: P
 
 @pytest.mark.p1
 @pytest.mark.parametrize("target", [".", ".."], ids=["checkout", "parent"])
-def test_the_build_refuses_to_empty_the_checkout_or_a_directory_above_it(repo_root: Path, target: str) -> None:
+def test_the_build_refuses_to_empty_the_checkout_or_a_directory_above_it(
+    repo_root: Path, tmp_path: Path, target: str
+) -> None:
+    # The script empties its --out directory, so run a copy: a broken guard then deletes only under tmp_path.
+    checkout = tmp_path / "parent" / "checkout"
+    script = checkout / "scripts" / "build-pages.sh"
+    script.parent.mkdir(parents=True)
+    shutil.copy2(repo_root / "scripts/build-pages.sh", script)
+
+    # --as-of spares the copy a git repository: without it the script reads the HEAD commit time first.
     done = subprocess.run(
-        [str(repo_root / "scripts/build-pages.sh"), "--out", target], cwd=repo_root, capture_output=True, text=True
+        [str(script), "--out", target, "--as-of", "2026-12-07T12:00:00Z"],
+        cwd=checkout,
+        capture_output=True,
+        text=True,
     )
 
     assert done.returncode == 1
     assert "refusing to empty" in done.stderr
-    assert (repo_root / "scripts/build-pages.sh").is_file()
+    assert script.is_file()
